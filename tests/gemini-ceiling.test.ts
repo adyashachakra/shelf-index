@@ -7,6 +7,7 @@
 // the app's logic only: not how Google counts requests, not what Google's 429 replies really say, and not that
 // the script runs on Upstash itself.
 import assert from 'node:assert/strict';
+import { connect } from 'node:net';
 import test, { after, afterEach, before, beforeEach } from 'node:test';
 import { advanceJob, startAudit } from '../lib/audit/pipeline';
 import { createContext } from '../lib/audit/context';
@@ -23,6 +24,7 @@ import { validateAuditInput } from '../lib/validation/input';
 import { installMockFetch, newMockState, type MockFault, type MockState } from './helpers/mock-apis';
 import { startShim, type Shim } from './helpers/upstash-shim';
 
+const TEST_DB = 10; // this file's own Redis database; no other test file uses it
 let shim: Shim;
 let state: MockState;
 let restoreFetch: () => void;
@@ -31,7 +33,7 @@ const realLog = console.log;
 let ipCounter = 0;
 
 before(async () => {
-  shim = await startShim(6399, 10);
+  shim = await startShim(6399, TEST_DB);
   process.env.UPSTASH_REDIS_REST_URL = shim.url;
   process.env.UPSTASH_REDIS_REST_TOKEN = shim.token;
   process.env.GEMINI_API_KEY = 'made-up-gemini-value-for-tests-0001';
@@ -549,17 +551,71 @@ test('a saved audit from before Stage 2 (no ceiling field at all) is advanced ex
   assert.equal(state.generateCalls, 16);
 });
 
+/**
+ * Counts the Redis commands run in ONE database while `work` runs, including the commands a Lua script runs
+ * (the same quantity Redis's server-wide command statistics count). It watches Redis's MONITOR feed, where every
+ * command is tagged with its database, so commands from other test files running at the same time (each uses its
+ * own database) are not counted. A marker command marks the end, so no command is missed or counted late.
+ */
+async function countCommandsInDb(db: number, excluded: readonly string[], work: () => Promise<void>): Promise<number> {
+  const marker = `cost-measurement-end-${process.pid}-${Date.now()}`;
+  const monitor = connect(6399, '127.0.0.1');
+  let pending = '';
+  let started = false;
+  let total = 0;
+  let finish: (() => void) | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  const ended = new Promise<void>((resolve, reject) => {
+    finish = resolve;
+    timer = setTimeout(() => reject(new Error('the end marker never appeared in MONITOR')), 15_000);
+  });
+  ended.catch(() => {}); // awaited below; this only stops a stray rejection if `work` throws first
+  const ready = new Promise<void>((resolve, reject) => {
+    monitor.on('error', reject);
+    monitor.on('data', (chunk: Buffer) => {
+      pending += chunk.toString('utf8');
+      let cut: number;
+      while ((cut = pending.indexOf('\r\n')) !== -1) {
+        const line = pending.slice(0, cut);
+        pending = pending.slice(cut + 2);
+        if (!started) {
+          if (line === '+OK') {
+            started = true;
+            resolve();
+          }
+          continue;
+        }
+        // e.g. +1764443640.123456 [10 127.0.0.1:52345] "get" "si:..."   or   [10 lua] "incr" "..." from inside a script
+        const match = /^\+\d+\.\d+ \[(\d+) [^\]]+\] "([^"]*)"(.*)$/.exec(line);
+        if (!match || Number(match[1]) !== db) continue;
+        const command = match[2].toLowerCase();
+        if (command === 'echo' && match[3].includes(marker)) {
+          finish?.();
+          continue;
+        }
+        if (!excluded.includes(command)) total += 1;
+      }
+    });
+    monitor.write('MONITOR\r\n');
+  });
+  try {
+    await ready;
+    await work();
+    await shim.raw('ECHO', marker); // runs on this file's connection, so in `db`, after all of the work's commands
+    await ended;
+    return total;
+  } finally {
+    clearTimeout(timer);
+    monitor.destroy();
+  }
+}
+
 test('Redis cost of an audit that hits the ceiling stays inside the planning bound (1,500 commands, billed as Upstash bills)', async () => {
   succeedThenRateLimit(9);
-  await shim.raw('CONFIG', 'RESETSTAT');
-  const id = await begin();
-  await runToEnd(id);
-  const info = String(await shim.raw('INFO', 'commandstats'));
-  let total = 0;
-  for (const line of info.split('\n')) {
-    const match = /^cmdstat_(\w+):calls=(\d+)/.exec(line.trim());
-    if (match && !['config', 'info', 'flushdb', 'select', 'keys', 'ttl'].includes(match[1])) total += Number(match[2]);
-  }
+  const total = await countCommandsInDb(TEST_DB, ['config', 'info', 'flushdb', 'select', 'keys', 'ttl'], async () => {
+    const id = await begin();
+    await runToEnd(id);
+  });
   console.log = realLog;
   realLog(`      [info] commands billed for one ceiling-hit audit (60 requests): about ${total}`);
   console.log = (...args: unknown[]) => {
