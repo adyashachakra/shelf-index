@@ -22,6 +22,7 @@ before(async () => {
   process.env.UPSTASH_REDIS_REST_URL = shim.url;
   process.env.UPSTASH_REDIS_REST_TOKEN = shim.token;
   process.env.GEMINI_API_KEY = 'made-up-gemini-value-for-tests-0001';
+  process.env.SI_VISITOR_HASH_KEY = 'made-up-visitor-hash-key-for-tests-0001-a1b2c3';
   process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
   process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
   process.env.DAILY_SCAN_LIMIT = '2';

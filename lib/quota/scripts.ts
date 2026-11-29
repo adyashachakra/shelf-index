@@ -7,7 +7,9 @@
 
 /**
  * RESERVE: check the daily, visitor and monthly limits and claim all three, or write nothing.
- * KEYS: day counter, visitor counter, month counter, reservation hash, active-reservations zset
+ * KEYS: day counter, visitor counter, month counter, reservation hash, active-reservations zset,
+ *       then zero or more earlier visitor counters for the same visitor today (read and added to the visitor
+ *       count, never written; see lib/quota/visitor-id.ts)
  * ARGV: dayLimit, visitorLimit, monthCeiling, dayTtl, monthTtl, reservationTtl, nowMs, jobId,
  *       then one or more credit amounts in order of preference (largest first)
  * Returns {1,'ok',indexOfChosenAmount,credits} or {0,reason,currentValue,0}
@@ -17,6 +19,7 @@ if redis.call('EXISTS', KEYS[4]) == 1 then return {0, 'duplicate', 0, 0} end
 local day = tonumber(redis.call('GET', KEYS[1]) or '0')
 if day >= tonumber(ARGV[1]) then return {0, 'daily', day, 0} end
 local vis = tonumber(redis.call('GET', KEYS[2]) or '0')
+for i = 6, #KEYS do vis = vis + tonumber(redis.call('GET', KEYS[i]) or '0') end
 if vis >= tonumber(ARGV[2]) then return {0, 'visitor', vis, 0} end
 local month = tonumber(redis.call('GET', KEYS[3]) or '0')
 local ceiling = tonumber(ARGV[3])

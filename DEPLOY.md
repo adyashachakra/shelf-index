@@ -87,7 +87,7 @@ Doing the first deployment without keys tests one thing at a time: does the code
 1. In your Vercel project open **Settings > Environment Variables**.
 2. Add each row below with **+ Add new variable**. Type the name in **Key** exactly (capitals
    and underscores). Paste the value in **Value** with no spaces or quotation marks. For the
-   first five choose the type **Secret**, which means the value can never be read back. The
+   first six choose the type **Secret**, which means the value can never be read back. The
    numbers further down can stay as **Config**.
 
 | Name | Value |
@@ -97,8 +97,26 @@ Doing the first deployment without keys tests one thing at a time: does the code
 | `YOUTUBE_API_KEY` | your YouTube key |
 | `UPSTASH_REDIS_REST_URL` | from Step 1 |
 | `UPSTASH_REDIS_REST_TOKEN` | from Step 1 |
+| `SI_VISITOR_HASH_KEY` | a new random value you create yourself (see below) |
 | `GEMINI_RPM` | the RPM number from Step 2 |
 | `GEMINI_RPD` | the RPD number from Step 2 |
+
+**About `SI_VISITOR_HASH_KEY`.** It is not a key from any service. It is a secret that only this
+site uses: the server mixes it with each visitor's IP address and the date to make a coded identifier
+that enforces the per-visitor daily limit, so the IP address itself never has to be saved.
+
+- **Make it random.** Use your password manager's password generator, set to 64 characters with
+  letters and digits. Allowed: 32 to 256 characters, no spaces. Do not make one up by hand, and
+  do not reuse any other key or password.
+- **Where it lives.** Only in Vercel's Environment Variables, as type **Secret**. The app never writes
+  it to its logs, its database, its answers or the web page. Never put it in GitHub or a chat,
+  including with Claude.
+- **Production and Preview each get their own value.** Add it here for **Production**. If you also
+  run audits on a Preview, add a different value for **Preview** (see "Testing a change safely" below).
+- **If it is missing or not accepted** (too short, has spaces), the site keeps opening saved reports
+  but refuses to start new audits with the message "not fully set up yet", and `/api/health` shows
+  `"ok": false` with the reason. Nothing breaks permanently: fix the value and redeploy.
+- **Changing it later** needs one extra step so nobody's daily limit resets; see "Changing things later".
 
 For this testing weekend only, also add these two so you can run more than one audit a day yourself:
 
@@ -121,6 +139,8 @@ shows a key, so it is safe to copy and send to Claude.
 | If you see | It means |
 |---|---|
 | a key listed as `missing` | The name has a typo, or you have not redeployed since adding it |
+| `SI_VISITOR_HASH_KEY` shows `missing` or `invalid` | New audits are refused until it is fixed. `missing`: not added for this environment, or not redeployed since. `invalid`: shorter than 32 characters, contains spaces, or looks repetitive. Create a new random value and redeploy |
+| `SI_VISITOR_HASH_KEY_PREVIOUS` shows `invalid` | It is only used while replacing the key (see "Changing things later"), and while it is unusable new audits are refused. Correct it or delete it, then redeploy. `unset` is normal |
 | `redis` not ok | The Upstash URL or token is incomplete or swapped |
 | `gemini` says the model was not found | Tell Claude which models your AI Studio page lists |
 | `gemini` says the key was rejected | The Gemini key was pasted with a mistake |
@@ -147,7 +167,7 @@ Things that are meant to happen:
    characters of each key (the first few are the same for everyone's keys). Expect zero results.
 2. **The live site:** on the landing page and on a report, right-click > **View Page Source**,
    then search for `AIza` and `tvly-`. Expect zero results.
-3. **Vercel:** in Settings > Environment Variables the five keys should be of type Secret.
+3. **Vercel:** in Settings > Environment Variables the five keys and `SI_VISITOR_HASH_KEY` should be of type Secret.
 
 ## Before you share the link publicly
 
@@ -186,6 +206,10 @@ nothing: Preview deployments are part of Vercel's free plan.
   The Gemini and Tavily allowances stay shared on purpose, because both use the same keys:
   Gemini's daily and per-minute limits and the monthly search credits count what both have
   used, so testing still cannot spend more than the caps allow.
+- `SI_VISITOR_HASH_KEY` must also be added for **Preview**, with its own random value, made the
+  same way as in Step 5 (do not copy the Production value). Without it a Preview opens saved
+  reports but refuses to start audits. Using different values is safe: the Preview already counts
+  its visitors separately.
 - A Preview can still open an older report by its link (read only), but it never reuses the
   live site's cached results and never joins an audit running there.
 - Without the variable, a Preview shares everything with the live site, as before, and its
@@ -206,8 +230,11 @@ nothing: Preview deployments are part of Vercel's free plan.
 4. **Open the Preview.** In Vercel > Deployments the new build is labelled **Preview** with
    your branch name. Open it, check `/api/health` (no warning about `SI_KEY_NAMESPACE`, and
    `"ok": true`), then test.
-5. **Release only when you are satisfied.** On GitHub open a pull request from the working
-   branch into `main` and merge it. Vercel then rebuilds the live site from `main`.
+5. **Release only when you are satisfied.** First check that every variable the new version
+   needs exists for **Production** (V1.1 needs `SI_VISITOR_HASH_KEY`; without it the live site
+   stops starting new audits, although saved reports keep opening). Then on GitHub open a pull
+   request from the working branch into `main` and merge it. Vercel then rebuilds the live site
+   from `main`.
 
 **Going back to the previous version**
 
@@ -246,5 +273,17 @@ day's audits).
 - **Edit the eight questions per category:** `lib/audit/questions.ts`. Change the date in
   `QUESTION_BANK_VERSION` when you do.
 - **Change a limit:** edit the environment variable in Vercel and redeploy.
+- **Replace `SI_VISITOR_HASH_KEY`** (for example if you think it was seen by someone). Do this for one
+  environment at a time:
+  1. Add `SI_VISITOR_HASH_KEY_PREVIOUS` (type Secret, same environment) and give it the value that
+     `SI_VISITOR_HASH_KEY` has now. The value cannot be read back from Vercel, so copy it from your password
+     manager. If you no longer have it, skip this step: the only effect is that a visitor who already
+     ran an audit today can run one more today, still within the daily limit.
+  2. Give `SI_VISITOR_HASH_KEY` a new random value, made as in Step 5, and redeploy.
+  3. After the next daily reset (midnight Pacific time), delete `SI_VISITOR_HASH_KEY_PREVIOUS` and
+     redeploy.
+
+  `SI_VISITOR_HASH_KEY_PREVIOUS` is optional and only used during these steps. Leave it unset at all other
+  times. If it is set but not usable, new audits are refused just as with a bad `SI_VISITOR_HASH_KEY`.
 - **Replace one file:** on GitHub open the file, click the pencil icon, paste the new
   content, and commit. Vercel redeploys by itself.

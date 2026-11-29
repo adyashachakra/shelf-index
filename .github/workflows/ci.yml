@@ -99,13 +99,11 @@ jobs:
         run: npm audit signatures
 
       # Dependency vulnerability gate.
-      # Any high or critical advisory fails this job, with ONE temporary, explicit exception:
-      #   GHSA-mrhx-c7xc-m3w5 in the package "zod" (zod <4.6.6, memory exhaustion on oversized
-      #   constrained collections). The only fix is the breaking zod 4 upgrade, which awaits a
-      #   separate decision. The finding is still printed in full and shown in the job summary.
-      # To remove the exception: delete the entry from ALLOWED below (then the job fails until zod is fixed).
+      # Any high or critical advisory fails this job. ALLOWED below is empty: there are no exceptions.
+      # (The former temporary exception for GHSA-mrhx-c7xc-m3w5 in zod was removed after the
+      # upgrade to zod 4.6.7.) Adding an exception must be a reviewed change to ALLOWED.
       # Anything the script cannot read with certainty (an npm error, unexpected JSON) also fails the job.
-      - name: Dependency vulnerability audit (high and critical block; one explicit Zod exception)
+      - name: Dependency vulnerability audit (high and critical block; no exceptions)
         run: |
           set +e
           npm audit --audit-level=high | tee npm-audit.txt
@@ -114,8 +112,8 @@ jobs:
           set -e
           node - <<'NODE'
           const fs = require('node:fs');
-          // Temporary exceptions: advisory id -> the only package it is accepted for.
-          const ALLOWED = { 'GHSA-mrhx-c7xc-m3w5': 'zod' };
+          // Exceptions: advisory id -> the only package it is accepted for. Empty means none.
+          const ALLOWED = {};
           const BLOCKING = new Set(['high', 'critical']);
           const summaryPath = process.env.GITHUB_STEP_SUMMARY;
           const lines = ['## Dependency vulnerability audit', ''];
@@ -160,10 +158,10 @@ jobs:
           const blocked = highCritical.filter((a) => ALLOWED[a.id] !== a.pkg);
           const row = (a) => `| ${a.severity} | ${a.pkg} ${a.range} | ${a.id} | ${a.title} |`;
           lines.push(`Counts from npm: ${JSON.stringify(report.metadata.vulnerabilities)}`, '');
-          lines.push('Rule: every high or critical advisory blocks, except the explicitly allowlisted ones below (temporary).', '');
+          lines.push('Rule: every high or critical advisory blocks, except any explicitly allowlisted below (currently none).', '');
           if (allowed.length) {
             lines.push('### Allowlisted (temporary, still reported)', '', '| Severity | Package | Advisory | Title |', '|---|---|---|---|', ...allowed.map(row), '');
-            for (const a of allowed) console.log(`::warning title=npm audit (allowlisted)::${a.id} in ${a.pkg} (${a.severity}): ${a.title}. Temporarily allowed pending the Zod decision.`);
+            for (const a of allowed) console.log(`::warning title=npm audit (allowlisted)::${a.id} in ${a.pkg} (${a.severity}): ${a.title}. Allowed by an explicit exception in ci.yml.`);
           }
           if (blocked.length) {
             lines.push('### Blocking', '', '| Severity | Package | Advisory | Title |', '|---|---|---|---|', ...blocked.map(row), '');

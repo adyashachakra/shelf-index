@@ -61,14 +61,27 @@ export type ReserveOutcome =
   | { ok: true; tier: Tier; credits: number; keys: ReservationKeys }
   | { ok: false; reason: 'daily' | 'visitor' | 'monthly' | 'duplicate' };
 
-/** Atomically claim a daily slot, a visitor slot and the audit's Tavily credits. */
-export async function reserveAudit(jobId: string, visitorHash: string, now: Date = new Date()): Promise<ReserveOutcome> {
+/**
+ * Atomically claim a daily slot, a visitor slot and the audit's Tavily credits.
+ * `alsoCountsAs`: earlier identifiers for the same visitor today (lib/quota/visitor-id.ts). Their counters are added
+ * to the visitor's count for the limit check but are never written; the slot is claimed under `visitorHash` only.
+ */
+export async function reserveAudit(
+  jobId: string,
+  visitorHash: string,
+  now: Date = new Date(),
+  alsoCountsAs: readonly string[] = [],
+): Promise<ReserveOutcome> {
   const keys = currentQuotaKeys(visitorHash, jobId, now);
+  const day = dayKey(config.quotaTimezone(), now);
+  const earlierVisitorKeys = [...new Set(alsoCountsAs)]
+    .filter((hash) => hash !== visitorHash)
+    .map((hash) => envKeys.visitor(day, hash));
   const used = await getNumber(keys.month);
   const tiers = allowedTiers(used, now);
   const result = await evalScript<[number, string, number, number]>(
     RESERVE_SCRIPT,
-    [keys.day, keys.visitor, keys.month, keys.resv, activeSet()],
+    [keys.day, keys.visitor, keys.month, keys.resv, activeSet(), ...earlierVisitorKeys],
     [
       config.dailyScanLimit(),
       config.perVisitorDailyLimit(),

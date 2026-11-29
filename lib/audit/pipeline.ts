@@ -20,6 +20,7 @@ import { logEvent, safeErrorMessage } from '../log';
 import { dayKey } from '../quota/dates';
 import { hasDailyRoomForAudit, isGeminiDailyExhausted } from '../quota/gemini-limiter';
 import { reserveAudit, settleReservation, sweepStaleReservations } from '../quota/reservations';
+import { VISITOR_KEY_ENV, VISITOR_KEY_PREVIOUS_ENV, visitorIds, visitorKeyProblem } from '../quota/visitor-id';
 import type { JobSnapshot, StartErrorCode, StartResponse } from '../types';
 import type { AuditInput } from '../validation/input';
 import { createContext, isTavilyExhausted, PauseSignal, StopSignal, StorageSignal, WaitSignal, type StageContext } from './context';
@@ -51,16 +52,6 @@ const RUNNERS: Record<StageId, (ctx: StageContext) => Promise<'done' | 'continue
 };
 
 const MAX_STAGE_ERRORS = 3;
-
-/** One-way hash of the visitor's IP for the per-visitor daily limit. The raw IP is never stored. */
-async function hashVisitor(ip: string): Promise<string> {
-  const day = dayKey(config.quotaTimezone());
-  const bytes = new TextEncoder().encode(`shelf-index|${day}|${ip}`);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .slice(0, 24);
-}
 
 export interface StartResult {
   httpStatus: number;
@@ -100,6 +91,17 @@ export async function startAudit(input: AuditInput, visitorIp: string): Promise<
     await forceReleaseInflight(input.cacheKey);
   }
 
+  // The per-visitor limit needs the server-side visitor-hash secret (lib/quota/visitor-id.ts). Without a usable one,
+  // no new audit starts; saved reports and running audits above are unaffected. The log names the variable only.
+  const visitorProblem = visitorKeyProblem();
+  if (visitorProblem) {
+    logEvent('start_blocked_setup', { missing: `${VISITOR_KEY_ENV} or ${VISITOR_KEY_PREVIOUS_ENV} (missing or invalid)` });
+    return startError(503, 'setup', USER_MESSAGES.setup);
+  }
+  // Worked out before any lock is taken, so nothing here can leave a lock or slot behind.
+  const reserveTime = new Date();
+  const visitor = await visitorIds(dayKey(config.quotaTimezone(), reserveTime), visitorIp);
+
   if (await isTavilyExhausted()) return startError(429, 'monthly_limit', USER_MESSAGES.monthlyLimit);
   if (!(await hasDailyRoomForAudit(GEMINI_REQUESTS_PER_AUDIT))) {
     return startError(429, 'gemini_quota', USER_MESSAGES.geminiDaily);
@@ -111,7 +113,7 @@ export async function startAudit(input: AuditInput, visitorIp: string): Promise<
   const owner = await claimInflight(input.cacheKey, id);
   if (owner !== id) return { httpStatus: 200, body: { status: 'in_progress', id: owner } };
 
-  const reservation = await reserveAudit(id, await hashVisitor(visitorIp));
+  const reservation = await reserveAudit(id, visitor.current, reserveTime, visitor.alsoCounts);
   if (!reservation.ok) {
     await releaseInflight(input.cacheKey, id);
     logEvent('start_refused', { reason: reservation.reason });

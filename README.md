@@ -305,7 +305,7 @@ three were scored.
 | Guard | How |
 |---|---|
 | New audits per day | `DAILY_SCAN_LIMIT` (default 2), enforced atomically |
-| Per visitor per day | `PER_VISITOR_DAILY_LIMIT` (default 1), by a one-way hash of the IP address |
+| Per visitor per day | `PER_VISITOR_DAILY_LIMIT` (default 1), counted under a keyed hash (HMAC-SHA-256) of the IP address and the day, using the server-side secret `SI_VISITOR_HASH_KEY` (see below) |
 | Tavily credits per month | `TAVILY_MONTHLY_CREDIT_CEILING` (default 800 of the 1,000 free). Credits are **reserved** before an audit starts and unused ones are returned when it ends |
 | Simultaneous visitors | One Lua script claims the daily slot, the visitor slot and the credits together. A refused request writes nothing |
 | Repeat requests | Same brand + category within 7 days opens the saved report. A second request for a brand already running joins that audit |
@@ -385,7 +385,36 @@ Set these in Vercel (Project > Settings > Environment Variables). Never put valu
 | `TAVILY_MONTHLY_CREDIT_CEILING` | optional | Default 800 |
 | `CACHE_DAYS` | optional | Default 7 |
 | `QUOTA_TIMEZONE` | optional | Default `America/Los_Angeles` (when Google's daily quotas reset) |
+| `SI_VISITOR_HASH_KEY` | **yes, on Production and on any Preview that runs audits** | Server-side secret for the per-visitor identifier, type Secret in Vercel. Give Production and Preview different values. 32 to 256 printable characters without spaces, randomly generated (for example 64 random letters and digits from a password generator). Without a usable value no new audit starts, while saved reports still open. See below and DEPLOY.md |
+| `SI_VISITOR_HASH_KEY_PREVIOUS` | only while rotating | Optional. The previous `SI_VISITOR_HASH_KEY`, set only during a rotation and removed after the next daily quota reset, so nobody's daily allowance resets. Leave it unset otherwise; if set but not usable, new audits are refused |
 | `SI_KEY_NAMESPACE` | **Preview: set it. Production: leave it unset** | Keeps a Preview's audit state apart from Production's in the shared database. Recommended value on Vercel **Preview**: `preview`. See below |
+
+### The visitor identifier (`SI_VISITOR_HASH_KEY`)
+
+The per-visitor daily limit needs to recognise the same visitor on the same day without storing their IP address.
+The identifier is `HMAC-SHA-256(SI_VISITOR_HASH_KEY, "shelf-index|visitor|v1|<quota day>|<IP>")`, shortened and
+prefixed `h1` (lib/quota/visitor-id.ts). It changes every day. Without the secret it cannot practically be reversed;
+with the secret, a known IP address can be checked against it, so it is pseudonymous, not anonymous. The secret is
+stored only as a server-side environment variable in Vercel (type Secret). The app never writes the secret or the IP
+address to its logs, Redis, API responses or anything the browser receives; the health check shows only a status
+for each of the two variables (`set`, `missing` or `invalid`; `unset` is normal for the optional previous key), never a
+value. Setup and rotation steps for non-developers are in DEPLOY.md.
+
+Where the identifier is stored, all with automatic expiry: the visitor's daily counter (3 days), the audit's progress
+record (about 26 hours) and the audit's credit reservation record (45 days, because abandoned audits are settled
+from it).
+
+- **Missing or invalid secret:** no new audit starts (the page shows the "not fully set up" message and the log names
+  the variable, never its value). Saved reports, joining a running audit and running audits are unaffected.
+- **Switching from the old identifier:** before this change the identifier was an unkeyed SHA-256 of the same day and
+  IP. For the limit check the app still counts today's counter under that old identifier (read only, never written),
+  so deploying this does not give anyone a second audit that day. This is only needed on the day of the switch;
+  remove `legacyVisitorHash` once a full quota day has passed after the Production rollout.
+- **Rotating the secret:** set `SI_VISITOR_HASH_KEY_PREVIOUS` to the current value, set a new `SI_VISITOR_HASH_KEY`,
+  redeploy, and remove `SI_VISITOR_HASH_KEY_PREVIOUS` after the next daily quota reset (identifiers include the
+  day, so the previous secret matters only for the day of the rotation). Replacing the secret without that
+  step would let a visitor who already ran an audit today start one more (still within `DAILY_SCAN_LIMIT`).
+- Preview and Production may use different secrets: their visitor counters are already kept apart by `SI_KEY_NAMESPACE`.
 
 ### Preview and Production in one database (`SI_KEY_NAMESPACE`)
 
@@ -557,6 +586,8 @@ These three corrections pass the simulated tests. Their own live run is the next
 | Brand identity: COS against COSRX, Cos De Baha, cos-IQ and cosgramusa.com; the original COS/Skincare failure replayed; stop, refund and no-resume behaviour; recognised and unrecognised-with-domain paths; genuine zero versus non-recognition; confidence; competitor labelling; unrelated evidence kept out of recommendations; form confirmation rules | 22 tests (the key ones fail if the rules are removed) | Real Redis; Gemini, Tavily and YouTube **simulated**, with invented reconstructions of the failing pages |
 | Mixed-brand evidence: the real Lemon8 title and 139-character excerpt, "COS to COSRX" and other mixed titles, ordinary COS pages and ordinary words ("cost") unaffected, longer names unaffected, the reader's "mixed" answer, YouTube videos and comments, competitor sentiment, one-item-moved control runs with scores unchanged | 15 tests (each of the five rules fails a test when switched off) | Real Redis; Gemini, Tavily and YouTube **simulated**; the Lemon8 text is copied from the saved COS report |
 | Evidence-quality rules (format 9): look-alikes caught and ordinary text clear across 12 short brands and 3 longer controls, wording modelled on the COS audit, title and snippet judged separately, matched context (offsets, accents, ligatures, long text), the durability claim kind with the clause-level policy guard, format 9 cache keys, pipeline and UI checks | about 500 tests | Real code and real Redis; Gemini, Tavily and YouTube **simulated**; all text invented |
+| Visitor identifier and privacy: HMAC against an independent computation, missing and invalid secrets (named, never echoed), refusal to start without a secret while saved reports still open, switch-over and rotation keeping the day's allowance, nothing written under earlier identifiers, no secret, IP or identifier in responses, the health check or logs, retention of every key holding the identifier, the 30-day "Other" questions cache (expiry, contents, reuse does not extend it), Preview namespacing | 14 tests (the switch-over, rotation and fail-closed ones fail if those safeguards are removed) | Real Redis; Gemini, Tavily and YouTube **simulated** |
+| Gemini output validation on zod 4: 200,000 malformed list entries, valid entries among malformed ones, parsing stops at the item cap, non-arrays become empty, text caps | 5 tests (3 fail if the item cap is removed) | Real code, no services needed |
 | Saved reports across format changes: real format 2, 3, 4, 5 and 6 reports open and the API returns exactly what was saved; nothing missing is invented; format 1 is not read; old cached reports are not reused | 10 tests | Real Redis, real route handler |
 | TypeScript, engine and API routes | Strict compile, zero errors | Real compiler |
 | TypeScript, pages and components | Strict compile with stand-in typings for React, Next.js and Recharts | Partial locally; the real check is the Vercel build |
@@ -613,6 +644,9 @@ To run the tests yourself (optional, needs Node.js and a local Redis server on p
   one product or several. It cannot show that every line on the site is recognised.
 - Competitor sentiment comes from one search per competitor. Competitor content coverage is not measured.
 - The per-visitor limit uses the IP address, so people sharing a network share one allowance.
+- The visitor identifier is pseudonymous, not anonymous: whoever holds `SI_VISITOR_HASH_KEY` can test whether it matches a
+  given IP address and day. It is kept for up to 45 days in the audit's credit reservation record, linked to that audit.
+  Stored data expires on schedule; there is no self-service deletion.
 - The request speed bump lives in server memory. A determined script could still use up the
   free Redis command allowance; the result would be a pause until the monthly reset, never a charge.
 - **Identity checks are heuristics.** The look-alike and domain rules are plain string checks with a short

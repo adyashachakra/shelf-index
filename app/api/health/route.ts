@@ -5,6 +5,7 @@ import { config } from '@/lib/config';
 import { safeErrorMessage } from '@/lib/log';
 import { geminiRequestsToday } from '@/lib/quota/gemini-limiter';
 import { quotaSnapshot } from '@/lib/quota/reservations';
+import { visitorKeyProblem, visitorKeyStatus, visitorPreviousKeyStatus } from '@/lib/quota/visitor-id';
 
 // GET /api/health : a setup self-check to open after deploying.
 // It reports whether each piece is configured and reachable. It never returns a key, a token,
@@ -38,6 +39,8 @@ async function runChecks(): Promise<Record<string, unknown>> {
     TAVILY_API_KEY: config.tavilyApiKey() ? 'set' : 'missing',
     YOUTUBE_API_KEY: config.youtubeApiKey() ? 'set' : 'missing (YouTube will be skipped)',
     UPSTASH_REDIS: redisConfigured() ? 'set' : 'missing',
+    SI_VISITOR_HASH_KEY: visitorKeyStatus(),
+    SI_VISITOR_HASH_KEY_PREVIOUS: visitorPreviousKeyStatus(),
   };
 
   // Which audit-state namespace this deployment uses. The value itself is not secret (it is a short label such as
@@ -94,6 +97,8 @@ async function runChecks(): Promise<Record<string, unknown>> {
     );
   }
   if (environment.YOUTUBE_API_KEY !== 'set') notes.push('Without YOUTUBE_API_KEY, audits run without YouTube comments.');
+  const visitorProblem = visitorKeyProblem();
+  if (visitorProblem) notes.push(`${visitorProblem} New audits are refused until it is fixed; saved reports still open.`);
   if (namespaceProblem) notes.push(`${namespaceProblem} Audits and reports are unavailable until it is fixed.`);
   else if (!namespaceValue && config.vercelEnvironment() === 'preview') {
     notes.push(
@@ -102,7 +107,8 @@ async function runChecks(): Promise<Record<string, unknown>> {
   }
 
   const ok =
-    environment.GEMINI_API_KEY === 'set' && environment.TAVILY_API_KEY === 'set' && redis.ok && atomicScripts.ok && gemini.ok && keyNamespace.ok;
+    environment.GEMINI_API_KEY === 'set' && environment.TAVILY_API_KEY === 'set' && redis.ok && atomicScripts.ok && gemini.ok && keyNamespace.ok &&
+    visitorProblem === null;
 
   return {
     ok,
