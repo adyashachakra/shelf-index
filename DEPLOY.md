@@ -244,11 +244,149 @@ nothing: Preview deployments are part of Vercel's free plan.
   setting is 30 days), so this route does not last for ever.
 - Always available: the backup branch and the commit code on GitHub. The original code can be
   rebuilt from them at any time, and the original zip is a third copy.
+- For the V1.1 release, follow the checklist in the next section: it lists the exact deployment to
+  go back to and what changes when you do.
+
+## Releasing V1.1 to the live site (checklist)
+
+Work through this in order. Each part says who does it. Nothing reaches the live site until part C.
+None of the checks below runs an audit or uses audit quota.
+
+**A. Before merging (you, in Vercel and Tavily)**
+
+1. **Production settings.** Vercel > Settings > Environment Variables. Look at the names and the
+   environment each is set for. You never need to open or copy a value.
+   - `SI_VISITOR_HASH_KEY`: present for **Production**, with its own random value (not the Preview's).
+     Without it the live site keeps opening saved reports but refuses to start new audits.
+   - `SI_KEY_NAMESPACE`: **Preview only**. It must not be set for Production.
+   - `GEMINI_RPM` and `GEMINI_RPD`: present for Production (15 and 500 on the current free tier).
+   - `DAILY_SCAN_LIMIT` and `PER_VISITOR_DAILY_LIMIT`: optional. If set for Production, check they
+     hold the values you want. If unset, the app uses its defaults: `DAILY_SCAN_LIMIT` 2 and
+     `PER_VISITOR_DAILY_LIMIT` 1.
+   - `TAVILY_MONTHLY_CREDIT_CEILING`: optional. Unset means 800 credits a month.
+   - `SI_VISITOR_HASH_KEY_PREVIOUS`: unset (it is only used while replacing the key).
+2. **Search credits.** app.tavily.com shows this month's usage. It should match
+   `tavilyCreditsReservedOrSpentThisMonth` on the Preview's `/api/health`. If Tavily shows more,
+   something else is using the key: lower `TAVILY_MONTHLY_CREDIT_CEILING` before releasing.
+3. **The way back exists.** Vercel > Deployments, filter **Production**. The deployment serving the
+   live site now is V1.0 (`9bd4f81`, "Redeploy of HxCyx6Kkb", 16 Nov, ID starting `3iP66wUZ9`).
+   After the release it becomes the one Instant Rollback returns to (part E). Do not click anything.
+4. **The Preview is healthy.** `/api/health` on the release branch's Preview shows `"ok": true`,
+   `SI_VISITOR_HASH_KEY` `"set"` and `keyNamespace` `"preview"`.
+
+**B. Checks on GitHub (Claude prepares, you approve)**
+
+5. **CI is green on the exact commit being released.** GitHub > Actions > the newest **CI** run for
+   `v1.1-release-hardening` shows a green tick for **Verify on Node 26** (all steps: install,
+   dependency check, both type checks, all tests, the page check, the real build, the clean-files
+   check, package signatures and the vulnerability check).
+6. **A pull request** from `v1.1-release-hardening` into `main`. Before merging, it must show both
+   checks passing: **Verify on Node 26** and **Vercel**. Once branch protection is turned on for `main`,
+   GitHub enforces this and also refuses direct uploads to `main`. Use the branch route above for
+   every change from then on; the quick route in "Updating the site" below no longer works.
+
+**C. Merge and deployment (you merge; Claude can guide)**
+
+7. Merge the pull request with **Create a merge commit**. Do not squash or rebase; the release
+   commits stay exactly as tested.
+8. Vercel builds the live site from `main` by itself, and GitHub runs CI again on `main`. In
+   Vercel > Deployments the newest **Production** deployment should turn **Ready** within about a
+   minute. If it shows **Error**, nothing has changed for visitors: the previous version keeps
+   running until a build succeeds. Copy the first red lines of its Build Logs and send them to
+   Claude. No rollback is needed.
+9. **Do not redeploy or merge anything else to `main` for the first day.** On the free plan,
+   Instant Rollback can only return to the deployment immediately before the current one. **Any
+   additional Production deployment, including a Redeploy of the V1.1 deployment or another merge
+   to `main`, can replace the V1.0 deployment as the Instant Rollback target**, after which
+   Instant Rollback can no longer return to V1.0.
+
+**D. After release: read-only checks (about 5 minutes, no audit)**
+
+10. **`/api/health`** on the live address shows:
+    - `"ok": true` and `"notes": []`;
+    - `SI_VISITOR_HASH_KEY` `"set"` and `SI_VISITOR_HASH_KEY_PREVIOUS` `"unset"`;
+    - `keyNamespace` `"value": "none"` (correct for Production);
+    - `geminiLimits` at your RPM and RPD values, and `quota` with your daily limit and the
+      Tavily ceiling.
+
+    Opening this page does not start an audit and does not use a daily audit slot. It makes one
+    request to Gemini: a model-information check that the model is available. That is not a
+    text-generation request, and the app's shared Gemini counter (`requestsSentToday`, used by
+    Preview and Production together) does not count it.
+11. **Pages.** The home page form, **Privacy and data** (it should mention HMAC-SHA-256 and the
+    45-day record), and **Example report** all open without errors.
+12. **Compatibility notice: V1.0 reports.** Expected, not a fault.
+
+    > **Reports made on V1.0 (report format 1) cannot be opened by V1.1.** After the release,
+    > links to them show "not found". V1.1 opens report formats 2 to 10 only; format 1 has a
+    > different structure. The reports are not deleted early: they expire 7 days after they were
+    > made, as before. A brand last audited on V1.0 runs as a fresh audit on V1.1 (using one of
+    > the day's audits). The reverse also applies after a rollback (part E).
+13. **First real audit:** only when you decide to run one. It uses one of the day's audits and
+    real Gemini, Tavily and YouTube quota.
+14. **Later, not straight away:** a small follow-up removes the switch-over code for the old
+    visitor identifier. It is only needed after the first full day, but releasing it (or anything
+    else) to `main` creates a new Production deployment, and from then on Instant Rollback can no
+    longer return to V1.0 (point 9). So release it only once you are confident V1.1 is staying.
+    Claude prepares it on a branch when you ask.
+
+**E. Going back to V1.0**
+
+**Roll back immediately, without troubleshooting first,** if the failure is serious or widespread:
+- the home, privacy or example page fails to load or shows an error for visitors;
+- audits from visitors fail or stop partway, again and again;
+- the Gemini or Tavily counters rise much faster than one audit's usage (about 17 Gemini requests
+  and 9 credits), which could use up the shared allowances;
+- anything that shows private data (a key, an IP address or a visitor identifier) on a page or in
+  `/api/health`.
+
+**Allow up to about 15 minutes to fix it first** only when the problem is recoverable and visitors
+are not otherwise affected, for example `/api/health` showing `"ok": false` because of a single
+setting. If it is not fixed within about 15 minutes, roll back.
+
+Do **not** roll back for:
+- "not fully set up yet" on new audits: that is `SI_VISITOR_HASH_KEY` missing or invalid for
+  Production. Fix the variable and redeploy instead.
+- V1.0 report links showing "not found": expected (point 12).
+- one audit's scores looking odd: scores vary from run to run by design.
+
+How to roll back (in Vercel, no terminal):
+1. Open the project's overview page. On the **Production Deployment** tile choose **Instant
+   Rollback**. (Or Deployments > the V1.0 Production deployment > **...** > **Instant Rollback**.)
+2. The dialog lists the deployment it will return to. Check it is the V1.0 one from part A, point 3
+   (16 Nov, `9bd4f81`, ID starting `3iP66wUZ9`), then confirm. The live address switches within
+   seconds; nothing is rebuilt.
+3. Check the live site: the home page opens, and `/api/health` no longer lists
+   `SI_VISITOR_HASH_KEY` (V1.0 does not use it).
+4. Tell Claude what happened before changing anything else.
+
+What a rollback changes:
+- **New pushes to `main` no longer go live by themselves.** Vercel switches off automatic
+  promotion after a rollback. `main` still holds V1.1. When a fixed version is ready, it is put live
+  with **Promote** on that deployment, which also switches automatic promotion back on.
+- **Reports made on V1.1 are hidden, not deleted.** V1.0 reads only its own format. The V1.1 reports
+  stay stored until they expire and open again if V1.1 is put back within that time.
+- **Daily limits keep working**, because both versions use the same daily and monthly counters. Only
+  the per-visitor count starts afresh for the rest of that day, so a visitor who ran an audit on
+  V1.1 that day could run one more on V1.0, still within the daily limit.
+
+**The 30-day limit.** This project keeps old deployments for 30 days (Deployment Retention). The
+V1.0 deployments were made on 15 and 16 November, so they can be deleted from about **15–16
+December 2026**. After that, Instant Rollback to V1.0 is no longer possible. The code itself is
+never lost: `main` before the merge (`9bd4f81`), the `backup-v1.0-original` branch and the original
+zip all hold it. V1.0 could still be rebuilt from them, but that is a slower, planned change, not an
+emergency switch.
+
+If Instant Rollback is not offered, or lists a deployment other than V1.0 (for example because a
+second deployment reached Production after the release), do not pick a different one. Stop and ask
+Claude: the safe route then depends on what is live.
 
 ## Updating the site after the code changes
 
 This is the quick route, straight to the live site. For anything you want to test first, use
-the branch route in the section before this one.
+the branch route in the section before this one. Once branch protection is turned on for `main`
+(see the V1.1 checklist above), GitHub refuses direct uploads to `main` and this route stops
+working: use the branch route and a pull request instead.
 
 When Claude sends a new zip, the site is updated by replacing the files on GitHub. Vercel
 rebuilds by itself about a minute later.
