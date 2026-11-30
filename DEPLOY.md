@@ -115,7 +115,9 @@ that enforces the per-visitor daily limit, so the IP address itself never has to
   run audits on a Preview, add a different value for **Preview** (see "Testing a change safely" below).
 - **If it is missing or not accepted** (too short, has spaces), the site keeps opening saved reports
   but refuses to start new audits with the message "not fully set up yet", and `/api/health` shows
-  `"ok": false` with the reason. Nothing breaks permanently: fix the value and redeploy.
+  `"ok": false` with the reason. Nothing breaks permanently: fix the value and redeploy. (After the
+  V1.1 release, read "Fixing a setting after the V1.1 release" in part E of the release checklist
+  before redeploying the live site.)
 - **Changing it later** needs one extra step so nobody's daily limit resets; see "Changing things later".
 
 For this testing weekend only, also add these two so you can run more than one audit a day yourself:
@@ -145,6 +147,10 @@ shows a key, so it is safe to copy and send to Claude.
 | `gemini` says the model was not found | Tell Claude which models your AI Studio page lists |
 | `gemini` says the key was rejected | The Gemini key was pasted with a mistake |
 | `keyNamespace` not ok | `SI_KEY_NAMESPACE` is set on Production (it must not be), or is not a valid namespace. Remove it from Production; on a Preview use `preview` |
+
+Changed settings only take effect after a redeploy. After the V1.1 release, a redeploy of the live
+site affects the way back to V1.0: read "Fixing a setting after the V1.1 release" (release checklist,
+part E) first.
 
 ## Step 7. Run the first real audit
 
@@ -298,7 +304,9 @@ None of the checks below runs an audit or uses audit quota.
    Instant Rollback can only return to the deployment immediately before the current one. **Any
    additional Production deployment, including a Redeploy of the V1.1 deployment or another merge
    to `main`, can replace the V1.0 deployment as the Instant Rollback target**, after which
-   Instant Rollback can no longer return to V1.0.
+   Instant Rollback can no longer return to V1.0. A changed environment variable only takes effect
+   after a new deployment, so fixing a setting counts too: see "Fixing a setting after the V1.1
+   release" in part E before doing it.
 
 **D. After release: read-only checks (about 5 minutes, no audit)**
 
@@ -342,13 +350,29 @@ None of the checks below runs an audit or uses audit quota.
 
 **Allow up to about 15 minutes to fix it first** only when the problem is recoverable and visitors
 are not otherwise affected, for example `/api/health` showing `"ok": false` because of a single
-setting. If it is not fixed within about 15 minutes, roll back.
+setting. If it is not fixed within about 15 minutes, roll back. If the fix is a changed setting, it
+needs a redeploy: follow "Fixing a setting after the V1.1 release" below.
 
 Do **not** roll back for:
 - "not fully set up yet" on new audits: that is `SI_VISITOR_HASH_KEY` missing or invalid for
-  Production. Fix the variable and redeploy instead.
+  Production. Fix the variable instead, and apply it as described in "Fixing a setting after the
+  V1.1 release" below.
 - V1.0 report links showing "not found": expected (point 12).
 - one audit's scores looking odd: scores vary from run to run by design.
+
+**Fixing a setting after the V1.1 release (read before any redeploy).** A changed environment
+variable only takes effect after a new Production deployment (a Redeploy). On the free plan, that new
+deployment becomes the live one and V1.1 becomes the deployment Instant Rollback returns to, so
+**Instant Rollback to V1.0 is lost as soon as the redeployed version goes live.** Choose before
+clicking Redeploy:
+- **To keep the way back to V1.0:** first roll back to V1.0 (steps below), so visitors get V1.0
+  while you work. Then fix the variable, Redeploy the V1.1 deployment and, when it shows Ready,
+  **Promote** it. After a rollback Vercel switches off automatic promotion, so the redeploy should not
+  go live by itself: before promoting, check it is not shown as the current Production deployment.
+  Once promoted, V1.0 is the deployment immediately before it and so the Instant Rollback target
+  again; confirm this in the Instant Rollback dialog.
+- **To fix it in place:** fix the variable and Redeploy. Only do this if you accept that V1.0 can no
+  longer be restored by Instant Rollback from that moment.
 
 How to roll back (in Vercel, no terminal):
 1. Open the project's overview page. On the **Production Deployment** tile choose **Instant
