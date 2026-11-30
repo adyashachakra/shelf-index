@@ -1,10 +1,12 @@
 import 'server-only';
 import { getTopComments, getVideoDetails, searchVideos, YouTubeError, type YtVideo } from '../../clients/youtube';
 import { config } from '../../config';
-import { mentionsBrand } from '../../evidence/brand-match';
+import { brandAttributionOfFields, mentionsBrandInFields, triggerContext, type BrandField } from '../../evidence/brand-match';
 import { clean, clip } from '../../evidence/normalize';
 import { detectSponsorship } from '../../evidence/sponsorship';
-import type { EvidenceItem } from '../../types';
+import { addSetAside } from '../../evidence/identity';
+import type { EvidenceItem, SetAsideEvidence } from '../../types';
+import { mixedNameReason, similarNameSetAside } from '../evidence-builders';
 import type { StageContext } from '../context';
 import type { YouTubeData } from '../job';
 
@@ -36,7 +38,22 @@ export async function runYouTube(ctx: StageContext): Promise<'done' | 'continue'
   const result: YouTubeData = { status: 'ok', videos: [], comments: [] };
   try {
     const found = await searchVideos(`${meta.brand} ${meta.categoryNoun} review`, 10);
-    let relevant: YtVideo[] = found.filter((v) => mentionsBrand(`${v.title} ${v.description}`, meta.brand)).slice(0, MAX_VIDEOS);
+    // A video counts only if it names the brand itself, not a similar name ("COS RX" is not "COS"), and does not
+    // also name a look-alike ("COS to COSRX"): such a video is unverified, so neither it nor its comments are used.
+    const setAside: SetAsideEvidence[] = [];
+    result.setAside = setAside;
+    // The title and the description are judged one at a time, so the end of one never joins the start of the other.
+    const fieldsOf = (v: YtVideo): BrandField[] => [
+      { name: 'title', text: v.title },
+      { name: 'description', text: v.description },
+    ];
+    const isClear = (v: YtVideo): boolean => mentionsBrandInFields(fieldsOf(v), meta.brand) && brandAttributionOfFields(fieldsOf(v), meta.brand).state !== 'mixed';
+    for (const v of found) {
+      if (isClear(v)) continue;
+      const similar = similarNameSetAside(fieldsOf(v), 'youtube.com', meta.brand);
+      if (similar !== null) addSetAside(setAside, { title: clip(clean(v.title), 120), url: `https://www.youtube.com/watch?v=${v.id}`, domain: 'youtube.com', ...similar });
+    }
+    let relevant: YtVideo[] = found.filter(isClear).slice(0, MAX_VIDEOS);
 
     if (relevant.length > 0) {
       try {
@@ -71,6 +88,15 @@ export async function runYouTube(ctx: StageContext): Promise<'done' | 'continue'
         const picked = comments
           .map((c) => ({ ...c, text: clean(c.text) }))
           .filter((c) => c.text.length >= 30 && c.text.length <= 700 && !/https?:\/\//i.test(c.text))
+          .filter((c) => {
+            // A comment that names the brand together with a look-alike cannot be attributed to the brand.
+            const commentFields: BrandField[] = [{ name: 'comment', text: c.text }];
+            const attribution = brandAttributionOfFields(commentFields, meta.brand);
+            if (attribution.state !== 'mixed') return true;
+            const matched = triggerContext(commentFields, meta.brand);
+            addSetAside(setAside, { title: clip(`Comment on "${clean(video.title)}"`, 120), url: `${url}&lc=${encodeURIComponent(c.id)}`, domain: 'youtube.com', reason: mixedNameReason(meta.brand, attribution.lookalikes), ...(matched ? { matchedContext: matched } : {}) });
+            return false;
+          })
           .filter((c) => {
             const key = c.text.toLowerCase().slice(0, 80);
             if (seen.has(key)) return false;
@@ -122,6 +148,7 @@ export async function runYouTube(ctx: StageContext): Promise<'done' | 'continue'
   if (result.status === 'unavailable' || result.status === 'partial') {
     ctx.warn(result.note ?? 'YouTube data is incomplete for this audit.');
   }
+  if (result.setAside && result.setAside.length === 0) delete result.setAside;
   await ctx.save('youtube', result);
   ctx.note(
     'youtube',

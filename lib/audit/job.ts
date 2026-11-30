@@ -1,4 +1,5 @@
 import 'server-only';
+import type { RequestOutcome } from '../clients/gemini';
 import type { ReservationKeys } from '../quota/reservations';
 import type {
   AdvocacyNote,
@@ -8,17 +9,22 @@ import type {
   ClaimCheck,
   Concern,
   CoverageLevel,
+  EvidenceRelevance,
+  ExpertEvidence,
   Disagreement,
   EvidenceItem,
   EvidenceLabel,
   FixItem,
   GeminiAnswer,
+  IdentityData,
   JobSnapshot,
   JobStatus,
   PositioningStatement,
+  PricePosition,
   ProductLine,
   QuoteRef,
   SearchLogEntry,
+  SetAsideEvidence,
   SitePage,
   Theme,
   Tier,
@@ -30,9 +36,9 @@ import type {
 
 export type StageId =
   | 'questions'
-  | 'ask'
   | 'profile'
   | 'audience'
+  | 'ask'
   | 'youtube'
   | 'perception'
   | 'website'
@@ -43,9 +49,11 @@ export type StageId =
 
 export const STAGE_ORDER: { id: StageId; label: (brand: string) => string }[] = [
   { id: 'questions', label: () => 'Preparing the audit' },
-  { id: 'ask', label: () => 'Asking Gemini 8 shopper questions, one at a time' },
+  // The brand is identified BEFORE the eight shopper questions and the research stages, so an audit about a
+  // brand that cannot be identified in the selected category stops while it has spent almost nothing.
   { id: 'profile', label: (brand) => `Asking Gemini what it knows about ${brand}` },
-  { id: 'audience', label: () => 'Finding customer discussions and independent reviews' },
+  { id: 'audience', label: () => 'Checking the brand, then finding customer discussions and independent reviews' },
+  { id: 'ask', label: () => 'Asking Gemini 8 shopper questions, one at a time' },
   { id: 'youtube', label: () => 'Sampling YouTube videos and comments' },
   { id: 'perception', label: () => 'Reading the evidence for sentiment and themes' },
   { id: 'website', label: () => "Reading the brand's own website" },
@@ -55,9 +63,26 @@ export const STAGE_ORDER: { id: StageId; label: (brand: string) => string }[] = 
   { id: 'finalize', label: () => 'Calculating scores and assembling the report' },
 ];
 
+/**
+ * What this audit's Gemini requests did. Best effort: it is saved at the end of each stage, so after an
+ * interruption the outcomes of the interrupted request are missing. The Redis audit counter is the
+ * durable count; `started` mirrors it.
+ */
+export interface GeminiLedger {
+  /** Requests the gate allowed so far (the Redis audit counter as last seen). */
+  started: number;
+  /** Requests allowed per step key (for example "ask:q3" or "profile"). */
+  steps: Record<string, number>;
+  /** How each request ended. `started` minus the sum of these is shown as "interrupted". */
+  outcomes: Partial<Record<RequestOutcome, number>>;
+}
+
 export interface JobMeta {
   id: string;
+  /** The brand name as shown. Capitalised for display when the visitor typed it in lower case. */
   brand: string;
+  /** "typed": keep the visitor's capitalisation. "derived": it was tidied, and may be refined from the sources. */
+  brandCasing?: 'typed' | 'derived';
   brandKey: string;
   categoryId: CategoryId;
   categoryLabel: string;
@@ -75,6 +100,20 @@ export interface JobMeta {
   model: string;
   keys: ReservationKeys;
   geminiRequests: number;
+  /** Format 8 and later audits only; audits started before this field existed have none. */
+  geminiLedger?: GeminiLedger;
+  /**
+   * Set once, when this audit wanted to send a Gemini request and was refused because it had already sent the
+   * most it may (GEMINI_AUDIT_REQUEST_CEILING). From then on every Gemini call returns "no result" at once.
+   * The report says so, and a report from such an audit is not saved as the cached result for its brand.
+   */
+  geminiCeilingReached?: boolean;
+  /**
+   * Gemini steps that gave no usable answer after all their attempts (or whose answer was blocked), in the order they
+   * failed. Recorded so the finished report can be kept out of the brand cache when a measurement is missing because
+   * of a failure rather than a lack of evidence. Not shown in the report.
+   */
+  geminiStepsFailed?: string[];
   creditsSpent: number;
   searches: SearchLogEntry[];
   error?: string;
@@ -84,9 +123,13 @@ export interface JobMeta {
 export interface AudienceData {
   discussionsDone: boolean;
   reviewsDone: boolean;
+  /** False when the reviews search could not run (so "no website found" would overstate what was checked). */
+  reviewsSearched?: boolean;
   items: EvidenceItem[];
-  /** Domains that look like the brand's own site, seen in search results. */
+  /** Domains whose registered name is the brand's name (strict), seen in search results. */
   brandDomains: string[];
+  /** Results that used a similar name or address but were not counted as the brand. Format 7 and later. */
+  setAside?: SetAsideEvidence[];
 }
 
 export interface YouTubeData {
@@ -94,6 +137,8 @@ export interface YouTubeData {
   note?: string;
   videos: EvidenceItem[];
   comments: EvidenceItem[];
+  /** Videos whose title used a similar name but not the brand's own. */
+  setAside?: SetAsideEvidence[];
 }
 
 export interface LabelsData {
@@ -105,6 +150,8 @@ export interface LabelsData {
   advocacy: AdvocacyNote[];
   creatorVsCustomer: string;
   droppedThemes: number;
+  /** Price position stated in words by an independent source; null when none says it. */
+  pricePosition: PricePosition | null;
 }
 
 export interface SiteData {
@@ -120,7 +167,24 @@ export interface SiteAnalysisData {
   positioning: PositioningStatement[];
   signatureClaim: { claim: string; ref: QuoteRef } | null;
   relevance: { questionId: string; fit: 'in_range' | 'out_of_range' | 'unclear'; reason: string }[];
-  coverage: { itemId: string; level: CoverageLevel; url?: string; quote?: string; downgraded?: boolean }[];
+  /** unanswered: the model returned no verdict for this item at all (it is still counted as "none"). */
+  coverage: {
+    itemId: string;
+    level: CoverageLevel;
+    url?: string;
+    quote?: string;
+    downgraded?: boolean;
+    unanswered?: boolean;
+    relevance?: EvidenceRelevance;
+    evidenceAbout?: string;
+    relevanceNote?: string;
+    expertEvidence?: ExpertEvidence;
+    brandClaim?: boolean;
+  }[];
+  /** Product lines the analysis proposed that could not be confirmed against a page (not shown). */
+  productLinesUnverified?: number;
+  /** Price position stated in words on the brand's own pages; null when the pages do not say. */
+  pricePosition: PricePosition | null;
 }
 
 export interface ClaimsData {
@@ -145,6 +209,8 @@ export interface InsightCandidate {
   whyItMatters: string;
   implication: string;
   evidenceIds: string[];
+  /** For a positioning tension: the exact statement from the brand's site that the complaint is set against. */
+  siteStatement?: PositioningStatement;
 }
 
 export interface SynthesisData {
@@ -162,6 +228,8 @@ export interface JobData {
   answers?: GeminiAnswer[];
   /** null = Gemini's description could not be retrieved. */
   profile?: BrandProfile | null;
+  /** Who the brand was established to be in this category. Absent only on audits started before format 7. */
+  identity?: IdentityData;
   audience?: AudienceData;
   youtube?: YouTubeData;
   labels?: LabelsData;
@@ -190,6 +258,6 @@ export function snapshotOf(meta: JobMeta): JobSnapshot {
       note: meta.notes[stage.id],
     })),
     warnings: meta.warnings,
-    error: meta.status === 'failed' ? meta.error : meta.status === 'paused' ? meta.pausedReason : undefined,
+    error: meta.status === 'failed' || meta.status === 'identity_failed' ? meta.error : meta.status === 'paused' ? meta.pausedReason : undefined,
   };
 }

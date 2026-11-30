@@ -11,7 +11,7 @@ function placementText(placement: Placement | undefined): string {
 
 function rowState(row: VisibilityRow): string {
   if (row.state === 'no_answer') return 'No answer (missing data)';
-  if (row.state === 'excluded') return 'Not counted: outside product range';
+  if (row.state === 'excluded') return "Not counted: outside the brand's range";
   return placementText(row.placement);
 }
 
@@ -24,16 +24,23 @@ const VERDICT_TEXT: Record<ClaimCheck['verdict'], string> = {
 export function AiVisibility({ report }: { report: Report }) {
   const detail = report.visibility.detail;
   const profile = report.brandProfile;
+  const notRecognised = report.visibility.metric.status === 'not_recognised';
   return (
     <Section
       id="ai-recommendations"
       title="What Gemini says"
       intro={`Eight shopper questions were put to ${report.model} through the Gemini API, one at a time, without naming ${report.brand} and without web search. This measures the Gemini API only. It does not reproduce the Gemini app, and it says nothing about other AI assistants.`}
     >
+      {report.visibility.metric.status === 'not_recognised' ? (
+        <p className="ui mb-4 max-w-3xl border-l-4 border-ink bg-surface px-4 py-3 text-[0.95rem]">
+          <span className="font-semibold">Brand not recognised in this category. </span>
+          {report.visibility.metric.reason} The table shows which brands Gemini recommended. The column for {report.brand} is not a measurement.
+        </p>
+      ) : null}
       <p className="ui text-[0.95rem]">
         {detail.counted} of {detail.planned} questions counted.
         {detail.failed > 0 ? ` ${detail.failed} had no answer from Gemini and are treated as missing data, not as zero.` : ''}
-        {detail.excluded > 0 ? ` ${detail.excluded} excluded as outside the brand's product range.` : ''}
+        {detail.excluded > 0 ? ` ${detail.excluded} left out as outside the brand's range, each with the evidence shown.` : ''}
       </p>
 
       <div className="mt-4 overflow-x-auto">
@@ -53,7 +60,7 @@ export function AiVisibility({ report }: { report: Report }) {
                   <a href={`#answer-${row.answerId}`}>{row.question}</a>
                 </td>
                 <td className="py-2.5 pr-4">
-                  {rowState(row)}
+                  {notRecognised && row.state === 'counted' ? 'Not compared' : rowState(row)}
                   {row.exclusionReason ? <span className="block text-ink-soft">{row.exclusionReason}</span> : null}
                   {row.failureReason ? <span className="block text-ink-soft">{row.failureReason}</span> : null}
                 </td>
@@ -78,6 +85,12 @@ export function AiVisibility({ report }: { report: Report }) {
               <p className="ui mt-3 text-[0.95rem]">
                 <span className="font-semibold">Known for: </span>
                 {profile.knownFor.join('; ')}
+              </p>
+            ) : null}
+            {profile.products.length > 0 ? (
+              <p className="ui mt-1 text-[0.95rem]">
+                <span className="font-semibold">Products Gemini listed when asked what the brand sells (the model&apos;s own account, not taken from the brand&apos;s site): </span>
+                {profile.products.join('; ')}
               </p>
             ) : null}
             {profile.criticisms.length > 0 ? (

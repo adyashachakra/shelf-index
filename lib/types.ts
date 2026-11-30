@@ -28,7 +28,16 @@ export interface NotMeasuredMetric {
   status: 'not_measured';
   reason: string;
 }
-export type Metric = ScoredMetric | InsufficientMetric;
+/**
+ * The audit could not establish that the brand was recognised in the selected category, so a number
+ * would not mean what it appears to mean. This is NOT a zero: a genuine zero is a scored metric
+ * for a brand that was recognised and never named.
+ */
+export interface NotRecognisedMetric {
+  status: 'not_recognised';
+  reason: string;
+}
+export type Metric = ScoredMetric | InsufficientMetric | NotRecognisedMetric;
 export type MetricOrSkipped = Metric | NotMeasuredMetric;
 
 // ---------- Gemini answers ----------
@@ -142,13 +151,30 @@ export interface EvidenceLabel {
   relevant: boolean;
   voice: Voice;
   sentiment: Sentiment;
+  /**
+   * Whether the item is about the business the audit is about, not another business with a similar name.
+   * Only ever recorded as false (an item shown to be about something else); absent means "not in question".
+   */
+  sameBusiness?: boolean;
+  /** Set with sameBusiness false when the item was judged to discuss both this brand and a look-alike, not only the other. */
+  mixedBrand?: true;
 }
+
+/** What a theme is about: one named product, the brand in general, or not clear from the evidence. */
+export type ThemeScope = 'product' | 'brand' | 'unclear';
 
 export interface Theme {
   label: string;
   summary: string;
   evidenceIds: string[];
   quote?: { evidenceId: string; text: string };
+  /** Individual excerpts or comments that show the theme. */
+  itemCount: number;
+  /** Distinct threads, pages or videos those items come from. */
+  sourceCount: number;
+  scope: ThemeScope;
+  /** The product concerned, kept only when its name appears in the cited evidence. */
+  product?: string;
 }
 export interface Concern {
   id: string;
@@ -168,6 +194,14 @@ export interface SentimentCounts {
 
 export type CountedVoice = 'customer' | 'creator' | 'publication' | 'unclear';
 
+/** Counts per kind of audience material: thread excerpts, review pages, videos, individual comments. */
+export interface SampleCounts {
+  discussions: number;
+  reviews: number;
+  videos: number;
+  comments: number;
+}
+
 export interface PerceptionDetail {
   itemsRetrieved: number;
   itemsLabeled: number;
@@ -182,6 +216,8 @@ export interface PerceptionDetail {
   weighted: SentimentCounts & { total: number };
   /** Distinct threads, pages and videos among counted items. */
   uniqueSources: number;
+  /** Distinct threads, pages and videos among every item that is about the brand, counted or not. */
+  sourcesAboutBrand: number;
   uniqueDomains: string[];
   /** Voices present among counted items. */
   sourceTypes: CountedVoice[];
@@ -189,6 +225,8 @@ export interface PerceptionDetail {
   /** Same formula on one voice only; null when that voice has fewer than 5 counted items. */
   voiceScores: { customer: number | null; creator: number | null; publication: number | null };
   sponsoredItems: { evidenceId: string; signals: string[] }[];
+  /** The path from material read to opinions counted, by kind of material. */
+  sample: { read: SampleCounts; aboutBrand: SampleCounts; counted: SampleCounts };
 }
 
 export interface PerceptionSection {
@@ -238,14 +276,95 @@ export interface ChecklistItem {
   quote?: string;
   /** True when the model's label could not be verified against the page and was lowered one level. */
   downgraded?: boolean;
+  /** True when the analysis returned no verdict for this item. It is still counted as "not addressed". */
+  unanswered?: boolean;
   /** For category questions: did Gemini name the audited brand when answering it? */
   geminiNamedBrand?: boolean | null;
+  /**
+   * How the evidence on the page relates to the question. Absent in reports saved before the
+   * relevance check; those are read by `level` alone. Only direct, brand-wide and indirect
+   * evidence keeps a level above "none".
+   */
+  relevance?: EvidenceRelevance;
+  /** For a different product: the kind of product the page evidence was about. */
+  evidenceAbout?: string;
+  /** Why the evidence was not accepted, in plain words. */
+  relevanceNote?: string;
+  /** For a question about what experts recommend: what the quoted evidence shows about the experts. */
+  expertEvidence?: ExpertEvidence;
+  /**
+   * For a question about effectiveness, suitability, clinical performance or what experts recommend: the
+   * quoted words are the brand's own statement. They show what the brand claims and do not independently
+   * establish it, so the item is at most "touched on" and is shown as "Touched on, brand claim".
+   */
+  brandClaim?: boolean;
+}
+
+/** direct: the same product. brand_wide: a fact about the whole brand. indirect: related but incomplete. */
+export type EvidenceRelevance = 'direct' | 'brand_wide' | 'indirect' | 'different_product' | 'uncertain';
+/** What a reader is shown for a checklist item. */
+/**
+ * What a quote shows about experts: a named expert or organisation recommends or endorses the brand,
+ * experts only worked with it, or the brand's own page claims experts recommend it without naming
+ * anyone (brand_claim, shown as the brand's claim and never as an independently verified endorsement).
+ * negated: the words deny it ("doctors do not recommend this brand"); never read as a recommendation.
+ */
+export type ExpertEvidence = 'recommendation' | 'endorsement' | 'collaboration' | 'brand_claim' | 'negated';
+export type EvidenceClass = 'clear' | 'touched_on' | 'not_addressed' | 'uncertain';
+
+export type PriceTier = 'budget' | 'premium';
+
+/** The brand's price position, kept only when a retrieved source says it in words. */
+export interface PricePosition {
+  tier: PriceTier;
+  origin: 'brand_site' | 'independent_source';
+  evidenceId: string;
+  url: string;
+  domain: string;
+  quote: string;
 }
 
 export interface ExcludedQuestion {
   questionId: string;
   question: string;
+  /** product_range: the site shows the brand sells nothing of that kind. price_tier: the question is about a price tier the brand is not in. */
+  kind: 'product_range' | 'price_tier';
   reason: string;
+  sourceUrl?: string;
+  /** For a price tier: each independent source behind it (at least two). */
+  sources?: { domain: string; url: string; quote: string }[];
+}
+
+/**
+ * How well the brand's price tier is supported. A question is left out on price only when
+ * two independent domains state the same tier ("established").
+ */
+export interface PriceSupport {
+  /**
+   * established: two sources agree and at least one is genuinely independent of the brand.
+   * insufficient: fewer than two usable sources.
+   * not_independent: sources were found but none is independent of the brand (press releases and
+   * company material are set aside), so the position cannot be established.
+   * conflicting: usable sources name different tiers. none: nothing found.
+   */
+  status: 'established' | 'insufficient' | 'not_independent' | 'conflicting' | 'none';
+  tier: PriceTier | null;
+  /** The sources that counted: at most one per site, the brand's own site at most once. */
+  sources: PricePosition[];
+  /** Sources found but not counted as independent evidence (press releases, company material), with the reason. */
+  setAside?: { domain: string; url: string; quote: string; tier: PriceTier; reason: string }[];
+}
+
+/** What was found about the brand's product range on the pages read. Never an inventory of the full range. */
+export interface ProductRangeAssessment {
+  status: 'identified' | 'partial' | 'not_assessed';
+  pagesRead: number;
+  /** Product lines found on the pages, each confirmed by a quote from a page. */
+  linesIdentified: number;
+  /** Product lines the analysis proposed that could not be confirmed on a page (not shown). */
+  unverified: number;
+  /** Always states that this is not a verified inventory of the complete range. */
+  note: string;
 }
 
 export interface ContentGapDetail {
@@ -257,6 +376,12 @@ export interface ContentGapDetail {
   productLines: ProductLine[];
   positioning: PositioningStatement[];
   signatureClaim: { claim: string; ref: QuoteRef } | null;
+  /** Null unless two independent sources state the brand's price position in words. */
+  pricePosition: PricePosition | null;
+  /** How well the price position is supported. Absent in reports saved before version 4. */
+  priceSupport?: PriceSupport;
+  /** Absent in reports saved before version 4. */
+  productRange?: ProductRangeAssessment;
   points: number;
 }
 
@@ -298,6 +423,11 @@ export interface CompetitorRow {
 export interface CompetitorSection {
   rows: CompetitorRow[];
   note: string;
+  /**
+   * "recommended_brands": the audited brand was not identified, so these are only the brands Gemini
+   * recommended, not verified competitors. Absent in reports saved before format 7 (read as "competitors").
+   */
+  kind?: 'competitors' | 'recommended_brands';
 }
 
 // ---------- Synthesis ----------
@@ -310,6 +440,8 @@ export interface Disagreement {
   implication: string;
   audienceEvidenceIds: string[];
   geminiEvidenceIds: string[];
+  /** Distinct audience sources behind the "people say" side. */
+  audienceSourceCount: number;
 }
 
 export interface DisconnectSection {
@@ -337,6 +469,10 @@ export interface BetweenLinesCheck {
   status: CheckStatus;
   /** "computed" = decided by code from counts and positions; "ai_interpretation" = Gemini's reading of verified evidence. */
   basis: 'computed' | 'ai_interpretation';
+  /** For an observed pattern: "tentative" when it rests on thin evidence and must not be read as established. */
+  strength?: 'established' | 'tentative';
+  /** The wording shown for the status, set where "Observed" would overstate the evidence. */
+  statusLabel?: string;
   observed?: string;
   evidence: InsightEvidence[];
   whyItMatters?: string;
@@ -349,8 +485,11 @@ export interface FixItem {
   why: string;
   priority: number;
   effort: 'Low' | 'Medium' | 'High';
+  /** A hypothesis about what might change. Never a measured or promised outcome. */
   expectedImpact: string;
   evidenceIds: string[];
+  /** How much evidence the recommendation rests on, counted in code. */
+  evidenceBase: string;
 }
 
 // ---------- Methodology ----------
@@ -368,13 +507,24 @@ export interface SearchLogEntry {
 
 export interface Methodology {
   auditedAt: string;
+  /** The model name the Gemini API reported in its responses. */
   model: string;
+  /** The model name this site is configured to request. */
+  modelConfigured: string;
+  /** Why this model is used, built from the site's own configured limits. */
+  modelNote: string;
   questionBankVersion: string;
   tier: Tier;
   questions: { planned: number; answered: number; failed: number; excluded: number; counted: number };
   searches: SearchLogEntry[];
   tavilyCreditsUsed: number;
+  /**
+   * Format 8 and later: Gemini requests this app actually sent (or tried to send), counted before each request.
+   * Earlier formats counted one per logical call and could miss format-negotiation retries.
+   */
   geminiRequests: number;
+  /** Format 8 and later: how those requests ended. Missing for older reports and for audits started before it existed. */
+  geminiRequestOutcomes?: Partial<Record<'ok' | 'unusable' | 'blocked' | 'http_400' | 'http_429' | 'http_5xx' | 'http_other' | 'timeout' | 'network' | 'interrupted', number>>;
   youtube: { status: 'ok' | 'partial' | 'unavailable' | 'skipped'; videos: number; comments: number; note?: string };
   sitePages: number;
   unavailable: string[];
@@ -385,10 +535,65 @@ export type OverallConfidence =
   | { status: 'stated'; level: ConfidenceLevel; limitedBy: string }
   | { status: 'not_stated'; reason: string };
 
+// ---------- Brand identity ----------
+
+/**
+ * How the audit established who the brand is in the selected category.
+ *   recognised        Gemini recognised the brand in this category
+ *   domain_verified   Gemini did not, but a web domain that strictly matches the name was found
+ *   unchecked         Gemini's description could not be retrieved, so identity was not checked
+ */
+export type IdentityStatus = 'recognised' | 'domain_verified' | 'unchecked';
+
+/**
+ * The short stretch of text around the look-alike name that made an item "mixed", so a reader can see why it was set
+ * aside. `text` is at most 160 characters in the original capitalisation and accents; `markFrom`/`markTo` index it.
+ * Report format 9 onwards; older reports have none, and the page shows nothing extra for them.
+ */
+export interface MatchedContext {
+  text: string;
+  markFrom: number;
+  markTo: number;
+  field: 'title' | 'snippet' | 'description' | 'page text' | 'comment';
+  /** Which look-alike signal fired: a short capitalised word after the name, a name particle, a hyphen after or before, letters written straight on. */
+  rule: 'follower' | 'particle' | 'joined' | 'prefix' | 'run-together';
+}
+
+/** Evidence the audit found but did not use, kept so the person can see what was set aside and why. */
+export interface SetAsideEvidence {
+  title: string;
+  url: string;
+  domain: string;
+  reason: string;
+  /** Only for an item set aside because of a look-alike name found in its text (format 9 onwards). */
+  matchedContext?: MatchedContext;
+}
+
+export interface IdentityData {
+  /** "failed" appears only on an audit that stopped (it never produces a report). */
+  status: IdentityStatus | 'failed';
+  geminiRecognised: boolean | null;
+  /** A domain whose registered name equals the brand name (apart from plain affixes such as "shop"). */
+  verifiedDomain: string | null;
+  reason: string;
+}
+
+export interface IdentitySection {
+  status: IdentityStatus;
+  geminiRecognised: boolean | null;
+  verifiedDomain: string | null;
+  /** What this means for the reader, in one or two sentences. */
+  summary: string;
+  setAside: SetAsideEvidence[];
+  /** How many items were set aside in total (the list above is capped). */
+  setAsideCount: number;
+}
+
 // ---------- The report ----------
 
 export interface Report {
-  version: 1;
+  /** 8 for new reports. Older reports are still read: every field added since is optional. */
+  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   id: string;
   /** True only for the bundled example with a fictional brand. */
   illustrative?: boolean;
@@ -400,6 +605,8 @@ export interface Report {
   tier: Tier;
   overallConfidence: OverallConfidence;
   visibility: { metric: Metric; detail: VisibilityDetail };
+  /** Format 7 and later. Whether the audit could establish who the brand is in this category. */
+  identity?: IdentitySection;
   brandProfile: BrandProfile | null;
   signatureAnswer: GeminiAnswer | null;
   answers: GeminiAnswer[];
@@ -420,7 +627,12 @@ export interface Report {
 
 // ---------- Progress (what the browser sees while an audit runs) ----------
 
-export type JobStatus = 'running' | 'paused' | 'complete' | 'failed';
+/**
+ * "identity_failed": the audit stopped on purpose because the brand could not be identified in the
+ * selected category (an audit that never started its expensive stages). It is final: reopening it
+ * never resumes it.
+ */
+export type JobStatus = 'running' | 'paused' | 'complete' | 'failed' | 'identity_failed';
 
 export interface StageSnapshot {
   id: string;

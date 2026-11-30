@@ -30,7 +30,15 @@ export default function PrivacyPage() {
           <strong>Google may use it to improve its products, and human reviewers at Google may read it.</strong>
         </li>
         <li>Please do not type personal, confidential or sensitive information into the form.</li>
+        <li>
+          Google, Tavily and YouTube receive the brand and category, not your IP address: their requests come from this
+          site&apos;s server.
+        </li>
         <li>Reports are stored for 7 days and then deleted automatically.</li>
+        <li>
+          To limit how many audits each visitor can start per day, a keyed hash of your IP address is kept for up to 45
+          days (details below).
+        </li>
       </ul>
 
       <h2 className="shelf mt-12 pt-4 text-2xl font-bold">Who processes your query</h2>
@@ -88,8 +96,8 @@ export default function PrivacyPage() {
 
       <h3 className="mt-8 text-xl font-semibold">Upstash</h3>
       <p className="mt-2">
-        Finished reports, audit progress and usage counters are stored in an <External href="https://upstash.com">Upstash</External>{' '}
-        Redis database on its free plan.
+        Finished reports, audit progress, usage counters, the visitor identifiers described below and cached category
+        questions are stored in an <External href="https://upstash.com">Upstash</External> Redis database on its free plan.
       </p>
 
       <h2 className="shelf mt-12 pt-4 text-2xl font-bold">What this site itself keeps</h2>
@@ -99,15 +107,34 @@ export default function PrivacyPage() {
           cited. Kept for 7 days, then deleted automatically. Unfinished audits are kept for about a day.
         </li>
         <li>
-          <strong>A one-way hash of your IP address:</strong> kept for up to three days, only to enforce the limit of
-          one new audit per visitor per day. The address itself is not stored by this application.
+          <strong>A visitor identifier, to enforce the daily per-visitor limit:</strong> when you start a new audit,
+          the server combines your IP address and the date with a secret key that only the server holds (a keyed hash
+          called HMAC-SHA-256) and stores the result instead of the address. The result is different each day.
+          Without the secret key it cannot practically be turned back into an IP address. It is not anonymous,
+          though: anyone holding the key, such as whoever runs this site, could check whether it matches a given IP
+          address on a given day. It is stored with the audit it was used for, so it is linked to that audit&apos;s
+          brand and category while the audit&apos;s records exist. It is kept with the daily counter for up to 3
+          days, with the audit&apos;s progress for about a day, and in the audit&apos;s usage-accounting record for 45
+          days, and then deleted automatically. It is not sent to Google, Tavily or YouTube and does not appear in
+          reports.
+        </li>
+        <li>
+          <strong>Your IP address itself:</strong> used in the server&apos;s memory for about a minute to slow down
+          rapid repeated requests. This site does not write it to its database or its logs.
+        </li>
+        <li>
+          <strong>Questions for a category you type in:</strong> if you choose &ldquo;Other&rdquo; and type a
+          category, Gemini writes a set of shopper questions for it. Those questions are saved under a simplified,
+          lower-case form of the category text for 30 days from when they were written, then deleted automatically.
+          Reusing them does not extend the 30 days. Anyone who types the same category in that time gets the same
+          questions. They do not include the brand name or anything about you.
         </li>
         <li>
           <strong>Counters:</strong> how many audits ran today and how many search credits were used this month.
         </li>
         <li>
-          <strong>Operational logs:</strong> event names, status codes and timings. API keys, request contents and API
-          responses are never written to logs.
+          <strong>Operational logs:</strong> event names, status codes and timings. API keys, IP addresses, visitor
+          identifiers, request contents and API responses are not written to this site&apos;s logs.
         </li>
       </ul>
       <p className="mt-3">There are no accounts, no analytics trackers and no advertising cookies.</p>
@@ -123,7 +150,13 @@ export default function PrivacyPage() {
       <p className="mt-4">
         If a report quotes something you wrote and you would like it removed before it expires, or you have a question
         about this page, contact{' '}
-        <External href="https://www.linkedin.com/in/adyashachakra">Adya Chakra on LinkedIn</External>.
+        <External href="https://www.linkedin.com/in/adyashachakra">Adyasha Chakra on LinkedIn</External>.
+      </p>
+      <p className="mt-3">
+        Everything above is deleted when it expires; there is no way to delete it earlier yourself. This site has no accounts
+        and stores no names or contact details, so stored data can be found by report, not by person.
+        &ldquo;Deleted&rdquo; here means removed from this site&apos;s database. The services listed above keep their
+        own records under their own policies.
       </p>
     </div>
   );

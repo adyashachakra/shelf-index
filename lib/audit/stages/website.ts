@@ -1,7 +1,10 @@
 import 'server-only';
-import { domainMatchesBrand, mentionsBrand } from '../../evidence/brand-match';
+import { domainBelongsToBrand, mentionsBrand, mentionsBrandInFields } from '../../evidence/brand-match';
 import { cleanDomain, isSocialDomain } from '../../evidence/normalize';
+import { verifiedPriceTier } from '../../evidence/price';
 import { quoteAppearsIn } from '../../evidence/quotes';
+import { applyAllRules, assessRelevance } from '../../evidence/relevance';
+import { logEvent } from '../../log';
 import type { CoverageLevel, GeminiAnswer, QuoteRef, SitePage } from '../../types';
 import type { StageContext } from '../context';
 import { readablePages, resultsToSitePages } from '../evidence-builders';
@@ -16,6 +19,7 @@ const NO_ANALYSIS: SiteAnalysisData = {
   signatureClaim: null,
   relevance: [],
   coverage: [],
+  pricePosition: null,
 };
 
 function lower(level: CoverageLevel): CoverageLevel {
@@ -59,9 +63,21 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
         break;
       }
       const pages = resultsToSitePages(outcome.results, candidate, []);
+      // A site is used when its address strictly belongs to the brand, or when Gemini recognised the brand and
+      // the pages read name it. A name that merely contains the brand's name never establishes ownership, and
+      // for a brand Gemini does not know, only a strictly matching address is accepted.
       const looksRight =
         pages.length > 0 &&
-        (domainMatchesBrand(candidate, meta.brand) || pages.some((p) => mentionsBrand(`${p.title} ${p.text}`, meta.brand)));
+        (domainBelongsToBrand(candidate, meta.brand) ||
+          (data.profile?.recognized === true && pages.some((p) =>
+            mentionsBrandInFields(
+              [
+                { name: 'title', text: p.title },
+                { name: 'page text', text: p.text },
+              ],
+              meta.brand,
+            ),
+          )));
       outcome.entry.kept = looksRight ? pages.length : 0;
       if (looksRight) {
         site.domain = candidate;
@@ -136,13 +152,25 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
           signatureClaim: null,
           relevance: [],
           coverage: [],
+          pricePosition: null,
         };
+        const pricePage = pageById.get(out.price_position.page_id);
+        if (pricePage) {
+          const tier = verifiedPriceTier({ tier: out.price_position.tier, quote: out.price_position.quote, title: pricePage.title, text: pricePage.text, brand: meta.brand, ownSite: true });
+          if (tier) {
+            analysis.pricePosition = { tier, origin: 'brand_site', evidenceId: pricePage.id, url: pricePage.url, domain: site.domain ?? '', quote: out.price_position.quote };
+          }
+        }
+        let unverifiedLines = 0;
         for (const line of out.product_lines) {
           const ref = verify(line.page_id, line.quote);
           if (ref && !analysis.productLines.some((l) => l.name.toLowerCase() === line.name.toLowerCase())) {
             analysis.productLines.push({ name: line.name, ref });
+          } else if (!ref) {
+            unverifiedLines += 1;
           }
         }
+        analysis.productLinesUnverified = unverifiedLines;
         for (const statement of out.positioning) {
           const ref = verify(statement.page_id, statement.quote);
           if (ref) analysis.positioning.push({ statement: statement.statement, ref });
@@ -157,16 +185,68 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
           analysis.relevance.push({ questionId: question.id, fit: found?.fit ?? 'unclear', reason: found?.reason ?? '' });
         }
         const checklistIds = [...questions.map((q) => q.id), ...concerns.map((c) => c.id)];
+        const itemText = new Map<string, string>([...questions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
         for (const itemId of checklistIds) {
           const found = out.coverage.find((c) => c.item_id.toLowerCase() === itemId.toLowerCase());
-          if (!found || found.level === 'none') {
+          if (!found) {
+            // No verdict came back for this item. The score still treats it as "not addressed"
+            // (the formula is unchanged), but the report says so, because a missing verdict is
+            // not the same as a page that fails to answer.
+            analysis.coverage.push({ itemId, level: 'none', unanswered: true });
+            continue;
+          }
+          if (found.level === 'none') {
             analysis.coverage.push({ itemId, level: 'none' });
             continue;
           }
           const ref = verify(found.page_id, found.quote);
-          if (ref) analysis.coverage.push({ itemId, level: found.level, url: ref.url, quote: ref.quote });
-          else analysis.coverage.push({ itemId, level: lower(found.level), downgraded: true });
+          const page = pageById.get(found.page_id);
+          if (!ref && found.relation !== 'different') {
+            // No quote to check the product against: the label is lowered one level, as before.
+            analysis.coverage.push({ itemId, level: lower(found.level), downgraded: true });
+            continue;
+          }
+          // Is the evidence about what the item asks about? A verdict that fails this check takes
+          // the level "none"; a related-but-indirect one is capped at "partial".
+          const assessed = assessRelevance({
+            itemText: itemText.get(itemId) ?? '',
+            level: found.level,
+            relation: found.relation,
+            asksAbout: found.asks_about,
+            quoteAbout: found.quote_about,
+            quote: ref?.quote ?? '',
+            pageTitle: page?.title ?? '',
+          });
+          // The quote rules, in order (see lib/evidence/relevance.ts): a page that only says a product suits a
+          // range of types does not name the best one for a need; a notice about the visitor's location does not
+          // say where products are available; experts who helped make a product do not recommend it; and for a
+          // question about effectiveness, suitability, clinical performance or expert recommendation the brand's
+          // own statement is a claim, at most "touched on".
+          const check = applyAllRules({ itemText: itemText.get(itemId) ?? '', quote: ref?.quote ?? '', outcome: assessed });
+          const relevanceFields = {
+            relevance: check.relevance,
+            ...('expertEvidence' in check && check.expertEvidence ? { expertEvidence: check.expertEvidence } : {}),
+            ...(check.brandClaim ? { brandClaim: true } : {}),
+            ...(check.evidenceAbout ? { evidenceAbout: check.evidenceAbout } : {}),
+            ...(check.note ? { relevanceNote: check.note } : {}),
+          };
+          if (check.relevance === 'different_product' || check.relevance === 'uncertain') {
+            analysis.coverage.push({ itemId, level: 'none', ...relevanceFields });
+          } else if (ref) {
+            analysis.coverage.push({ itemId, level: check.level, url: ref.url, quote: ref.quote, ...relevanceFields });
+          }
         }
+        // Counts and item ids only (never page text or answers): how many verdicts were asked
+        // for, how many came back, and which items had none.
+        logEvent('site_coverage', {
+          asked: checklistIds.length,
+          returned: out.coverage.length,
+          missing: analysis.coverage.filter((c) => c.unanswered === true).map((c) => c.itemId).join(','),
+          // Verdicts not accepted because the evidence was about a different product, and
+          // verdicts whose link to the question could not be confirmed (item ids only).
+          different: analysis.coverage.filter((c) => c.relevance === 'different_product').map((c) => c.itemId).join(','),
+          uncertain: analysis.coverage.filter((c) => c.relevance === 'uncertain').map((c) => c.itemId).join(','),
+        });
         await ctx.save('siteAnalysis', analysis);
       }
     }

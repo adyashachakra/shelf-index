@@ -22,6 +22,17 @@ const idText = z
 
 const flag = z.preprocess((v) => v === true || v === 'true' || v === 1, z.boolean());
 
+/** "yes" | "no" | "unclear" | "mixed"; anything else, or nothing at all, is "not answered" (undefined), never read as a "no". */
+const sameBusiness = z.preprocess(
+  (v) => {
+    if (v === true) return 'yes';
+    if (v === false) return 'no';
+    if (typeof v === 'string' && ['yes', 'no', 'unclear', 'mixed'].includes(v.trim().toLowerCase())) return v.trim().toLowerCase();
+    return undefined;
+  },
+  z.enum(['yes', 'no', 'unclear', 'mixed']).optional(),
+);
+
 /** Keep the valid entries of an array and silently drop malformed ones. */
 function lenientArray<T extends z.ZodTypeAny>(item: T, max: number) {
   return z
@@ -87,10 +98,13 @@ const themeSchema = z.object({
   evidence_ids: idList,
   quote_evidence_id: idText,
   quote_text: text(220),
+  scope: z.enum(['one_product', 'brand_overall', 'unclear']).catch('unclear'),
+  product: text(80).catch(''),
 });
+
 export const LabelsSchema = z.object({
   labels: lenientArray(
-    z.object({ id: idText.refine((s) => s.length > 0), relevant: flag, voice, sentiment }),
+    z.object({ id: idText.refine((s) => s.length > 0), relevant: flag, voice, sentiment, same_business: sameBusiness }),
     120,
   ),
   praise_themes: lenientArray(themeSchema, 3),
@@ -98,6 +112,12 @@ export const LabelsSchema = z.object({
   concerns: lenientArray(z.object({ label: requiredText(140), evidence_ids: idList }), 4),
   advocacy: lenientArray(z.object({ evidence_id: idText.refine((s) => s.length > 0), note: text(160) }), 4),
   creator_vs_customer: text(320),
+  price_position: z
+    .preprocess(
+      (v) => (typeof v === 'object' && v !== null ? v : {}),
+      z.object({ tier: z.enum(['budget', 'premium', 'unclear']).catch('unclear'), evidence_id: idText, quote: text(260) }),
+    )
+    .catch({ tier: 'unclear', evidence_id: '', quote: '' }),
 });
 export type LabelsOutput = z.output<typeof LabelsSchema>;
 
@@ -118,9 +138,24 @@ export const SiteAnalysisSchema = z.object({
     12,
   ),
   coverage: lenientArray(
-    z.object({ item_id: text(12), level: z.enum(['clear', 'partial', 'none']).catch('none'), ...quoteRef }),
+    z.object({
+      item_id: text(12),
+      level: z.enum(['clear', 'partial', 'none']).catch('none'),
+      ...quoteRef,
+      // What the item asks about, what the quote is about, and how the two relate. A missing or
+      // unrecognised relation is read as "unknown": the verdict is then not accepted as it stands.
+      asks_about: text(60),
+      quote_about: text(60),
+      relation: z.enum(['same_product', 'brand_wide', 'related', 'different', 'unknown']).catch('unknown'),
+    }),
     16,
   ),
+  price_position: z
+    .preprocess(
+      (v) => (typeof v === 'object' && v !== null ? v : {}),
+      z.object({ tier: z.enum(['budget', 'premium', 'unclear']).catch('unclear'), page_id: idText, quote: text(260) }),
+    )
+    .catch({ tier: 'unclear', page_id: '', quote: '' }),
 });
 export type SiteAnalysisOutput = z.output<typeof SiteAnalysisSchema>;
 
@@ -142,7 +177,7 @@ export type ClaimVerdictsOutput = z.output<typeof ClaimVerdictsSchema>;
 // 7. Labels for competitor evidence.
 export const CompetitorLabelsSchema = z.object({
   labels: lenientArray(
-    z.object({ id: idText.refine((s) => s.length > 0), relevant: flag, voice, sentiment }),
+    z.object({ id: idText.refine((s) => s.length > 0), relevant: flag, voice, sentiment, same_business: sameBusiness }),
     80,
   ),
 });
@@ -172,6 +207,7 @@ export const SynthesisSchema = z.object({
     }),
     6,
   ),
+  positioning_checks: lenientArray(z.object({ complaint: text(120), statement_id: idText, note: text(320) }), 6),
 });
 export type SynthesisOutput = z.output<typeof SynthesisSchema>;
 
