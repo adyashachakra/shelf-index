@@ -1,6 +1,7 @@
 # Shelf Index: architecture
 
-How Shelf Index is built, as implemented on `v1.2-development` (plus the M2 changes in PR #5 (open, awaiting review and merge)).
+How Shelf Index is built, as implemented on `v1.2-development` at `8b3dbb8`, with M1 and M2 merged (PRs #3 and #5).
+These are not yet released: Production runs V1.1 (`main` @ `2e89df6`).
 
 **Scope:**
 - Every component named here exists in the repository. File paths are given so each statement can be checked.
