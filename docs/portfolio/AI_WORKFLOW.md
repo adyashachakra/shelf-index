@@ -7,7 +7,7 @@ product.
 
 | Role | Who | Examples |
 |---|---|---|
-| **1. Product direction and decisions** | Adya Chakra (founder) | The idea, users and proposition; ground rules ($0 cost, honest metric names, evidence for every claim); scoring choices; what each milestone contains; approving or rejecting every proposal; authorising every merge, release, live audit and settings change |
+| **1. Product direction and decisions** | Adyasha (Adya) Chakra, founder | The idea, users and proposition; ground rules ($0 cost, honest metric names, evidence for every claim); scoring choices; what each milestone contains; approving or rejecting every proposal; authorising every merge, release, live audit and settings change |
 | **2. Technical work assisted or implemented by AI** | Claude (Anthropic), working to Adya's written instructions | Writing and changing code and tests; investigating defects; drafting proposals, review packages and documentation; running local checks; preparing branches and pull requests |
 | **3. Independent verification** | Automated checks, plus Adya's review | Unit and integration tests against a real Redis; two TypeScript checks; UI smoke render; the real production build; dependency signature and vulnerability gates in GitHub Actions; Vercel Preview builds; read-only checks of deployments; live audits only when approved |
 
