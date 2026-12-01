@@ -107,14 +107,30 @@ export function findStatedPricePosition<T extends { title: string }>(
   return found[0] ?? null;
 }
 
+// A price word that describes the places products are sold, not the brand: "high-end department stores",
+// "luxury retailers", "premium beauty boutiques". "Drugstore" is not listed: being sold in drugstores is a
+// statement about the brand's price level and stays one.
+const RETAILER_PHRASE =
+  /\b(?:luxury|luxurious|high[- ]end|prestige|premium|upscale|designer|budget|discount|affordable|mass[- ]market)\s+(?:(?:department|beauty|specialty|speciality|retail|duty[- ]free|fashion|cosmetics?)\s+)?(?:stores?|retailers?|boutiques?|shops?|outlets?|malls?|chains?|e-?tailers?)\b/gi;
+
+/**
+ * The price level a claim states about the brand itself, if any. A claim Gemini typed as "pricing" is read whole.
+ * Any other claim is read without phrases that only describe where products are sold, so "sold globally in
+ * high-end department stores" (an availability claim) states no price level, while "a high-end brand" does.
+ */
+export function claimedPriceTier(claimText: string, claimType?: string): PriceTier | 'both' | null {
+  if (claimType === 'pricing') return tierWordsIn(claimText);
+  return tierWordsIn(claimText.replace(RETAILER_PHRASE, ' '));
+}
+
 /**
  * A statement about the brand's price level ("affordable", "luxury") needs the price level in
  * the quoted words themselves: the same level to support it, the opposite level to contradict
  * it. A comparison such as "slightly cheaper" states neither. Any statement that is not about
- * price level passes untouched.
+ * price level passes untouched (see claimedPriceTier for which statements are about price level).
  */
-export function priceQuoteDecides(claimText: string, verdict: 'supported' | 'contradicted', quote: string): boolean {
-  const claimed = tierWordsIn(claimText);
+export function priceQuoteDecides(claimText: string, verdict: 'supported' | 'contradicted', quote: string, claimType?: string): boolean {
+  const claimed = claimedPriceTier(claimText, claimType);
   if (claimed !== 'budget' && claimed !== 'premium') return true;
   const quoted = tierWordsIn(quote);
   if (verdict === 'supported') return quoted === claimed;

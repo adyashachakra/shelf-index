@@ -18,7 +18,12 @@ export type EvidenceFamily = 'gemini' | 'audience' | 'site' | 'source';
 export interface EvidenceIndex {
   has(id: string): boolean;
   family(id: string): EvidenceFamily | null;
-  toInsight(id: string): InsightEvidence | null;
+  /**
+   * One piece of evidence as shown under a "between the lines" check. A retrieved item (audience or source) carries a
+   * quote only when the caller passes a passage that was verified for this finding; otherwise it is shown by its title
+   * and link alone, never with an arbitrary excerpt that may not support (or may contradict) the finding.
+   */
+  toInsight(id: string, verifiedPassage?: string): InsightEvidence | null;
   /** How many separate threads, pages or videos these audience ids come from. */
   audienceSources(ids: string[]): number;
 }
@@ -102,12 +107,15 @@ export function buildEvidenceIndex(data: JobData, core: Core): EvidenceIndex {
       }
       return seen.size;
     },
-    toInsight(id) {
+    toInsight(id, verifiedPassage) {
       const answer = answers.get(id);
       if (answer) return { id, label: `Gemini, asked: "${answer.question}"`, quote: clip(answer.answer ?? '', 220) };
       if (id === 'GP' && profile) return { id, label: "Gemini's own description of the brand", quote: clip(profile.description, 220) };
       const item = audience.get(id) ?? sources.get(id);
-      if (item) return { id, label: `${sourceLabel(item)}: ${clip(item.title, 90)}`, url: item.url, quote: clip(item.text, 200) };
+      if (item) {
+        const passage = verifiedPassage?.trim() ?? '';
+        return { id, label: `${sourceLabel(item)}: ${clip(item.title, 90)}`, url: item.url, ...(passage !== '' ? { quote: clip(passage, 200) } : {}) };
+      }
       const page = pages.get(id);
       if (page) return { id, label: `Brand site: ${clip(page.title || page.url, 90)}`, url: page.url };
       return null;

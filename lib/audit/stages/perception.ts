@@ -1,10 +1,9 @@
 import 'server-only';
 import { verifiedPriceTier } from '../../evidence/price';
-import { normalizeForMatch, quoteAppearsIn } from '../../evidence/quotes';
 import { clip } from '../../evidence/normalize';
-import { stripSourceCounts, withoutOverclaim } from '../../evidence/overclaim';
+import { validateThemes } from '../../evidence/themes';
 import { needsStrictIdentity } from '../../evidence/identity';
-import type { AdvocacyNote, Concern, EvidenceLabel, PricePosition, Theme, ThemeScope } from '../../types';
+import type { AdvocacyNote, Concern, EvidenceLabel, PricePosition } from '../../types';
 import type { LabelsOutput } from '../../validation/model-output';
 import type { StageContext } from '../context';
 import { audienceItems, sourceLabel } from '../evidence-builders';
@@ -82,49 +81,14 @@ export async function runPerception(ctx: StageContext): Promise<'done' | 'contin
   const labelById = new Map(labels.map((l) => [l.id, l]));
   const relevant = (id: string) => labelById.get(id)?.relevant === true;
 
-  let dropped = 0;
-  const toThemes = (raw: LabelsOutput['praise_themes'], kind: 'praise' | 'complaint'): Theme[] => {
-    const themes: Theme[] = [];
-    for (const theme of raw) {
-      const ids = [...new Set(theme.evidence_ids)].filter((id) => byId.has(id) && relevant(id));
-      if (ids.length < 2) {
-        dropped += 1;
-        continue;
-      }
-      const quoteSource = byId.get(theme.quote_evidence_id);
-      const quoteOk = quoteSource !== undefined && theme.quote_text !== '' && quoteAppearsIn(theme.quote_text, quoteSource.text);
-      // Counted here, not by the model: how many separate threads, pages or videos show the theme.
-      const cited = ids.map((id) => byId.get(id)).filter((item) => item !== undefined);
-      const sourceCount = new Set(cited.map((item) => item.sourceUrl || item.url)).size;
-      // "About one product" is kept only when that product's name is in the cited evidence.
-      const product = normalizeForMatch(theme.product);
-      const productNamed = product.length >= 3 && cited.some((item) => normalizeForMatch(`${item.title} ${item.text}`).includes(product));
-      const scope: ThemeScope = theme.scope === 'one_product' && productNamed ? 'product' : theme.scope === 'brand_overall' ? 'brand' : 'unclear';
-      // A complaint summary that states a cause or generalises beyond these reports is replaced
-      // by a plain count. The customers' own words remain available in the linked sources.
-      const stated = stripSourceCounts(theme.summary); // the count shown beside it comes from the code
-      const summary =
-        kind === 'complaint'
-          ? withoutOverclaim(stated, `${sourceCount} separate source${sourceCount === 1 ? '' : 's'} report this in their own words. See the sources listed here.`)
-          : stated;
-      // The same check on the short label: a label is a topic, not a verdict.
-      const label = kind === 'complaint' ? withoutOverclaim(theme.label, `Reported experience ${themes.length + 1}`) : theme.label;
-      themes.push({
-        label,
-        summary,
-        evidenceIds: ids,
-        ...(quoteOk ? { quote: { evidenceId: theme.quote_evidence_id, text: theme.quote_text } } : {}),
-        itemCount: ids.length,
-        sourceCount,
-        scope,
-        ...(scope === 'product' ? { product: theme.product } : {}),
-      });
-    }
-    return themes;
-  };
-
-  const praise = toThemes(result.data.praise_themes, 'praise');
-  const complaints = toThemes(result.data.complaint_themes, 'complaint');
+  // Themes keep only evidence whose own sentiment fits them (complaints: negative or mixed; praise: positive or
+  // mixed), and need at least two such items. See lib/evidence/themes.ts.
+  const themeContext = { byId, labelById };
+  const praiseResult = validateThemes(result.data.praise_themes, 'praise', themeContext);
+  const complaintResult = validateThemes(result.data.complaint_themes, 'complaint', themeContext);
+  const praise = praiseResult.themes;
+  const complaints = complaintResult.themes;
+  const dropped = praiseResult.dropped + complaintResult.dropped;
 
   const concerns: Concern[] = [];
   for (const concern of result.data.concerns) {
