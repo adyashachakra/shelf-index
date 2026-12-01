@@ -140,11 +140,14 @@ test('an overcharge by the provider is recorded immediately', async () => {
 });
 
 test('abandoned reservations are swept and their unused credits returned', async () => {
-  const old = new Date(Date.now() - 30 * 60 * 60 * 1000);
+  // Fixed instants in the middle of one month. With the real clock, "30 hours ago" falls in the previous month for the
+  // first 30 hours of every month (Pacific), so the two reservations used different month counters and the test failed.
+  const now = new Date('2026-11-15T20:00:00Z'); // 15 Nov 2026, 12:00 Pacific
+  const old = new Date(now.getTime() - 30 * 60 * 60 * 1000); // 14 Nov 2026, 06:00 Pacific: older than the 26-hour limit
   const keys = keysOf(await reserveAudit('stale', 'visitorA', old));
   await spendCredits('stale', 3);
-  keysOf(await reserveAudit('fresh', 'visitorB'));
-  const swept = await sweepStaleReservations();
+  keysOf(await reserveAudit('fresh', 'visitorB', now));
+  const swept = await sweepStaleReservations(now);
   assert.equal(swept, 1);
   // Before the sweep the month held 9 (stale, of which 3 spent) + 9 (fresh) = 18.
   // The sweep returns the stale audit's 6 unused credits: 3 spent + 9 still reserved = 12.

@@ -111,6 +111,11 @@ describe('a whole audit (simulated services)', () => {
     process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
     process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
     process.env.DAILY_SCAN_LIMIT = '10';
+    // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling and
+    // this file's limit of 10 audits a day, 800 / (days left x 10) is below the 9 credits a full audit needs until the
+    // last 8 days of the month, so this audit ran at a reduced depth and the test failed. This test-only budget keeps
+    // the full depth reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+    process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
     process.env.PER_VISITOR_DAILY_LIMIT = '50';
     delete process.env.GEMINI_RPM;
     delete process.env.GEMINI_RPD;
