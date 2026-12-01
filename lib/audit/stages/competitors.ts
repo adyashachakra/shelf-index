@@ -1,6 +1,6 @@
 import 'server-only';
 import { brandNotRecognised } from '../../evidence/identity';
-import { canonicalUrl, clip, SOCIAL_DOMAINS } from '../../evidence/normalize';
+import { canonicalUrl, clip, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { rankCompetitors } from '../../scoring/competitors';
 import type { EvidenceLabel } from '../../types';
 import type { StageContext } from '../context';
@@ -44,10 +44,10 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
     if (state.searchedNames.includes(name) || (meta.attempts[attemptKey] ?? 0) > 0) continue;
     if (ctx.timeLeft() < 14_000) return 'continue';
     meta.attempts[attemptKey] = 1;
-    const outcome = await ctx.search(`Competitor sentiment: ${name}`, 'open web, excluding social platforms', {
+    const outcome = await ctx.search(`Competitor sentiment: ${name}`, 'open web, excluding social platforms and document-sharing sites', {
       query: `${name} ${meta.categoryNoun} reviews honest opinions`,
       maxResults: 10,
-      excludeDomains: [...SOCIAL_DOMAINS, 'youtube.com'],
+      excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'youtube.com'],
     });
     if (outcome) {
       const items = resultsToEvidence({

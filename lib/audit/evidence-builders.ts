@@ -16,6 +16,7 @@ import {
   clip,
   domainOf,
   isHttpUrl,
+  isLowQualityDomain,
   isSocialDomain,
   siteSection,
   stripBoilerplate,
@@ -93,6 +94,8 @@ export function resultsToEvidence(options: {
     if (!isHttpUrl(result.url)) continue;
     const domain = domainOf(result.url);
     if (domain === '' || isSocialDomain(domain)) continue;
+    // Excluded at the request too; this catches a page Tavily returns anyway, such as a subdomain (V1.2 M2, E4).
+    if (isLowQualityDomain(domain)) continue;
     const title = clean(result.title);
     const text = clip(clean(result.content), 1100);
     const fields: BrandField[] = [

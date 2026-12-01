@@ -8,6 +8,7 @@
 //   content gap = 100 × (4 × 1.0 + 5 × 0.5) ÷ 9 = 72   (two items are the brand's own claims, so touched on, not clear)
 
 import type { EvidenceItem, GeminiAnswer, Report } from '../types';
+import { MARKET_DISCLOSURE } from './disclosures';
 
 const BRAND = 'Northmere Skin';
 const SITE = 'northmere-skin.example';
@@ -298,13 +299,13 @@ export const EXAMPLE_REPORT: Report = {
     questions: { planned: 8, answered: 8, failed: 0, excluded: 1, counted: 7 },
     searches: [
       { purpose: 'Customer discussions', query: '(illustrative)', scope: 'reddit.com, as indexed by Tavily', results: 10, kept: 3, credits: 1, ok: true },
-      { purpose: 'Independent reviews, forums and publications', query: '(illustrative)', scope: 'open web, excluding social platforms and the brand site', results: 10, kept: 2, credits: 1, ok: true },
+      { purpose: 'Independent reviews, forums and publications', query: '(illustrative)', scope: 'open web, excluding social platforms, document-sharing sites and the brand site', results: 10, kept: 2, credits: 1, ok: true },
       { purpose: "The brand's own site: products", query: '(illustrative)', scope: SITE, results: 8, kept: 6, credits: 1, ok: true },
       { purpose: "The brand's own site: guides, FAQ and blog", query: '(illustrative)', scope: SITE, results: 5, kept: 3, credits: 1, ok: true },
-      { purpose: 'Checking a statement Gemini made', query: '(illustrative)', scope: 'open web, excluding social platforms', results: 5, kept: 1, credits: 1, ok: true },
-      { purpose: 'Competitor sentiment: Ovalis Labs', query: '(illustrative)', scope: 'open web, excluding social platforms', results: 10, kept: 9, credits: 1, ok: true },
-      { purpose: 'Competitor sentiment: Kindra & Co', query: '(illustrative)', scope: 'open web, excluding social platforms', results: 10, kept: 8, credits: 1, ok: true },
-      { purpose: 'Competitor sentiment: Sollune', query: '(illustrative)', scope: 'open web, excluding social platforms', results: 10, kept: 5, credits: 1, ok: true },
+      { purpose: 'Checking a statement Gemini made', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 5, kept: 1, credits: 1, ok: true },
+      { purpose: 'Competitor sentiment: Ovalis Labs', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 9, credits: 1, ok: true },
+      { purpose: 'Competitor sentiment: Kindra & Co', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 8, credits: 1, ok: true },
+      { purpose: 'Competitor sentiment: Sollune', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 5, credits: 1, ok: true },
     ],
     tavilyCreditsUsed: 8,
     geminiRequests: 16,
@@ -314,6 +315,7 @@ export const EXAMPLE_REPORT: Report = {
     limitations: [
       'This is an illustrative example with invented data. Real reports list the limits of that particular audit here.',
       'Gemini API recommendation visibility measures one Gemini model through the developer API, without live web search. It does not reproduce the consumer Gemini app and says nothing about other AI assistants.',
+      MARKET_DISCLOSURE,
       'Scores are estimates built from a sample of public information.',
       'A complaint theme shows that some customers reported something. It does not show how common it is among all customers.',
       'No sales, conversion, loyalty or trust data was measured. Implications and expected results are hypotheses to test, not outcomes.',

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { youtubeVideoLabel } from '@/lib/report/labels';
 import type { ConfidenceLevel, EvidenceItem, Metric, MetricOrSkipped, Report } from '@/lib/types';
 
 // Small building blocks shared by the report sections.
@@ -59,9 +60,9 @@ export function SourceLink({ url, children, illustrative }: { url?: string; chil
   );
 }
 
-function refLabel(item: EvidenceItem): string {
+export function refLabel(item: EvidenceItem): string {
   if (item.kind === 'youtube_comment') return 'YouTube comment';
-  if (item.kind === 'youtube_video') return `YouTube: ${item.channel || 'video'}`;
+  if (item.kind === 'youtube_video') return youtubeVideoLabel(item.title, item.channel);
   return item.domain;
 }
 

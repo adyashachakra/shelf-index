@@ -1,5 +1,5 @@
 import 'server-only';
-import { canonicalUrl, SOCIAL_DOMAINS } from '../../evidence/normalize';
+import { canonicalUrl, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { addSetAside, decideIdentity } from '../../evidence/identity';
 import type { SetAsideEvidence } from '../../types';
 import { StopSignal, type StageContext } from '../context';
@@ -9,7 +9,7 @@ import type { AudienceData } from '../job';
 /**
  * Stage 3: identify the brand, then find what people say. Two Tavily searches (1 credit each):
  *  - Reddit threads as indexed by Tavily's search (Reddit itself is never scraped)
- *  - independent reviews, forums and publications, excluding social platforms and the brand's own site
+ *  - independent reviews, forums and publications, excluding social platforms, document-sharing sites and the brand's own site
  * Either search can fail without stopping the audit.
  *
  * The brand is identified here, from two independent signals: Gemini's own description (stage 2) and a
@@ -66,10 +66,10 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
     if (audience.reviewsDone) return null;
     if (ctx.timeLeft() < 12_000) return 'continue';
     const knownDomain = profile?.officialDomain;
-    const outcome = await ctx.search('Independent reviews, forums and publications', 'open web, excluding social platforms and the brand site', {
+    const outcome = await ctx.search('Independent reviews, forums and publications', 'open web, excluding social platforms, document-sharing sites and the brand site', {
       query: `${meta.brand} ${meta.categoryNoun} review honest opinion forum`,
       maxResults: 10,
-      excludeDomains: [...SOCIAL_DOMAINS, 'reddit.com', 'youtube.com', ...(knownDomain ? [knownDomain] : [])],
+      excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'reddit.com', 'youtube.com', ...(knownDomain ? [knownDomain] : [])],
     });
     if (outcome) {
       const items = resultsToEvidence({

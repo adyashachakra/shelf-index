@@ -1,6 +1,6 @@
 import 'server-only';
 import { domainBelongsToBrand, normalizeName, sameBrand } from '../../evidence/brand-match';
-import { clip, SOCIAL_DOMAINS } from '../../evidence/normalize';
+import { clip, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { priceQuoteDecides } from '../../evidence/price';
 import { quoteIsAboutBrand } from '../../evidence/quotes';
 import { placementOf, verifiedRecommendations } from '../../scoring/visibility';
@@ -64,10 +64,10 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
     const sources: EvidenceItem[] = [];
     const seen = new Set<string>();
     for (const claim of claims.slice(0, searchCount)) {
-      const outcome = await ctx.search('Checking a statement Gemini made', 'open web, excluding social platforms', {
+      const outcome = await ctx.search('Checking a statement Gemini made', 'open web, excluding social platforms and document-sharing sites', {
         query: clip(`"${meta.brand}" ${claim.text}`, 300),
         maxResults: 5,
-        excludeDomains: SOCIAL_DOMAINS,
+        excludeDomains: OPEN_WEB_EXCLUDED_DOMAINS,
       });
       if (!outcome) continue;
       const items = resultsToEvidence({

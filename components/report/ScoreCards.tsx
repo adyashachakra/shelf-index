@@ -1,8 +1,9 @@
 import { evidenceClass } from '@/lib/evidence/relevance';
+import { MARKET_DISCLOSURE } from '@/lib/report/disclosures';
 import type { Metric, Report } from '@/lib/types';
 import { ConfidenceTag, MetricValue } from './parts';
 
-function ScoreTag({ name, metric, reading, basis, footnote }: { name: string; metric: Metric; reading: string; basis: string; footnote: string }) {
+function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: string; metric: Metric; reading: string; basis: string; footnote: string; note?: string }) {
   const scored = metric.status === 'scored';
   return (
     <div className={`shelf flex flex-col bg-surface p-5 ${scored ? '' : 'no-data'}`}>
@@ -18,6 +19,7 @@ function ScoreTag({ name, metric, reading, basis, footnote }: { name: string; me
         {metric.status === 'scored' ? <p className="ui mt-2 text-[0.88rem] font-semibold">{basis}</p> : null}
         <p className="mt-2 text-[0.95rem]">{metric.status === 'scored' ? reading : metric.reason}</p>
         {metric.status === 'scored' ? <p className="ui mt-2 text-[0.85rem] text-ink-faint">{metric.confidenceReason}</p> : null}
+        {note ? <p className="ui mt-2 text-[0.85rem] text-ink-soft" data-testid="score-note">{note}</p> : null}
       </div>
     </div>
   );
@@ -58,6 +60,7 @@ export function ScoreCards({ report }: { report: Report }) {
           footnote="Higher means Gemini recommends the brand more often and earlier."
           basis={`Based on ${v.counted} counted question${v.counted === 1 ? '' : 's'}${v.excluded > 0 ? `, ${v.excluded} left out` : ''}${v.failed > 0 ? `, ${v.failed} without an answer` : ''}.`}
           reading={`Named in ${v.appearances} of ${v.counted} counted answers${v.averagePosition !== null ? `, at average position ${v.averagePosition} when recommended` : ''}.`}
+          note={MARKET_DISCLOSURE}
         />
         <ScoreTag
           name="Audience perception"
