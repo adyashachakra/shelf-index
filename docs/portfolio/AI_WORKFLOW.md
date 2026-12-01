@@ -7,35 +7,37 @@ product.
 
 | Role | Who | Examples |
 |---|---|---|
-| **1. Product direction and decisions** | Adyasha (Adya) Chakra, founder | The idea, users and proposition; ground rules ($0 cost, honest metric names, evidence for every claim); scoring choices; what each milestone contains; approving or rejecting every proposal; authorising every merge, release, live audit and settings change |
-| **2. Technical work assisted or implemented by AI** | Claude (Anthropic), working to Adya's written instructions | Writing and changing code and tests; investigating defects; drafting proposals, review packages and documentation; running local checks; preparing branches and pull requests |
-| **3. Independent verification** | Automated checks, plus Adya's review | Unit and integration tests against a real Redis; two TypeScript checks; UI smoke render; the real production build; dependency signature and vulnerability gates in GitHub Actions; Vercel Preview builds; read-only checks of deployments; live audits only when approved |
+| **1. Product direction and decisions** | Adyasha Chakra, founder | The idea, users and proposition; ground rules ($0 cost, honest metric names, evidence for every claim); scoring choices; what each milestone contains; approving or rejecting every proposal; authorising every merge, release, live audit and settings change |
+| **2. Technical work assisted or implemented by AI** | Claude (Anthropic), working to Adyasha Chakra's written instructions | Writing and changing code and tests; investigating defects; drafting proposals, review packages and documentation; running local checks; preparing branches and pull requests |
+| **3. Verification and human oversight** | Automated checks, plus Adyasha Chakra's review | Unit and integration tests against a real Redis; two TypeScript checks; UI smoke render; the real production build; dependency signature and vulnerability gates in GitHub Actions; Vercel Preview builds; read-only checks of deployments; live audits only when approved |
 
-**The code is AI-generated.** Adya did not write it by hand.
+The implementation was developed through AI-assisted coding, primarily using Claude. Adyasha Chakra directed the product
+requirements, reviewed implementation proposals, evaluated outputs and authorised changes. Code authorship and
+implementation contributions are documented through Git history where available.
 - Commits produced in Claude sessions carry a `Co-Authored-By: Claude …` line and usually a link to the session that
   produced them (for example `a4c71a0`, `e7f81e6` and `ec73a3b`).
-- Early versions were generated as ZIP files and uploaded by Adya through GitHub's website ("Add files via upload").
+- Early versions were generated as ZIP files and uploaded by Adyasha Chakra through GitHub's website ("Add files via upload").
 
-**Adya's contribution is the product:**
+**Adyasha Chakra's contribution is the product:**
 - deciding what to build and why;
 - reading every report critically;
 - setting the rules;
 - deciding what ships.
 
-**ChatGPT.** Adya also uses ChatGPT for product reasoning, reviewing decisions and evaluating outputs, as she describes
+**ChatGPT.** Adyasha Chakra also uses ChatGPT for product reasoning, reviewing decisions and evaluating outputs, as she describes
 it. Those conversations are not part of this repository or its project records, so they are *not independently
 verified* here. The instructions given to Claude often arrive as structured documents (milestone briefs with
 restrictions and acceptance criteria) prepared outside these sessions.
 
 ## How work is defined
 
-1. **Observe.** Most work starts from a real report. Adya reads a live audit and flags each place where a sentence
+1. **Observe.** Most work starts from a real report. Adyasha Chakra reads a live audit and flags each place where a sentence
    isn't supported by its cited evidence. Example: the Sulwhasoo audit led to M1's three defects.
 2. **Investigate read-only.** Claude traces the cause in the code with file and line references, and labels each item
    as a confirmed defect, an enhancement or an unproven hypothesis.
 3. **Propose.** A written proposal gives options, sizes, risks, tests and acceptance criteria. Examples: the V1.2
    development plan and the roadmap review.
-4. **Decide.** Adya approves, rejects or changes items, and records decisions (for example D-A to D-E for V1.2).
+4. **Decide.** Adyasha Chakra approves, rejects or changes items, and records decisions (for example D-A to D-E for V1.2).
 5. **Authorise one milestone at a time.** Each brief lists exactly what may change and what may not. The standing
    restrictions are:
    - no merge;
@@ -67,7 +69,7 @@ an item labelled with the opposite sentiment."
 - **Independent reviews before merges.**
   - Release and milestone reviews re-read the diff, compare the tested tree with the merged tree, and list non-blocking
     observations instead of hiding them. Examples: the PR #2 final release audit and the PR #3 final review.
-  - **Limitation:** these reviews are also produced with AI assistance. Adya reads and approves them, but they are not
+  - **Limitation:** these reviews are also produced with AI assistance. Adyasha Chakra reads and approves them, but they are not
     an independent human code review.
 - **Honest reporting of limits.** Reports state what wasn't verified. Examples:
   - the production build can't run in the assistant's sandbox (Google Fonts are blocked), so CI is relied on for it;
@@ -78,20 +80,23 @@ an item labelled with the opposite sentiment."
 - Nothing goes straight to `main`. Rulesets on `main` and `v1.2-development` require a pull request and passing checks,
   and block force pushes and deletion, with no bypass.
 - Merges use merge commits, pinned to the reviewed head commit, so the merged code is exactly what was tested.
-- **Merges are approved by Adya in writing:** PR #2 (the V1.1 release), PR #4 and PR #3. Each was carried out on her
+- **Merges are approved by Adyasha Chakra in writing:** PR #2 (the V1.1 release), PR #4 and PR #3. Each was carried out on her
   GitHub account only after her written approval for that specific PR. PR #1 (23 Nov, into a V1.1 working branch) was
   also merged on her account; its approval message wasn't re-checked for this document.
-- GitHub's password confirmation for creating rulesets was entered by Adya herself. The assistant never sees or types
+- GitHub's password confirmation for creating rulesets was entered by Adyasha Chakra herself. The assistant never sees or types
   passwords or API keys.
 
 ## Vercel Preview before Production
 
-- Each branch gets a Vercel Preview with its own data namespace and its own visitor secret.
+- Vercel creates Preview deployments for development branches. Preview uses a separate Redis key namespace (`preview`)
+  to isolate audit state from Production. Preview and Production use separately configured visitor-identification
+  secrets.
 - Changes are validated there first:
   - page checks;
   - a health check;
   - at most one approved live audit per milestone, because live audits spend shared free quota.
-- A merge to `main` is the only path to Production. Its timing is a founder decision: for V1.2, Adya chose to hold
+- A merge to `main` is the normal path for code changes to reach Production. A redeploy of the Production branch can
+  also create a new Production deployment. The timing of a merge to `main` is a founder decision: for V1.2, Adyasha Chakra chose to hold
   until about 16 Dec 2026 to keep the V1.0 rollback route (D-A).
 
 ## Security, privacy and quality investigations
@@ -104,7 +109,7 @@ These follow the same pattern: investigate read-only, report with evidence, prop
 
 ## Human control over consequential actions
 
-**Always need Adya's explicit, specific approval:**
+**Always need Adyasha Chakra's explicit, specific approval:**
 - merging any pull request;
 - any Production deployment or rollback;
 - creating or changing rulesets;

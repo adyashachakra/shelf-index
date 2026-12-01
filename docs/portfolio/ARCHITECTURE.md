@@ -1,6 +1,6 @@
 # Shelf Index: architecture
 
-How Shelf Index is built, as implemented on `v1.2-development` (plus the M2 changes in this pull request).
+How Shelf Index is built, as implemented on `v1.2-development` (plus the M2 changes in PR #5 (open, awaiting review and merge)).
 
 **Scope:**
 - Every component named here exists in the repository. File paths are given so each statement can be checked.
@@ -20,12 +20,31 @@ How Shelf Index is built, as implemented on `v1.2-development` (plus the M2 chan
  Report page     ──GET /report/{id}─▶   Load saved report (server render)
 ```
 
+**How a report comes together.** A visitor names a brand and a category.
+- **Gemini** (Google's AI model) is asked eight shopper questions without being told the brand, so the answers show
+  whether the brand is recommended on its own. Gemini is also asked to describe the brand and, later, to label the
+  evidence that was found.
+- **Tavily** (a web search service) and the **YouTube Data API** gather what customers, reviewers and creators say,
+  plus pages from the brand's own website.
+- **AI generates the inputs; code controls the calculations.** Gemini produces structured answers and analysis, which
+  the application validates. Evidence is checked against retrieved sources, and the three scores are calculated using
+  fixed formulas.
+- **Redis** stores the audit's progress between steps, the finished report (kept 7 days), and the counters that keep
+  the free tool within its daily and monthly limits.
+
 - **Framework:** Next.js App Router (Next.js 16, React 19), TypeScript, Tailwind CSS 4, Recharts for charts. Node 26
   is pinned in `.nvmrc` for CI.
 - **Hosting:** Vercel Hobby plan. `main` deploys to Production; every other branch gets a Preview deployment.
 - **State:** Upstash Redis through its REST API (`lib/clients/redis.ts`). There is no other database.
-- **Validation:** all model output is parsed with Zod 4 schemas (`lib/audit/prompts.ts`,
+- **Validation:** every structured Gemini response the pipeline uses is parsed with a Zod 4 schema before any other
+  code reads it. There are nine response types: shopper answers, brand profile, generated questions, evidence labels,
+  site analysis, claim verdicts, competitor labels, synthesis, and fixes (`lib/audit/prompts.ts`,
   `lib/validation/model-output.ts`).
+  - Malformed list entries are dropped and text is trimmed and capped.
+  - The schemas check shape, not truth: quotes and cited evidence are verified separately (section 5).
+  - Not Zod-validated: Tavily and YouTube API responses, which are read with explicit type checks in
+    `lib/clients/tavily.ts` and `lib/clients/youtube.ts`, and the health check's model-availability request, which
+    uses only the HTTP status.
 
 ## 2. Frontend
 
@@ -156,8 +175,16 @@ replaces the brand's cache pointer.
 - **Fails closed:** a missing or invalid secret refuses new audits; saved reports still open.
 - **Transitional code:** a read of the old unkeyed identifier remains for the switch-over day. Its removal is planned
   for V1.2 M3.
-- **Logging:** only through `logEvent`. No IP address, identifier or secret appears in responses or logs (privacy
-  tests).
+- **Application responses and logs:**
+  - The application doesn't include IP addresses, visitor identifiers or secrets in its API responses, progress
+    snapshots or health check, or in the logs it writes. Privacy tests P9–P11 cover this.
+  - The application logs only through `logEvent` (`lib/log.ts`): event names, status codes, counts and timings, with
+    secret values redacted from strings.
+  - The courtesy throttle keeps recent request times keyed by IP address in the server's memory only. It is never
+    written to Redis, responses or logs.
+- **Platform logs are separate.** Vercel processes every request and keeps its own traffic logs, which can include
+  visitors' IP addresses. Those logs are outside the application's control, and their retention follows Vercel's
+  policies for the plan. The privacy page says so.
 - **Client side:** no `NEXT_PUBLIC_` variables; no server code is imported by client components.
 
 ## 10. GitHub workflow and CI
@@ -191,9 +218,14 @@ replaces the brand's cache pointer.
 | Production | `main` (currently `2e89df6`, V1.1) | Unprefixed Redis keys |
 | Preview | Every other branch, including `v1.2-development` and milestone branches | `SI_KEY_NAMESPACE=preview`, with its own `SI_VISITOR_HASH_KEY` |
 
-- **Rollback:** on the Hobby plan, Instant Rollback reaches only the immediately previous Production deployment. The
-  V1.0 deployment (`3iP66wUZ9`) is the current rollback target, retained until about 15–16 Dec 2026. DEPLOY.md part E
-  has the procedure.
+- **Rollback:** on the Hobby plan, Instant Rollback reaches only the immediately previous Ready Production deployment.
+  - The V1.0 deployment (`3iP66wUZ9`) is that target. The route was checked on 30 Nov 2026, when it showed as
+    "Previous".
+  - The next successful Ready Production deployment, whether triggered by a merge to `main` or a redeploy, ends that
+    immediate rollback route.
+  - Retention is separate: 30-day retention would allow deletion from about 16 Dec 2026, and on 30 Nov the deployment
+    was also protected as one of the last three Ready Production deployments. Retention doesn't keep the route open.
+  - DEPLOY.md part E has the procedure.
 
 ## 12. Not implemented (planned or deferred)
 - **Planned:**
