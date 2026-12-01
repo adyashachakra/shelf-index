@@ -145,7 +145,9 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
       }
       // A statement about the brand's price level was waved through on a weak quote in both
       // live audits. It now needs the price level in the quoted words (see priceQuoteDecides).
-      if (!priceQuoteDecides(claim.text, verdict.verdict, verdict.quote)) {
+      // Only statements about the brand's own price level are held to this: a price word that
+      // describes the shops ("sold in high-end department stores") does not make a price claim.
+      if (!priceQuoteDecides(claim.text, verdict.verdict, verdict.quote, claim.type)) {
         claim.note = "A source was cited, but the quoted words do not state the brand's price level, so this stays unverified.";
         continue;
       }

@@ -29,10 +29,15 @@ import { buildEvidenceIndex, describePlacement, siteStatements, type EvidenceInd
 // Assembles the final report. Everything numeric here is arithmetic; everything interpretive
 // was written by Gemini earlier and has already had its evidence ids and quotes checked.
 
-function insightList(index: EvidenceIndex, ids: string[]): InsightEvidence[] {
+/**
+ * Evidence for a "between the lines" check. `passages` holds, per evidence id, a passage verified for this finding
+ * (for example a complaint theme's quote, checked against its source). A retrieved item without one is listed by title
+ * and link only.
+ */
+function insightList(index: EvidenceIndex, ids: string[], passages: ReadonlyMap<string, string> = new Map()): InsightEvidence[] {
   const out: InsightEvidence[] = [];
   for (const id of ids) {
-    const entry = index.toInsight(id);
+    const entry = index.toInsight(id, passages.get(id));
     if (entry && !out.some((e) => e.id === entry.id)) out.push(entry);
   }
   return out;
@@ -182,6 +187,13 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
     (synthesis?.insights ?? []).find((i) => i.pattern === pattern);
   const audienceSourcesBehind = (ids: string[]) => index.audienceSources(ids.filter((id) => index.family(id) === 'audience'));
   const sourcesRead = core.perception.detail.uniqueSources;
+  // The passages verified for complaint findings: each complaint theme's quote, which was checked against the item it
+  // comes from and comes from an item whose own label is negative or mixed. Other audience items are listed without
+  // an excerpt (see insightList).
+  const complaintPassages = new Map<string, string>();
+  for (const theme of core.perception.complaints) {
+    if (theme.quote && !complaintPassages.has(theme.quote.evidenceId)) complaintPassages.set(theme.quote.evidenceId, theme.quote.text);
+  }
 
   // 1. Signature claim
   {
@@ -246,7 +258,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         strength: tentative ? 'tentative' : 'established',
         ...(tentative ? { statusLabel: 'Possible pattern, limited evidence' } : {}),
         observed: `${insight.observed} The complaint is reported by ${sourceWord(sources)} of the ${sourcesRead} read.`,
-        evidence: insightList(index, insight.evidenceIds),
+        evidence: insightList(index, insight.evidenceIds, complaintPassages),
         whyItMatters: insight.whyItMatters,
         implication: insight.implication,
       });
@@ -504,7 +516,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         observed: tentative
           ? `${insight.observed} This rests on ${sourceWord(sources)} of the ${sourcesRead} read, so it is a potential tension, not a verified contradiction.`
           : `${insight.observed} ${sourceWord(sources)} of the ${sourcesRead} read report it.`,
-        evidence: [...statementEvidence, ...insightList(index, audienceIds)],
+        evidence: [...statementEvidence, ...insightList(index, audienceIds, complaintPassages)],
         whyItMatters: "The brand's own site makes a promise that some customers in this sample say their experience did not match.",
         implication: 'Read the cited reports before acting on this, and check whether they concern one product or a recent change. This audit cannot show how common the experience is among all customers.',
       });
