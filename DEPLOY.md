@@ -165,7 +165,11 @@ Things that are meant to happen:
 
 - The same brand and category within 7 days opens the saved report instantly.
 - A failed audit that used no search credits gives its daily slot back.
-- Daily limits reset at midnight Pacific time (3 a.m. in New York).
+- Daily limits reset at midnight Pacific time (3 a.m. in New York). The "day" comes from the optional
+  `QUOTA_TIMEZONE` setting, default `America/Los_Angeles` (Pacific time, when Google's free Gemini and YouTube
+  quotas reset; `lib/config.ts`, `lib/quota/dates.ts`). The same setting decides the month for the Tavily budget,
+  the day in the visitor identifier, and the reset time named in the "limit reached" messages. Leave it unset
+  unless you have a reason: changing it moves the day boundary for every counter.
 
 ## Step 8. Check that no key is exposed
 
@@ -333,10 +337,12 @@ None of the checks below runs an audit or uses audit quota.
 13. **First real audit:** only when you decide to run one. It uses one of the day's audits and
     real Gemini, Tavily and YouTube quota.
 14. **Later, not straight away:** a small follow-up removes the switch-over code for the old
-    visitor identifier. It is only needed after the first full day, but releasing it (or anything
-    else) to `main` creates a new Production deployment, and from then on Instant Rollback can no
-    longer return to V1.0 (point 9). So release it only once you are confident V1.1 is staying.
-    Claude prepares it on a branch when you ask.
+    visitor identifier (`legacyVisitorHash` in `lib/quota/visitor-id.ts`). It is only needed until
+    one full quota day has passed after the V1.1 release (V1.1 went live on 30 November 2026). The
+    removal is planned for V1.2 milestone M3 on the `v1.2-development` branch, so it reaches the live
+    site only with the V1.2 release, not as a separate deployment. Any release to `main` creates a
+    new Production deployment, and from then on Instant Rollback can no longer return to V1.0
+    (point 9), so the V1.2 release date is decided separately.
 
 **E. Going back to V1.0**
 
@@ -375,8 +381,11 @@ clicking Redeploy:
   longer be restored by Instant Rollback from that moment.
 
 How to roll back (in Vercel, no terminal):
-1. Open the project's overview page. On the **Production Deployment** tile choose **Instant
-   Rollback**. (Or Deployments > the V1.0 Production deployment > **...** > **Instant Rollback**.)
+1. Open **Deployments**, find the V1.0 Production deployment (16 Nov, `9bd4f81`, ID starting
+   `3iP66wUZ9`), open its **...** menu and choose **Instant Rollback**. Use this route: on
+   30 November 2026 the dialog opened from the overview page's **Production Deployment** tile showed an
+   empty target ("Preview · Deployed , never promoted") instead of V1.0, while the Deployments route
+   showed V1.0 as "Previous". If any dialog does not name the V1.0 deployment, do not confirm it.
 2. The dialog lists the deployment it will return to. Check it is the V1.0 one from part A, point 3
    (16 Nov, `9bd4f81`, ID starting `3iP66wUZ9`), then confirm. The live address switches within
    seconds; nothing is rebuilt.
@@ -435,6 +444,8 @@ day's audits).
 - **Edit the eight questions per category:** `lib/audit/questions.ts`. Change the date in
   `QUESTION_BANK_VERSION` when you do.
 - **Change a limit:** edit the environment variable in Vercel and redeploy.
+- **Daily reset time:** set by `QUOTA_TIMEZONE` (default `America/Los_Angeles`, midnight Pacific time).
+  See Step 7. The "limit reached" messages name the reset time from the same setting.
 - **Replace `SI_VISITOR_HASH_KEY`** (for example if you think it was seen by someone). Do this for one
   environment at a time:
   1. Add `SI_VISITOR_HASH_KEY_PREVIOUS` (type Secret, same environment) and give it the value that

@@ -3,6 +3,7 @@ import { differentBusinessItems, mixedByReaderReason, readablePages } from '../a
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
+import { MARKET_DISCLOSURE } from './disclosures';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
@@ -539,6 +540,7 @@ const LIMITATIONS = [
   'Scores are estimates built from a sample of public information gathered at the time shown. They are not a census and will change as the sources change.',
   'Gemini API recommendation visibility measures one Gemini model through the developer API, without live web search. It does not reproduce the consumer Gemini app and says nothing about other AI assistants.',
   'Each question was put to Gemini once. AI answers vary from run to run.',
+  MARKET_DISCLOSURE,
   'Reddit content comes only from threads surfaced by a web search service. Reddit, Instagram and TikTok were not accessed directly.',
   'YouTube comments are a small sample of top comments on a few videos, retrieved through the official YouTube Data API.',
   "The content gap is judged from pages a search surfaced, not a full crawl of the brand's site: a page that was not retrieved cannot be credited.",

@@ -8,6 +8,7 @@ import PrivacyPage from '@/app/privacy/page';
 import NotFound from '@/app/not-found';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { EvidenceRefs } from '@/components/report/parts';
 import { ReportView } from '@/components/report/ReportView';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import type { Report, SetAsideEvidence } from '@/lib/types';
@@ -163,7 +164,7 @@ const withNewRules: Report = {
 const checks: [string, string, string[]][] = [
   ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra']],
   ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy']],
-  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not show that the brand has changed']],
+  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not show that the brand has changed', 'No market was specified for this audit. AI-generated responses may therefore reflect the models&#x27; default market assumptions.']],
   ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not addressed', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
   ...fixtureChecks(),
   ['newrules', page('newrules', <ReportView report={withNewRules} />), ['suits a range of types', 'is not availability information', 'counts as touched on, not as a clear answer', 'It is shown as the brand', 'A named expert or organisation is quoted', 'Touched on \u2014 brand claim', 'does not independently establish that it is the best or a suitable choice', 'The pages read here are the brand', '1 customer or reviewer source (2 excerpts in total)']],
@@ -172,6 +173,8 @@ const checks: [string, string, string[]][] = [
   ['hostile-context', page('hostile-context', <ReportView report={hostile} />), ['Text that triggered this', '&lt;b&gt;bold&lt;/b&gt;', '&lt;script&gt;', '>COS IQ</mark>']],
   ['empty', page('empty', <ReportView report={empty} />), ['Insufficient data', 'Could not be assessed', 'Overall confidence: Not stated']],
   ['notfound', page('notfound', <NotFound />), ['not found']],
+  // V1.2 M2 (E3): evidence links name a video by its title and channel; a comment keeps its own label.
+  ['evidence-labels', page('evidence-labels', <EvidenceRefs ids={['V1', 'C1', 'R1']} report={EXAMPLE_REPORT} />), ['YouTube video: &quot;Northmere Skin: honest review after 30 days&quot; (Illustrative Creator)', 'YouTube comment', 'skinjournal.example']],
 ];
 
 // Optional: a report produced by the engine in tests/pipeline.test.ts (run with SI_DUMP_REPORT set),

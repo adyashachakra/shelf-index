@@ -1,4 +1,5 @@
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
+import { MARKET_DISCLOSURE } from '@/lib/report/disclosures';
 import { Section, SourceLink } from './parts';
 
 function placementText(placement: Placement | undefined): string {
@@ -37,6 +38,7 @@ export function AiVisibility({ report }: { report: Report }) {
           {report.visibility.metric.reason} The table shows which brands Gemini recommended. The column for {report.brand} is not a measurement.
         </p>
       ) : null}
+      <p className="ui mb-3 max-w-3xl text-[0.92rem] text-ink-soft">{MARKET_DISCLOSURE}</p>
       <p className="ui text-[0.95rem]">
         {detail.counted} of {detail.planned} questions counted.
         {detail.failed > 0 ? ` ${detail.failed} had no answer from Gemini and are treated as missing data, not as zero.` : ''}

@@ -117,10 +117,30 @@ export function missingRequiredEnv(): string[] {
   return missing;
 }
 
+/**
+ * When the daily audit limits reset, in words: "after midnight Pacific time" for the default QUOTA_TIMEZONE
+ * (America/Los_Angeles). Another valid zone is named as-is; an invalid one is counted in UTC by lib/quota/dates.ts,
+ * so the phrase says UTC too.
+ */
+export function quotaResetPhrase(timeZone: string): string {
+  if (timeZone === 'America/Los_Angeles' || timeZone === 'US/Pacific') return 'after midnight Pacific time';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+  } catch {
+    return 'after midnight UTC';
+  }
+  return timeZone === 'UTC' || timeZone === 'Etc/UTC' ? 'after midnight UTC' : `after midnight (${timeZone} time)`;
+}
+
 export const USER_MESSAGES = {
-  dailyLimit: 'Daily free scans used up. Please try again tomorrow.',
-  visitorLimit:
-    'You have used your free audit for today. Please try again tomorrow. Saved reports and the example report are still available.',
+  // The daily counters are keyed by the day in QUOTA_TIMEZONE (lib/quota/dates.ts), so the reset is stated in that
+  // zone rather than as "tomorrow", which depends on where the visitor is (V1.2 M2, E9).
+  get dailyLimit(): string {
+    return `Today's free scans are used up. New audits reopen ${quotaResetPhrase(config.quotaTimezone())}.`;
+  },
+  get visitorLimit(): string {
+    return `You have used your free audit for today. You can start another ${quotaResetPhrase(config.quotaTimezone())}. Saved reports and the example report are still available.`;
+  },
   monthlyLimit:
     "This month's free research budget is used up. New audits reopen on the 1st. Saved reports and the example report still work.",
   geminiDaily:

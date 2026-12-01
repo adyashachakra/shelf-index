@@ -13,6 +13,26 @@ export const SOCIAL_DOMAINS = [
   'snapchat.com',
 ];
 
+/**
+ * Document-sharing and student-work sites whose pages are uploads by anyone (marketing plans, essays, slide decks),
+ * not reviews or reporting. Excluded from the open-web evidence searches (claim check, independent reviews,
+ * competitor sentiment) and dropped if a search returns them anyway, including their subdomains (V1.2 M2, E4).
+ * The list was approved as decision D-C. It is deliberately narrow: whole top-level domains such as .edu are not listed.
+ */
+export const LOW_QUALITY_DOMAINS = [
+  'scribd.com',
+  'slideshare.net',
+  'issuu.com',
+  'studocu.com',
+  'coursehero.com',
+  'yumpu.com',
+  'pdfcoffee.com',
+  'dokumen.pub',
+];
+
+/** Domains every open-web evidence search excludes: social platforms and low-quality document-sharing sites. */
+export const OPEN_WEB_EXCLUDED_DOMAINS = [...SOCIAL_DOMAINS, ...LOW_QUALITY_DOMAINS];
+
 export function isHttpUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -42,6 +62,11 @@ export function cleanDomain(input: string): string {
 
 export function isSocialDomain(domain: string): boolean {
   return SOCIAL_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
+/** True for a low-quality document-sharing domain or any of its subdomains ("de.scribd.com"). */
+export function isLowQualityDomain(domain: string): boolean {
+  return LOW_QUALITY_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
 }
 
 /** First path segment, used to tell product pages from blog/FAQ pages. "/" -> "home" */

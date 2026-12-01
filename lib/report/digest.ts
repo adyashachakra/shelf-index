@@ -9,6 +9,7 @@ import { normalizeForMatch } from '../evidence/quotes';
 import { placementOf, verifiedRecommendations } from '../scoring/visibility';
 import type { EvidenceItem, GeminiAnswer, InsightEvidence, Metric, Placement, PositioningStatement, SitePage } from '../types';
 import type { Core } from './core';
+import { youtubeVideoLabel } from './labels';
 
 // The evidence index is the single list of things an insight is allowed to cite.
 // Anything Gemini cites that is not in this index is discarded by the callers.
@@ -114,7 +115,8 @@ export function buildEvidenceIndex(data: JobData, core: Core): EvidenceIndex {
       const item = audience.get(id) ?? sources.get(id);
       if (item) {
         const passage = verifiedPassage?.trim() ?? '';
-        return { id, label: `${sourceLabel(item)}: ${clip(item.title, 90)}`, url: item.url, ...(passage !== '' ? { quote: clip(passage, 200) } : {}) };
+        const label = item.kind === 'youtube_video' ? youtubeVideoLabel(item.title, item.channel) : `${sourceLabel(item)}: ${clip(item.title, 90)}`;
+        return { id, label, url: item.url, ...(passage !== '' ? { quote: clip(passage, 200) } : {}) };
       }
       const page = pages.get(id);
       if (page) return { id, label: `Brand site: ${clip(page.title || page.url, 90)}`, url: page.url };
