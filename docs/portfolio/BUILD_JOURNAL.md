@@ -259,16 +259,91 @@ Commit `8ddab71`; merge `61aa9af`.
   is about pricing.
 - **Tests:** 15 new tests, including a replay of an anonymised excerpt of the Sulwhasoo audit. 800 of 800 passing.
 
-### M2: clarity (PR #5, open, awaiting review and merge)
-- **E4:** low-quality document-sharing sites excluded from evidence searches.
-- **E8:** a market disclosure beside the visibility score and in the limitations.
-- **E3:** YouTube videos shown by title and channel.
-- **E9:** quota messages name the reset time (midnight Pacific).
-- **E6:** a clear message for brand names in non-Latin script.
-- **C1–C3:** DEPLOY.md clarifications.
-- This portfolio documentation.
+### M2: clarity (PR #5, merged 1 Dec 2026)
 
-See `RELEASE_HISTORY.md` for test and CI results.
+**Outcome (verified).**
+- PR #5 (`v1.2-m2-clarity` → `v1.2-development`) was merged with a merge commit on 1 Dec 2026 at 18:07 UTC: `8b3dbb8`,
+  4 commits, 30 files.
+- The merged files are identical to the merge result tested by CI before the merge.
+- Post-merge CI on `8b3dbb8`: 817 of 817 tests passed, production build compiled, 0 vulnerabilities.
+- Vercel built `8b3dbb8` as a Preview (Ready).
+- Production stayed on V1.1 (`main` @ `2e89df6`). No Production deployment and no live audit was run.
+
+**What changed for users of a report.**
+- **E4:** document-sharing sites (for example scribd and slideshare) are excluded from evidence searches, and dropped if
+  returned, subdomains included.
+- **E8:** a market disclosure beside the visibility score, in "What Gemini says" and in the limitations.
+- **E3:** YouTube videos shown by title and channel.
+- **E9:** limit messages that name the reset time (midnight Pacific).
+- **E6:** a clear message for brand names in non-Latin script.
+- **C1–C3:** DEPLOY.md clarifications on the rollback route, the planned removal of the old visitor identifier, and
+  the quota time zone.
+- **Not changed:** scoring, the report format and provider usage.
+
+**1. Product judgment (Adyasha Chakra).**
+- **Scope:** she scoped M2 to E4, E8, E3, E9, E6 and the DEPLOY.md items, from the roadmap review of the Sulwhasoo
+  audit. The evidence-origin note (E10) was left out of M2.
+- **Source quality:** she approved the list of low-quality document-sharing domains (decision D-C), keeping it narrow
+  rather than excluding whole domains such as `.edu`.
+- **Market disclosure:** she set its exact wording, so a report says plainly that no market was specified rather than
+  implying a global measurement.
+- **Constraint:** none of this could change scoring, the report format or the number of provider requests.
+
+**2. Evidence quality and honest limits.**
+- **Observations that informed the decisions:** these came from the controlled Sulwhasoo Production audit (run on
+  30 Nov 2026 US time; the report is dated 1 Dec in UTC) and its review:
+  - a marketing plan uploaded to a document-sharing site (scribd) was used as claim evidence;
+  - a YouTube channel name could read like a generic label;
+  - nothing told the reader that the AI questions carried no market.
+- **The response:** M2 addresses each of these in the report: it excludes such sources at the search, labels videos by
+  title and channel, and states the missing market as a limitation instead of leaving it implicit.
+- **No outcome claim:** M2 has not been validated by a live audit. It makes no claim about improved brand results,
+  report accuracy or user outcomes.
+
+**3. Technical oversight (Adyasha Chakra directing; implementation by Claude).**
+- **Claude's role:** Claude implemented the changes and tests to a written brief that listed what may and may not
+  change.
+- **Her review of the portfolio documentation:** she reviewed each of the five portfolio documents in turn. She
+  directed corrections to attribution, release status, PR #1 history and the V1.0 rollback conditions before
+  approving them.
+
+**4. Test reliability.**
+- **The failure:** after a documentation-only commit, CI failed 25 tests that had passed hours earlier.
+- **Investigation and technical diagnosis (Claude).** Claude traced the failures to two causes, both pre-existing in
+  the test setup rather than in the product:
+  - the research depth is paced over the days left in the month, so on 1 December the simulated audits ran at a
+    reduced depth;
+  - one test's "30 hours ago" crossed a month boundary.
+  Claude then implemented the test-only correction:
+  - a fixed test budget in seven files;
+  - fixed dates in the reservations test.
+- **Acceptance conditions and approval (Adyasha Chakra).** She authorised the investigation and set the conditions for
+  any fix:
+  - test-only changes;
+  - deterministic dates where possible;
+  - no weakened or deleted assertions;
+  - no change to the app's quota logic.
+
+  Before approving the commit, she required a further review confirming that the real 800-credit ceiling and
+  quota-exhaustion tests were unaffected. She then approved the commit and push.
+- **Result:** after the fix, all 817 tests passed in CI on the same calendar date that had failed.
+
+**5. Release management.**
+- **Final review:** before merging, Adyasha Chakra commissioned a final review of all 30 changed files. It covered
+  checks tied to the exact PR head, findings labelled verified, inferred or not verified, and a readiness verdict.
+- **Merge:** she then authorised the merge into `v1.2-development` only, with a merge commit pinned to the reviewed
+  head (`a6892fa`).
+- **After the merge:** the merge was checked against the tested result, CI and the Vercel Preview were confirmed, and
+  Vercel's Production deployment list was confirmed unchanged.
+- **Production timing:** the V1.2 release to Production remains a separate decision, held under D-A.
+
+**Follow-ups noted at merge (non-blocking).**
+- **Documentation maintenance:** some portfolio entries written while PR #5 was open still describe it as open, and
+  need reconciling with the merge result. This is a documentation task, not a product change.
+- **Test quality:** one M2 test (the format-10 check) only checks an object it builds itself, so it adds no real
+  coverage. It is a candidate for a later test-quality change.
+
+See `RELEASE_HISTORY.md` for the earlier CI runs on the PR.
 
 ---
 
@@ -277,8 +352,8 @@ See `RELEASE_HISTORY.md` for test and CI results.
 | Item | State |
 |---|---|
 | Production | V1.1 (`main` @ `2e89df6`, deployment `ErR3Bcc9J`) |
-| Integration branch | `v1.2-development` @ `61aa9af` (M1 merged) |
-| In review | M2: PR #5 (open, awaiting review and merge); not merged into `v1.2-development` and not released |
+| Integration branch | `v1.2-development` @ `8b3dbb8` (M1 and M2 merged) |
+| M2 | Merged into `v1.2-development` via PR #5 (`8b3dbb8`); development only, not released to Production |
 | Planned | M3 (V1.1 follow-ups: legacy-identifier removal, an out-of-range evidence rule, CSP, `.gitignore`); M4 (optional market selector, report format 11); M5 (transliteration of letters such as ø and ß) |
 | V1.2 release | Not scheduled; to be decided around 16 Dec 2026 (D-A) |
 

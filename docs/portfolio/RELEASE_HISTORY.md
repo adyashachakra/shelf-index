@@ -127,24 +127,22 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Deployment | Vercel Preview build only. **No live Preview audit.** The V1.2 acceptance criterion requiring an approved Preview audit remains outstanding. Production unchanged (V1.1) |
 | Known follow-ups | "Complaint as fact" can show another complaint theme's quote; retailer-brand claims can escape the price gate; two untested paths. Planned for M3 |
 
----
-
-## In review
-
 ### V1.2 M2: clarity, plus the portfolio documentation
 | Field | Value |
 |---|---|
-| Pull request | [#5](https://github.com/adyashachakra/shelf-index/pull/5) (open, awaiting review and merge), `v1.2-m2-clarity` → `v1.2-development`; opened 1 Dec 2026; **not merged** |
+| Merge date | 1 Dec 2026, 18:07 UTC |
+| Pull request | [#5](https://github.com/adyashachakra/shelf-index/pull/5), `v1.2-m2-clarity` @ `a6892fa` → `v1.2-development`; opened and merged 1 Dec 2026; 4 commits, 30 files, +1,528 / −34 |
+| Approval | Scope set and merge approved by Adyasha Chakra in writing, after a final pre-merge review of all 30 files |
+| Merge commit | `8b3dbb8` (parents `61aa9af` and `a6892fa`; tree identical to the tested merge result `bacf3ea`) |
 | Branch | `v1.2-m2-clarity`, from `v1.2-development` @ `61aa9af` |
-| Size (verified PR head `bf9eebf`) | 2 commits (`74fa5d4`, `bf9eebf`), 23 files, +1,350 / −31 |
 | Scope | Set by Adyasha Chakra, including the exact market-disclosure wording |
-| Changes | E4: low-quality document-sharing domains excluded from claim, review and competitor searches, and filtered after the search, subdomains included. E8: market disclosure beside the visibility score, in "What Gemini says" and in the limitations. E3: YouTube videos labelled `YouTube video: "<title>" (<channel>)`. E9: limit messages name the reset time from `QUOTA_TIMEZONE` (midnight Pacific by default). E6: a clear message for brand names in non-Latin script. C1–C3: DEPLOY.md. Plus `docs/portfolio/` |
+| Changes | E4: low-quality document-sharing domains excluded from claim, review and competitor searches, and filtered after the search, subdomains included. E8: market disclosure beside the visibility score, in "What Gemini says" and in the limitations. E3: YouTube videos labelled `YouTube video: "<title>" (<channel>)`. E9: limit messages name the reset time from `QUOTA_TIMEZONE` (midnight Pacific by default). E6: a clear message for brand names in non-Latin script. C1–C3: DEPLOY.md. Plus `docs/portfolio/`. Test-only: quota tests made independent of the calendar date (8 test files) |
 | Not changed | Report format (still 10), scoring formulas, number of Gemini or Tavily requests, quota ceilings and accounting |
-| Tests (local, Node 22) | 817 / 817 (17 new); both TypeScript checks; UI smoke render; `npm audit`: 0 vulnerabilities. The production build couldn't run in the assistant's sandbox (Google Fonts download blocked); CI runs it |
-| CI (verified PR head `bf9eebf`) | pull_request run [46587627952](https://github.com/adyashachakra/shelf-index/actions/runs/46587627952) on merge result `d67cf0e`: success, 817 / 817 tests, production build compiled, 98 registry signatures and 60 attestations verified, 0 vulnerabilities. Push run [46587619971](https://github.com/adyashachakra/shelf-index/actions/runs/46587619971): success. Vercel Preview check: success |
-| Resolved issue | The first runs, on `74fa5d4`, failed one test: the project's name-spelling check. The next commit, `bf9eebf`, corrected the spelling, and all checks then passed |
-| Note on CI evidence | These run IDs belong to commit `bf9eebf`. The pending documentation commit will create a new PR head and new CI runs, and its results replace these |
-| Deployment | Branch Preview now; integration Preview after merge; no Production release. **No live Preview audit** |
+| Tests (local, Node 22, at the first PR commits) | 817 / 817 (17 new); both TypeScript checks; UI smoke render; `npm audit`: 0 vulnerabilities. The production build couldn't run in the assistant's sandbox (Google Fonts download blocked); CI runs it |
+| PR history: commits and CI before the merge | `74fa5d4` (M2 and documentation): CI failed one test, the project's name-spelling check. `bf9eebf` (spelling fix): pull_request run [46587627952](https://github.com/adyashachakra/shelf-index/actions/runs/46587627952) on merge result `d67cf0e` succeeded (817 / 817 tests, production build compiled, 98 registry signatures and 60 attestations verified, 0 vulnerabilities); push run [46587619971](https://github.com/adyashachakra/shelf-index/actions/runs/46587619971) succeeded. `dd339b3` (documentation finalised): runs [46686638888](https://github.com/adyashachakra/shelf-index/actions/runs/46686638888) and [46686627533](https://github.com/adyashachakra/shelf-index/actions/runs/46686627533) failed 25 tests because of a date-dependent test setup that pre-dated M2. `a6892fa` (test-only date fix): pull_request run [46697386479](https://github.com/adyashachakra/shelf-index/actions/runs/46697386479) on merge result `bacf3ea` succeeded (817 / 817 tests, production build compiled, 98 registry signatures and 60 attestations verified, 0 vulnerabilities); push run [46697369610](https://github.com/adyashachakra/shelf-index/actions/runs/46697369610) succeeded; Vercel check succeeded |
+| CI after merge, on `8b3dbb8` | push run [46711090034](https://github.com/adyashachakra/shelf-index/actions/runs/46711090034): success, 817 / 817 tests, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
+| Deployment | Vercel Preview of `8b3dbb8`: Ready. **No live Preview audit was performed.** Production unchanged: V1.1, `main` @ `2e89df6` |
+| Known follow-ups | One M2 test (the format-10 check in `tests/v1-2-m2-clarity.test.ts`) only checks an object it builds itself; a test-quality follow-up |
 
 ---
 

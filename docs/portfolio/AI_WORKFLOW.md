@@ -80,7 +80,7 @@ an item labelled with the opposite sentiment."
 - Nothing goes straight to `main`. Rulesets on `main` and `v1.2-development` require a pull request and passing checks,
   and block force pushes and deletion, with no bypass.
 - Merges use merge commits, pinned to the reviewed head commit, so the merged code is exactly what was tested.
-- **Merges are approved by Adyasha Chakra in writing:** PR #2 (the V1.1 release), PR #4 and PR #3. Each was carried out on her
+- **Merges are approved by Adyasha Chakra in writing:** PR #2 (the V1.1 release), PR #4, PR #3 and PR #5. Each was carried out on her
   GitHub account only after her written approval for that specific PR. PR #1 (23 Nov, into a V1.1 working branch) was
   also merged on her account; its approval message wasn't re-checked for this document.
 - GitHub's password confirmation for creating rulesets was entered by Adyasha Chakra herself. The assistant never sees or types

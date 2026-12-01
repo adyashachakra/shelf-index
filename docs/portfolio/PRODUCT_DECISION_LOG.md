@@ -62,7 +62,7 @@ project records made at the time. Options are listed only where they were docume
   - no merge to `main` and no Production change without Adyasha Chakra's explicit approval.
 - **Who:** Adyasha Chakra (founder), 15 Nov.
 - **Trade-offs:** slower releases; more process.
-- **Status:** Implemented. Followed since: Production changed only through PR #2, which Adyasha Chakra approved in writing, and PRs #3 and #4 into `v1.2-development` were also merged only on her written approval.
+- **Status:** Implemented. Followed since: Production changed only through PR #2, which Adyasha Chakra approved in writing, and PRs #3, #4 and #5 into `v1.2-development` were also merged only on her written approval.
 
 ### PD-06. Recommendations are hypotheses, not results
 - **Context:** the first live report's recommendations implied business outcomes the data couldn't support.
@@ -162,7 +162,8 @@ project records made at the time. Options are listed only where they were docume
   - Question banks and dual visibility are deferred.
 - **Who:** an AI recommendation, approved by Adyasha Chakra through milestone-by-milestone authorisations.
 - **Trade-offs:** international brands wait longer for market-aware scores.
-- **Status:** M1 implemented, M2 in review in PR #5 (open, awaiting review and merge), M3–M5 proposed.
+- **Status:** M1 and M2 implemented and merged into `v1.2-development` (M2 via PR #5, merge commit `8b3dbb8`,
+  1 Dec 2026); not yet released to Production. M3–M5 proposed.
 
 ### PD-17. Disclose the missing market (E8)
 - **Context:** the Sulwhasoo audit scored visibility 0 while Gemini recommended only Western brands, yet Gemini named
@@ -170,21 +171,24 @@ project records made at the time. Options are listed only where they were docume
 - **Decision:** show the line *"No market was specified for this audit. AI-generated responses may therefore reflect
   the models' default market assumptions."* beside the visibility score and in the limitations. No scoring change.
 - **Who:** Adyasha Chakra (founder) set the exact wording.
-- **Status:** Implemented in M2, PR #5 (open, awaiting review and merge); not merged.
+- **Status:** Implemented in M2; merged into `v1.2-development` via PR #5 (`8b3dbb8`, 1 Dec 2026). Not yet in
+  Production.
 
 ### PD-18. Exclude low-quality document-sharing sites (E4, D-C)
 - **Decision:** exclude scribd.com, slideshare.net, issuu.com, studocu.com, coursehero.com, yumpu.com, pdfcoffee.com and
   dokumen.pub from evidence searches, and drop them if returned. `.edu` is deliberately not excluded (too broad).
 - **Who:** Adyasha Chakra approved the list (D-C).
 - **Trade-offs:** slightly fewer results. No extra cost.
-- **Status:** Implemented in M2, PR #5 (open, awaiting review and merge); not merged.
+- **Status:** Implemented in M2; merged into `v1.2-development` via PR #5 (`8b3dbb8`, 1 Dec 2026). Not yet in
+  Production.
 
 ### PD-19. Document the product-building process as portfolio evidence
 - **Decision:** keep five documents in `docs/portfolio/` (build journal, decision log, architecture, AI workflow,
   release history), updated as the product develops. Clearly separate founder decisions, AI-assisted implementation and
   independent verification.
 - **Who:** Adyasha Chakra (founder), 1 Dec.
-- **Status:** Documentation created on the M2 development branch; pending PR #5 review and merge.
+- **Status:** Documentation created on the M2 development branch and merged into `v1.2-development` via PR #5
+  (`8b3dbb8`, 1 Dec 2026); maintained as the product develops.
 
 ---
 
