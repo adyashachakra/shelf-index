@@ -1,0 +1,28 @@
+# Installed packages and build output: recreated by `npm ci` and `next build`.
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment files can hold API keys. Never commit them. A shareable example file is allowed.
+.env
+.env.*
+!.env.example
+
+# Vercel CLI link folder (holds project IDs).
+.vercel/
+
+# Local Redis snapshot (written when a local test server saves to the working folder).
+dump.rdb
+
+# Logs and test coverage.
+*.log
+coverage/
+
+# Written automatically by `next dev` (Next.js 16 agent rules) when it detects an AI coding agent.
+# Not project-authored. Remove this line if the project adds its own AGENTS.md.
+/AGENTS.md
+
+# Operating-system files.
+.DS_Store

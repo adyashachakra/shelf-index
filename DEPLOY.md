@@ -458,5 +458,13 @@ day's audits).
 
   `SI_VISITOR_HASH_KEY_PREVIOUS` is optional and only used during these steps. Leave it unset at all other
   times. If it is set but not usable, new audits are refused just as with a bad `SI_VISITOR_HASH_KEY`.
+- **Content Security Policy (report-only).** Every page sends a `Content-Security-Policy-Report-Only` header,
+  set in `next.config.ts`. In this mode the browser only *reports* what the policy would block, as messages
+  in its developer console; it blocks nothing, so the policy cannot break the site. No report address is
+  configured, so nothing is sent anywhere and there is no extra service or cost. To check it, open the site,
+  open the browser's developer tools (Console tab), load a few pages, including a report, and look for
+  messages that mention `Content-Security-Policy`. On Preview deployments, Vercel's own toolbar may appear in
+  those messages; that comes from Vercel, not from Shelf Index. Do not switch the header to the enforcing
+  `Content-Security-Policy` until those reports have been reviewed; that is a separate decision.
 - **Replace one file:** on GitHub open the file, click the pencil icon, paste the new
   content, and commit. Vercel redeploys by itself.
