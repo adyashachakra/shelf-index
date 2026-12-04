@@ -3,6 +3,7 @@
 // written for an "Other" category. Redis is REAL (local); Gemini, Tavily and YouTube are SIMULATED.
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test, { after, before, beforeEach } from 'node:test';
 import { GET as status } from '../app/api/audits/[id]/route';
 import { POST as start } from '../app/api/audits/route';
@@ -15,7 +16,6 @@ import { config } from '../lib/config';
 import { brandKey } from '../lib/evidence/brand-match';
 import { dayKey } from '../lib/quota/dates';
 import {
-  legacyVisitorHash,
   VisitorKeyError,
   visitorIds,
   visitorKeyProblem,
@@ -83,6 +83,12 @@ function startRequest(body: unknown, ip: string): Request {
 }
 const today = (): string => dayKey(config.quotaTimezone());
 const allKeys = async (): Promise<string[]> => ((await shim.raw('KEYS', '*')) as string[]).sort();
+/**
+ * The unkeyed identifier V1.0 used (SHA-256 of "shelf-index|day|ip", first 24 hex characters), computed here
+ * independently of the application. Since V1.2 the application neither creates nor reads it.
+ */
+const oldUnkeyedId = (day: string, ip: string): string =>
+  createHash('sha256').update(`shelf-index|${day}|${ip}`).digest('hex').slice(0, 24);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The identifier itself
@@ -101,12 +107,12 @@ test('P1: the identifier is an HMAC-SHA-256 of the day and IP under the secret; 
   for (const leak of [IP, KEY_A, KEY_B]) assert.ok(!current.includes(leak), `identifier contains ${leak}`);
 });
 
-test('P2: the legacy identifier is exactly the old unkeyed SHA-256 and differs from the keyed one', async () => {
-  const old = createHash('sha256').update(`shelf-index|${DAY}|${IP}`).digest('hex').slice(0, 24);
-  assert.equal(await legacyVisitorHash(DAY, IP), old);
+test('P2: the V1.0 unkeyed identifier is neither created nor counted', async () => {
+  const old = oldUnkeyedId(DAY, IP);
   const ids = await visitorIds(DAY, IP);
-  assert.deepEqual(ids.alsoCounts, [old], 'without a previous secret, only the legacy identifier is also counted');
-  assert.notEqual(ids.current, old);
+  assert.ok(!ids.alsoCounts.includes(old), 'the V1.0 identifier is not among those counted');
+  assert.deepEqual(ids.alsoCounts, [], 'without a previous secret, no other identifier is counted');
+  assert.notEqual(ids.current, old, 'the keyed identifier is not the V1.0 one');
 });
 
 test('P3: a previous secret adds its identifier to those counted; the same value twice is not counted twice', async () => {
@@ -116,9 +122,9 @@ test('P3: a previous secret adds its identifier to those counted; the same value
   process.env.SI_VISITOR_HASH_KEY = KEY_A;
   delete process.env.SI_VISITOR_HASH_KEY_PREVIOUS;
   const underA = (await visitorIds(DAY, IP)).current;
-  assert.deepEqual(ids.alsoCounts, [underA, await legacyVisitorHash(DAY, IP)]);
+  assert.deepEqual(ids.alsoCounts, [underA], 'exactly the identifier made with the previous secret');
   process.env.SI_VISITOR_HASH_KEY_PREVIOUS = KEY_A;
-  assert.equal((await visitorIds(DAY, IP)).alsoCounts.length, 1, 'a previous secret equal to the current one is ignored');
+  assert.deepEqual((await visitorIds(DAY, IP)).alsoCounts, [], 'a previous secret equal to the current one is ignored');
 });
 
 test('P4: a missing or invalid secret is reported by name, never by value, and no identifier is produced', async () => {
@@ -168,17 +174,21 @@ test('P5: without the secret no new audit starts and nothing is written, while a
   assert.deepEqual(again.body, { status: 'cached', id: 'abcdefghij0123456789' }, 'saved reports do not need the secret');
 });
 
-test('P6: on the switch-over day, an audit already counted under the legacy identifier still uses up the allowance', async () => {
-  const legacyKey = envKeys.visitor(today(), await legacyVisitorHash(today(), IP));
-  await shim.raw('SET', legacyKey, '1', 'EX', '259200');
-  const refused = await startAudit(input('Glowwell'), IP);
-  assert.equal(refused.body.status, 'error');
-  assert.equal(refused.body.status === 'error' && refused.body.code, 'visitor_limit');
+test('P6: a counter under the V1.0 unkeyed identifier no longer limits the visitor', async () => {
+  // PER_VISITOR_DAILY_LIMIT is 1 here, so this V1.0-style counter is at the limit. V1.1 counted it; V1.2 does not.
+  const oldKey = envKeys.visitor(today(), oldUnkeyedId(today(), IP));
+  await shim.raw('SET', oldKey, '1', 'EX', '259200');
+  const started = await startAudit(input('Glowwell'), IP);
+  assert.equal(started.body.status, 'started', 'the V1.0 counter does not use up the allowance');
   const keyed = envKeys.visitor(today(), (await visitorIds(today(), IP)).current);
-  assert.equal(await shim.raw('EXISTS', keyed), 0, 'a refused start writes nothing under the new identifier');
-  assert.equal(await shim.raw('GET', legacyKey), '1', 'the legacy counter is read, not changed');
-  // Another visitor is unaffected.
-  assert.equal((await startAudit(input('Glowwell'), '198.51.100.99')).body.status, 'started');
+  assert.equal(await shim.raw('GET', keyed), '1', 'the audit is counted under the keyed identifier');
+  assert.equal(await shim.raw('GET', oldKey), '1', 'the V1.0 counter is not changed');
+  assert.ok(Number(await shim.raw('TTL', oldKey)) > 259200 - 60, 'the V1.0 counter keeps its own expiry (not touched)');
+  // The keyed counter now enforces the limit as usual, and another visitor is unaffected.
+  const refused = await startAudit(input('Another Brand'), IP);
+  assert.equal(refused.body.status === 'error' && refused.body.code, 'visitor_limit');
+  // A different brand, because a second request for a brand already being audited joins that audit instead.
+  assert.equal((await startAudit(input('Third Brand'), '198.51.100.99')).body.status, 'started');
 });
 
 test('P7: rotating the secret with SI_VISITOR_HASH_KEY_PREVIOUS keeps the day\'s allowance; replacing it outright would not', async () => {
@@ -197,8 +207,59 @@ test('P8: only the keyed identifier is written; earlier identifiers are never wr
   process.env.SI_VISITOR_HASH_KEY_PREVIOUS = KEY_B;
   assert.equal((await startAudit(input('Glowwell'), IP)).body.status, 'started');
   const day = today();
-  const visitorKeys = (await allKeys()).filter((key) => key.startsWith('si:visitor:'));
+  const keys = await allKeys();
+  const visitorKeys = keys.filter((key) => key.startsWith('si:visitor:'));
   assert.deepEqual(visitorKeys, [envKeys.visitor(day, (await visitorIds(day, IP)).current)]);
+  // Neither the previous-secret identifier nor the V1.0 identifier appears in any key name.
+  process.env.SI_VISITOR_HASH_KEY = KEY_B;
+  delete process.env.SI_VISITOR_HASH_KEY_PREVIOUS;
+  const underPrevious = (await visitorIds(day, IP)).current;
+  for (const earlier of [underPrevious, oldUnkeyedId(day, IP)]) {
+    assert.ok(!keys.some((key) => key.includes(earlier)), `no key is named after ${earlier.slice(0, 6)}…`);
+  }
+});
+
+test('B2-1: the V1.0 identifier function is gone and the module computes no unkeyed hash', async () => {
+  const visitorModule: Record<string, unknown> = await import('../lib/quota/visitor-id');
+  assert.ok(!('legacyVisitorHash' in visitorModule), 'legacyVisitorHash is no longer exported');
+  const source = readFileSync(new URL('../lib/quota/visitor-id.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /legacyVisitorHash/, 'no reference to the removed function remains');
+  assert.doesNotMatch(source, /\.digest\(\s*['"]SHA-256['"]/, 'no unkeyed SHA-256 digest is computed');
+  assert.match(source, /crypto\.subtle\.sign\(\s*'HMAC'/, 'the keyed HMAC is still used');
+});
+
+test('B2-2: nothing stored in Redis holds the V1.0 identifier', async () => {
+  // This scans every key, so it must only ever run against the isolated local test database
+  // (local Redis on port 6399, database 14 for this file, emptied before each test).
+  assert.match(shim.url, /^http:\/\/127\.0\.0\.1:\d+$/, 'the Redis REST shim is local');
+  assert.equal(process.env.UPSTASH_REDIS_REST_URL, shim.url, 'the application talks to the local shim only');
+
+  const started = await startAudit(input('Glowwell'), IP);
+  assert.equal(started.body.status, 'started');
+  if (started.body.status === 'started') for (let i = 0; i < 3; i += 1) await advanceJob(started.body.id);
+
+  const oldId = oldUnkeyedId(today(), IP);
+  // The application uses exactly these Redis data types (lib/clients/redis.ts and lib/quota/scripts.ts):
+  // strings (SET, INCR…), hashes (HSET, HINCRBY) and one sorted set (ZADD). Any other type fails this test so that
+  // a new type cannot be skipped silently; extend the reader below if one is added.
+  const readers: Record<string, (key: string) => Promise<unknown>> = {
+    string: (key) => shim.raw('GET', key),
+    hash: (key) => shim.raw('HGETALL', key),
+    zset: (key) => shim.raw('ZRANGE', key, '0', '-1', 'WITHSCORES'),
+  };
+  const inspected = new Map<string, number>();
+  for (const key of await allKeys()) {
+    assert.ok(!key.includes(oldId), `key name ${key} contains the V1.0 identifier`);
+    const type = String(await shim.raw('TYPE', key));
+    const read = readers[type];
+    assert.ok(read, `key ${key} has Redis type "${type}", which this test does not inspect yet`);
+    const content = JSON.stringify(await read(key));
+    assert.ok(!content.includes(oldId), `the ${type} stored at ${key} contains the V1.0 identifier`);
+    inspected.set(type, (inspected.get(type) ?? 0) + 1);
+  }
+  for (const type of Object.keys(readers)) {
+    assert.ok((inspected.get(type) ?? 0) > 0, `at least one ${type} key was inspected (coverage is real)`);
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -214,9 +275,9 @@ test('P9: responses, the progress snapshot and the health check never contain th
   const statusText = await (await status(new Request('https://shelf-index.test/'), { params: Promise.resolve({ id }) })).text();
   const healthText = await (await health()).text();
   const identifier = (await visitorIds(today(), IP)).current;
-  const legacy = await legacyVisitorHash(today(), IP);
+  const oldId = oldUnkeyedId(today(), IP);
   for (const [name, text] of [['start', startedText], ['refused', refusedText], ['status', statusText], ['health', healthText]]) {
-    for (const secret of [KEY_A, IP, identifier, legacy]) assert.ok(!text.includes(secret), `${name} response leaks ${secret.slice(0, 6)}…`);
+    for (const secret of [KEY_A, IP, identifier, oldId]) assert.ok(!text.includes(secret), `${name} response leaks ${secret.slice(0, 6)}…`);
   }
   assert.equal((JSON.parse(healthText) as { environment: Record<string, string> }).environment.SI_VISITOR_HASH_KEY, 'set');
 });
@@ -308,7 +369,7 @@ test('P11: logs from starting, refusing and running an audit never contain the I
   await start(startRequest({ brand: 'Third Brand', category: 'skincare' }, IP));
   const all = logged.join('\n');
   assert.ok(logged.length > 3, 'the flow produced log lines to inspect');
-  for (const secret of [IP, KEY_A, (await visitorIds2(KEY_A)).current, await legacyVisitorHash(today(), IP)]) {
+  for (const secret of [IP, KEY_A, (await visitorIds2(KEY_A)).current, oldUnkeyedId(today(), IP)]) {
     assert.ok(!all.includes(secret), `a log line contains ${secret.slice(0, 6)}…`);
   }
 });

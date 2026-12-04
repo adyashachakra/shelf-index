@@ -13,13 +13,12 @@ import 'server-only';
 // Redis: in the visitor counter's key name and in the audit's progress and reservation records (retention periods
 // in lib/quota/reservations.ts and lib/config.ts; the privacy page lists them).
 //
-// Changing the identifier must not hand anyone a fresh allowance. Two kinds of earlier identifier are therefore
-// still COUNTED (read, never written) when checking today's limit:
+// Changing the secret must not hand anyone a fresh allowance. The identifier made with the previous secret is
+// therefore still COUNTED (read, never written) when checking today's limit:
 //   - SI_VISITOR_HASH_KEY_PREVIOUS, optional: the secret in use before a rotation. Keep it until the next daily
 //     quota reset after rotating, then remove it.
-//   - The legacy unkeyed identifier used before this change. TRANSITIONAL: it only matters on the day this code is
-//     first deployed (identifiers include the day, and nothing writes legacy counters any more). Remove
-//     legacyVisitorHash and its use once one full quota day has passed after the Production rollout.
+// V1.0 used an unkeyed SHA-256 identifier. V1.1 counted it for the switch-over day; since V1.2 it is neither
+// created nor read (DEPLOY.md, part D point 14, has the release-day check this relies on).
 
 export const VISITOR_KEY_ENV = 'SI_VISITOR_HASH_KEY';
 export const VISITOR_KEY_PREVIOUS_ENV = 'SI_VISITOR_HASH_KEY_PREVIOUS';
@@ -83,14 +82,8 @@ async function hmacId(secret: string, day: string, ip: string): Promise<string> 
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(`shelf-index|visitor|v1|${day}|${ip}`));
-  // "h1" marks the keyed format, so a keyed identifier can never equal a legacy one.
+  // "h1" marks the keyed format (it also kept keyed identifiers distinct from V1.0's unkeyed ones).
   return `h1${toHex(signature).slice(0, 32)}`;
-}
-
-/** TRANSITIONAL. Exactly the identifier used before this change (an unkeyed SHA-256). Read-only use; see the top. */
-export async function legacyVisitorHash(day: string, ip: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`shelf-index|${day}|${ip}`));
-  return toHex(digest).slice(0, 24);
 }
 
 export interface VisitorIds {
@@ -109,6 +102,5 @@ export async function visitorIds(day: string, ip: string): Promise<VisitorIds> {
   const currentId = await hmacId(current.value, day, ip);
   const alsoCounts: string[] = [];
   if (previous.state === 'ok' && previous.value !== current.value) alsoCounts.push(await hmacId(previous.value, day, ip));
-  alsoCounts.push(await legacyVisitorHash(day, ip));
   return { current: currentId, alsoCounts };
 }
