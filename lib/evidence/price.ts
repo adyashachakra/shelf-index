@@ -9,7 +9,7 @@ import { mentionsBrand } from './brand-match';
 import { quoteIsAboutBrand } from './quotes';
 
 const BUDGET_WORDS =
-  /\b(drug ?store|affordable|affordably|budget|inexpensive|cheap|low[- ]cost|low[- ]priced?|bargain|wallet[- ]friendly|pocket[- ]friendly|mass[- ]market)\b/i;
+  /\b(drug ?stores?|affordable|affordably|budget|inexpensive|cheap|low[- ]cost|low[- ]priced?|bargain|wallet[- ]friendly|pocket[- ]friendly|mass[- ]market)\b/i;
 const PREMIUM_WORDS = /\b(luxury|luxurious|high[- ]end|prestige|premium|expensive|pricey|splurge|upscale|designer)\b/i;
 
 /** Which price tier a piece of text names. "both" when it names the two, null when neither. */

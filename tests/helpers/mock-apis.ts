@@ -65,6 +65,10 @@ export interface MockState {
    * or null to answer normally. The request is counted in generateCalls either way.
    */
   fault: ((requestNumber: number, body: Record<string, unknown>) => MockFault | null) | null;
+  /** Claims Gemini's brand description returns (default: an oat-cleanser product claim and a serum availability claim). */
+  profileClaims: { text: string; type: string; polarity: string }[] | null;
+  /** The fact-checker supports every claim with an exact quote from the first source (default: only the first claim). */
+  supportAllClaims: boolean;
 }
 
 export function newMockState(): MockState {
@@ -84,6 +88,8 @@ export function newMockState(): MockState {
     generateCalls: 0,
     generateBodies: [],
     fault: null,
+    profileClaims: null,
+    supportAllClaims: false,
   };
 }
 
@@ -183,6 +189,7 @@ function siteAnalysis(b: Record<string, unknown>): unknown {
   const concerns = (b.CONCERNS as { id: string }[]) ?? [];
   const page = (i: number) => pages[i] ?? pages[0];
   const quote = (i: number) => firstWords(page(i).text, 7);
+  const exclusionPage = pages.find((p) => p.text.includes('We do not make anti-aging treatments.'));
   return {
     product_lines: [
       { name: 'Cleansers', page_id: page(0).id, quote: quote(0) },
@@ -198,7 +205,18 @@ function siteAnalysis(b: Record<string, unknown>): unknown {
       // q8 (the luxury question) is called out of range for a price reason, as the model did in the first live V1.1 audit:
       // that verdict must be ignored here, and the question decided by the price rule alone.
       fit: q.id === 'q5' || q.id === 'q3' || q.id === 'q8' ? 'out_of_range' : 'in_range',
-      reason: q.id === 'q8' ? 'The brand is positioned as a gentle, everyday brand rather than luxury' : 'The site lists no such products',
+      reason:
+        q.id === 'q8'
+          ? 'The brand is positioned as a gentle, everyday brand rather than luxury'
+          : q.id === 'q5'
+            ? 'The FAQ states the brand does not make anti-aging treatments'
+            : 'The site lists no such products',
+      // Format 11: only q5 comes with an explicit statement copied from a page on the brand's own domain. q3's verdict
+      // argues from absence and has no statement, so it could never exclude the question (it counts anyway: the brand
+      // was named there).
+      ...(q.id === 'q5' && exclusionPage
+        ? { exclusion_type: 'explicit_exclusion', page_id: exclusionPage.id, quote: 'We do not make anti-aging treatments.', category_term: 'anti-aging' }
+        : { exclusion_type: 'none', page_id: '', quote: '', category_term: '' }),
     })),
     coverage: [
       ...questions.map((q) => {
@@ -268,7 +286,7 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
       official_domain: 'https://www.glowwell.com/shop',
       strengths: ['Gentle formulas'],
       criticisms: ['Slow shipping'],
-      claims: [
+      claims: state.profileClaims ?? [
         { text: `${BRAND} sells an oat cleanser`, type: 'product', polarity: 'positive' },
         { text: `${BRAND} still sells its Bright C serum`, type: 'availability', polarity: 'neutral' },
       ],
@@ -295,7 +313,7 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
     const evidence = (b.EVIDENCE as Item[]) ?? [];
     return {
       verdicts: claims.map((claim, index) =>
-        index === 0
+        index === 0 || state.supportAllClaims
           ? { claim_id: claim.id, verdict: 'supported', evidence_id: evidence[0].id, quote: firstWords(evidence[0].text, 7), note: 'Stated by a source.' }
           : { claim_id: claim.id, verdict: 'contradicted', evidence_id: evidence[0].id, quote: 'a fabricated quote that is not in the source', note: 'Claimed contradiction.' },
       ),
@@ -390,7 +408,7 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
     const pages = second
       ? [
           ['https://www.glowwell.com/blogs/journal/how-to-choose', 'How to choose a cleanser', 'Choosing a cleanser for sensitive skin starts with avoiding fragrance and harsh surfactants, and our guide explains how to do it step by step for every skin type.'],
-          ['https://www.glowwell.com/pages/faq', 'Frequently asked questions', 'Shipping usually takes five to seven working days within the country and returns are accepted for thirty days after delivery of the order to your address.'],
+          ['https://www.glowwell.com/pages/faq', 'Frequently asked questions', 'Shipping usually takes five to seven working days within the country and returns are accepted for thirty days after delivery of the order to your address. We do not make anti-aging treatments.'],
           ['https://www.glowwell.com/pages/about', 'About Glowwell', 'Glowwell was started in a small studio to make gentle fragrance-free skincare for reactive skin, and every formula is tested on sensitive skin before launch.'],
         ]
       : [

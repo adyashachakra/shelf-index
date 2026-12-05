@@ -120,7 +120,7 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
 
   if (result === null) {
     state.note = "Gemini's statements were collected but could not be checked in this audit.";
-    ctx.warn(state.note);
+    ctx.warn(state.note, 'claims_unchecked');
   } else {
     const poolById = new Map(pool.map((p) => [p.id, p]));
     for (const claim of state.claims) {

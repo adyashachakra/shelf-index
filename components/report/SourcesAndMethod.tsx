@@ -1,4 +1,5 @@
 import type { EvidenceItem, EvidenceKind, MatchedContext, Report } from '@/lib/types';
+import { VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
 import { formatDateTime, Section, SourceLink } from './parts';
 
 const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
@@ -89,7 +90,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
     <Section
       id="method"
       title="Sources and methodology"
-      intro="Scores are single-audit estimates based on a sample of public information. The same audit run again can give different scores, because the sources retrieved and the AI's interpretation of them can change. Everything below is what this particular audit actually did."
+      intro={`${VARIANCE_DISCLOSURE} Everything below is what this particular audit actually did.`}
     >
       <dl className="ui grid max-w-3xl grid-cols-1 gap-x-8 gap-y-2 text-[0.95rem] sm:grid-cols-2">
         <div>
@@ -144,7 +145,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
       </p>
 
       {m.unavailable.length > 0 ? (
-        <div className="mt-8 max-w-3xl bg-surface p-4">
+        <div id="missing" tabIndex={-1} className="mt-8 max-w-3xl scroll-mt-6 bg-surface p-4">
           <h3 className="text-lg font-semibold">What was missing from this audit</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[0.98rem]">
             {m.unavailable.map((entry) => (

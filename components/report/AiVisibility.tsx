@@ -43,6 +43,9 @@ export function AiVisibility({ report }: { report: Report }) {
         {detail.counted} of {detail.planned} questions counted.
         {detail.failed > 0 ? ` ${detail.failed} had no answer from Gemini and are treated as missing data, not as zero.` : ''}
         {detail.excluded > 0 ? ` ${detail.excluded} left out as outside the brand's range, each with the evidence shown.` : ''}
+        {detail.rangeVerdictsNotUsed && detail.rangeVerdictsNotUsed > 0
+          ? ` For ${detail.rangeVerdictsNotUsed} more, Gemini judged the question outside the brand's range, but the brand's own site does not state that it does not offer that kind of product, so ${detail.rangeVerdictsNotUsed === 1 ? 'it is' : 'they are'} counted.`
+          : ''}
       </p>
 
       <div className="mt-4 overflow-x-auto">
@@ -64,6 +67,12 @@ export function AiVisibility({ report }: { report: Report }) {
                 <td className="py-2.5 pr-4">
                   {notRecognised && row.state === 'counted' ? 'Not compared' : rowState(row)}
                   {row.exclusionReason ? <span className="block text-ink-soft">{row.exclusionReason}</span> : null}
+                  {row.rangeVerdictNotUsed ? (
+                    <span className="block text-ink-soft">
+                      Gemini judged this question outside the brand&apos;s range, but the brand&apos;s site does not state this, so it
+                      is counted.
+                    </span>
+                  ) : null}
                   {row.failureReason ? <span className="block text-ink-soft">{row.failureReason}</span> : null}
                 </td>
                 <td className="py-2.5 pr-4 tabular-nums">{row.state === 'counted' && row.credit !== undefined ? row.credit.toFixed(2) : 'n/a'}</td>

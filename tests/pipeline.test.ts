@@ -100,7 +100,7 @@ test('a full audit runs stage by stage to a finished report', async () => {
   assert.equal(report.model, 'gemini-3.5-flash-lite', 'the model name comes from what the API reported');
   assert.equal(report.methodology.modelConfigured, 'gemini-3.5-flash-lite');
   assert.ok(report.methodology.modelNote.includes('free tier'));
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 11);
 });
 
 test('visibility: failed answers are missing data, range exclusions need evidence', () => {

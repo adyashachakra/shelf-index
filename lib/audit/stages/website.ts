@@ -3,6 +3,7 @@ import { domainBelongsToBrand, mentionsBrand, mentionsBrandInFields } from '../.
 import { cleanDomain, isSocialDomain } from '../../evidence/normalize';
 import { verifiedPriceTier } from '../../evidence/price';
 import { quoteAppearsIn } from '../../evidence/quotes';
+import { checkExplicitExclusion } from '../../evidence/range-exclusion';
 import { applyAllRules, assessRelevance } from '../../evidence/relevance';
 import { logEvent } from '../../log';
 import type { CoverageLevel, GeminiAnswer, QuoteRef, SitePage } from '../../types';
@@ -136,7 +137,7 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
       );
       if (result === null) {
         await ctx.save('siteAnalysis', NO_ANALYSIS);
-        ctx.warn("The brand's site pages were retrieved but could not be analysed, so content gap has no score.");
+        ctx.warn("The brand's site pages were retrieved but could not be analysed, so content gap has no score.", 'site_unanalysed');
       } else {
         const pageById = new Map<string, SitePage>(pages.map((p) => [p.id, p]));
         const verify = (pageId: string, quote: string): QuoteRef | null => {
@@ -182,7 +183,25 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
         }
         for (const question of questions) {
           const found = out.question_relevance.find((r) => r.question_id.toLowerCase() === question.id.toLowerCase());
-          analysis.relevance.push({ questionId: question.id, fit: found?.fit ?? 'unclear', reason: found?.reason ?? '' });
+          const entry: SiteAnalysisData['relevance'][number] = { questionId: question.id, fit: found?.fit ?? 'unclear', reason: found?.reason ?? '' };
+          // An "out of range" verdict is only usable with an explicit statement on the brand's own site (format 11).
+          if (found && entry.fit === 'out_of_range') {
+            const check = checkExplicitExclusion(
+              {
+                exclusionType: found.exclusion_type,
+                pageId: found.page_id,
+                quote: found.quote,
+                categoryTerm: found.category_term,
+                reason: found.reason,
+                questionText: question.text,
+              },
+              pageById,
+              site.domain ?? '',
+            );
+            if (check.ok) entry.exclusion = { ref: check.ref, categoryTerm: check.categoryTerm };
+            else entry.exclusionRejected = check.rejection;
+          }
+          analysis.relevance.push(entry);
         }
         const checklistIds = [...questions.map((q) => q.id), ...concerns.map((c) => c.id)];
         const itemText = new Map<string, string>([...questions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
@@ -283,6 +302,6 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
     'website',
     site.domain ? `${readable} readable page${readable === 1 ? '' : 's'} from ${site.domain}` : 'Official site not identified',
   );
-  if (!site.domain) ctx.warn(site.note ?? "The brand's website could not be identified, so content gap has no score.");
+  if (!site.domain) ctx.warn(site.note ?? "The brand's website could not be identified, so content gap has no score.", 'site_unidentified');
   return 'done';
 }

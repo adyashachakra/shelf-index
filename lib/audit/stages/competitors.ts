@@ -77,7 +77,7 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
         'competitors',
       );
       if (result === null) {
-        ctx.warn('Competitor evidence was collected but could not be analysed, so competitor sentiment is not shown.');
+        ctx.warn('Competitor evidence was collected but could not be analysed, so competitor sentiment is not shown.', 'competitors_unanalysed');
       } else {
         const known = new Set(state.items.map((i) => i.id));
         const labels: EvidenceLabel[] = [];

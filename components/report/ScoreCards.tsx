@@ -1,5 +1,5 @@
 import { evidenceClass } from '@/lib/evidence/relevance';
-import { MARKET_DISCLOSURE } from '@/lib/report/disclosures';
+import { MARKET_DISCLOSURE, VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
 import type { Metric, Report } from '@/lib/types';
 import { ConfidenceTag, MetricValue } from './parts';
 
@@ -37,13 +37,13 @@ function contentGapBasis(checklist: Report['contentGap']['detail']['checklist'],
     : `Based on ${assessed} of ${checklist.length} checklist items (the rest could not be assessed) and ${pages}.`;
 }
 
-function contentGapReading(checklist: Report['contentGap']['detail']['checklist'], domain: string | null): string {
+function contentGapReading(checklist: Report['contentGap']['detail']['checklist'], domain: string | null, pagesRead: number): string {
   const classes = checklist.map((item) => evidenceClass(item));
   const leftOut = classes.filter((c) => c === 'uncertain').length;
   const assessed = checklist.length - leftOut;
   const notAddressed = classes.filter((c) => c === 'not_addressed').length;
-  const where = `on the pages read from ${domain ?? 'the site'}`;
-  const base = `${notAddressed} of ${assessed} assessed checklist items are not addressed ${where}`;
+  const where = `in the ${pagesRead} page${pagesRead === 1 ? '' : 's'} read from ${domain ?? 'the site'}`;
+  const base = `${notAddressed} of ${assessed} assessed checklist items were not found ${where}`;
   return leftOut > 0 ? `${base}. ${leftOut} more could not be assessed and ${leftOut === 1 ? 'is' : 'are'} left out of the score.` : `${base}.`;
 }
 
@@ -74,7 +74,7 @@ export function ScoreCards({ report }: { report: Report }) {
           metric={report.contentGap.metric}
           footnote="Higher means a more severe gap. Lower is better."
           basis={contentGapBasis(g.checklist, g.pagesRead)}
-          reading={contentGapReading(g.checklist, g.domain)}
+          reading={contentGapReading(g.checklist, g.domain, g.pagesRead)}
         />
       </div>
       <p className="ui mt-4 text-[0.92rem] text-ink-soft">
@@ -84,9 +84,7 @@ export function ScoreCards({ report }: { report: Report }) {
         These are three separate measurements. They are not averaged into one score.
       </p>
       <p className="ui mt-2 max-w-3xl text-[0.92rem] text-ink-soft">
-        Each score is an estimate from a single audit. Running the same audit again can give different scores, because the
-        sources found and the AI&apos;s reading of them can change. A difference of a few points between two audits
-        does not show that the brand has changed.
+        {VARIANCE_DISCLOSURE}
       </p>
     </div>
   );

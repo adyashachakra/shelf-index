@@ -177,7 +177,7 @@ test('1. a healthy normal audit: the Redis counter, the day counter and the repo
   assert.equal(await geminiRequestsForAudit(id), state.generateCalls);
   assert.equal(await geminiRequestsToday(), state.generateCalls);
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 11);
   assert.equal(report.methodology.geminiRequests, state.generateCalls);
   assert.deepEqual(report.methodology.geminiRequestOutcomes, { ok: 16 });
   const meta = await loadMeta(id);
@@ -503,15 +503,15 @@ test('9. one Redis command per approval (grant or refusal), and a clean audit st
   };
 });
 
-// ---------- 10. report format 10 ----------
+// ---------- 10. the current report format (11) ----------
 
-test('10. a new report is saved under format 10 and cached under format 10; nothing is written under format 9', async () => {
+test('10. a new report is saved under format 11 and cached under format 11; nothing is written under format 10', async () => {
   const id = await begin();
   await runToEnd(id);
-  assert.equal(await shim.raw('EXISTS', `si:report:v10:${id}`), 1);
-  assert.equal(((await shim.raw('KEYS', 'si:cache:v10:*')) as string[]).length, 1);
-  assert.equal(((await shim.raw('KEYS', 'si:report:v9:*')) as string[]).length, 0);
-  assert.equal(((await shim.raw('KEYS', 'si:cache:v9:*')) as string[]).length, 0);
+  assert.equal(await shim.raw('EXISTS', `si:report:v11:${id}`), 1);
+  assert.equal(((await shim.raw('KEYS', 'si:cache:v11:*')) as string[]).length, 1);
+  assert.equal(((await shim.raw('KEYS', 'si:report:v10:*')) as string[]).length, 0);
+  assert.equal(((await shim.raw('KEYS', 'si:cache:v10:*')) as string[]).length, 0);
 });
 
 // ---------- 11. the audit store (Redis/Upstash) fails: fail closed ----------

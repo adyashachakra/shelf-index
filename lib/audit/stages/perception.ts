@@ -58,7 +58,7 @@ export async function runPerception(ctx: StageContext): Promise<'done' | 'contin
   );
   if (result === null) {
     await ctx.save('labels', EMPTY);
-    ctx.warn('The audience evidence was collected but could not be analysed, so audience perception has no score.');
+    ctx.warn('The audience evidence was collected but could not be analysed, so audience perception has no score.', 'perception_unanalysed');
     ctx.note('perception', 'Analysis unavailable');
     return 'done';
   }

@@ -41,7 +41,7 @@ export async function runSynthesis(ctx: StageContext): Promise<'done' | 'continu
     state = { phase: 'insights', insightsAvailable: false, disagreements: [], insights: [], fixesAvailable: false, fixes: [] };
     const result = await ctx.gemini(synthesisPrompt(meta.brand, meta.categoryLabel, digest), 'synthesis');
     if (result === null) {
-      ctx.warn("The point-by-point comparison of Gemini's view and the audience's view could not be generated.");
+      ctx.warn("The point-by-point comparison of Gemini's view and the audience's view could not be generated.", 'comparison_unavailable');
     } else {
       state.insightsAvailable = true;
       for (const d of result.data.disagreements) {
@@ -116,7 +116,7 @@ export async function runSynthesis(ctx: StageContext): Promise<'done' | 'continu
     'fixes',
   );
   if (result === null) {
-    ctx.warn('The fix list could not be generated for this audit.');
+    ctx.warn('The fix list could not be generated for this audit.', 'fixes_unavailable');
   } else {
     state.fixesAvailable = true;
     for (const fix of result.data.fixes) {
