@@ -336,13 +336,31 @@ None of the checks below runs an audit or uses audit quota.
     > the day's audits). The reverse also applies after a rollback (part E).
 13. **First real audit:** only when you decide to run one. It uses one of the day's audits and
     real Gemini, Tavily and YouTube quota.
-14. **Later, not straight away:** a small follow-up removes the switch-over code for the old
-    visitor identifier (`legacyVisitorHash` in `lib/quota/visitor-id.ts`). It is only needed until
-    one full quota day has passed after the V1.1 release (V1.1 went live on 30 November 2026). The
-    removal is planned for V1.2 milestone M3 on the `v1.2-development` branch, so it reaches the live
-    site only with the V1.2 release, not as a separate deployment. Any release to `main` creates a
-    new Production deployment, and from then on Instant Rollback can no longer return to V1.0
-    (point 9), so the V1.2 release date is decided separately.
+14. **Before releasing V1.2: the visitor-identifier check (mandatory).** V1.2 stops counting the
+    old, unkeyed visitor counters that V1.0 code writes. That is safe only if no V1.0 code has served
+    Production on the day of the release. Before merging V1.2 into `main`, confirm all four:
+    1. **Waiting period served.** Production has served V1.1 or later continuously for at least one
+       complete Pacific quota day (midnight to midnight, Pacific time) after the most recent V1.0
+       rollback ended. If Production was never rolled back to V1.0, count from the V1.1 release (for
+       example, V1.1 from `2e89df6` was Ready at 21:15:54 UTC on 30 November 2026, and that period
+       ended at 08:00 UTC on 2 December 2026).
+    2. **No V1.0 today.** No deployment running V1.0 code has served Production at any point since
+       midnight Pacific at the start of the current quota day. (Examples of V1.0 deployments: those
+       built from `9bd4f81` and their redeploys from 15–16 November 2026. This list is illustrative,
+       not exhaustive; judge by the code version a deployment runs.)
+    3. **Current deployment.** Immediately before the release, the current Production deployment
+       runs V1.1 or later code (for example, the V1.1 deployment from `2e89df6`).
+    4. **If V1.0 served again,** the waiting period restarts from the moment a deployment running
+       V1.1 or later was put back. Release only after a complete Pacific quota day has passed since
+       then, and condition 2 must hold on the release day.
+
+    Where to check:
+    - **Vercel › Deployments, filtered to Production:** the "Current" deployment, its source commit
+      and its Ready time (hover for the exact time).
+    - **Vercel › Activity:** any rollback, promotion or Production deployment since the relevant time.
+
+    This check does not remove or use the V1.0 rollback route. That route ends on its own when V1.2
+    becomes the Production deployment (point 9).
 
 **E. Going back to V1.0**
 
@@ -401,7 +419,9 @@ What a rollback changes:
   stay stored until they expire and open again if V1.1 is put back within that time.
 - **Daily limits keep working**, because both versions use the same daily and monthly counters. Only
   the per-visitor count starts afresh for the rest of that day, so a visitor who ran an audit on
-  V1.1 that day could run one more on V1.0, still within the daily limit.
+  V1.1 that day could run one more on V1.0, still within the daily limit. A rollback to V1.0 also
+  restarts the waiting period for the V1.2 release (part D, point 14), because V1.0 code writes the
+  old unkeyed visitor counters again.
 
 **The 30-day limit.** This project keeps old deployments for 30 days (Deployment Retention). The
 V1.0 deployments were made on 15 and 16 November, so they can be deleted from about **15–16
