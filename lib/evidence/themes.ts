@@ -74,3 +74,29 @@ export function validateThemes(raw: RawTheme[], kind: ThemeKind, { byId, labelBy
   }
   return { themes, dropped };
 }
+
+/**
+ * The verified passages a "complaint as fact" finding may show (V1.2 M3, N1). Only the quote of the complaint theme
+ * the finding is about is used: the theme that shares the most evidence ids with the finding. If no theme shares any,
+ * or two or more share the same largest number, no passage is shown, so a finding about one complaint never shows
+ * the quote of another. Other cited items are listed without an excerpt.
+ */
+export function complaintPassagesFor(complaints: readonly Theme[], insightEvidenceIds: readonly string[]): Map<string, string> {
+  const cited = new Set(insightEvidenceIds);
+  let best: Theme | null = null;
+  let bestOverlap = 0;
+  let tie = false;
+  for (const theme of complaints) {
+    const overlap = new Set(theme.evidenceIds.filter((id) => cited.has(id))).size;
+    if (overlap > bestOverlap) {
+      best = theme;
+      bestOverlap = overlap;
+      tie = false;
+    } else if (overlap === bestOverlap && overlap > 0) {
+      tie = true;
+    }
+  }
+  const passages = new Map<string, string>();
+  if (best && !tie && best.quote && cited.has(best.quote.evidenceId)) passages.set(best.quote.evidenceId, best.quote.text);
+  return passages;
+}

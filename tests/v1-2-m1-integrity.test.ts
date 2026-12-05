@@ -288,8 +288,8 @@ test('D3: price words describing the shops do not make a price claim', () => {
   // The brand itself described by a price word is still a price claim.
   assert.equal(claimedPriceTier('Sulwhasoo is a high-end Korean skincare brand.', 'company'), 'premium');
   assert.equal(claimedPriceTier('An affordable brand sold in luxury department stores.', 'availability'), 'budget');
-  // "Drugstore" is a price position, so this stays a price claim. (The plural "drugstores" is not matched by the
-  // existing BUDGET_WORDS pattern, before or after this change; left as it is.)
+  // "Drugstore" is a price position, so this stays a price claim. (Since V1.2 M3, N5, the plural "drugstores" and
+  // "drug stores" are matched too: see tests/v1-2-m3-product.test.ts.)
   assert.equal(claimedPriceTier('A drugstore staple sold everywhere.', 'availability'), 'budget');
   // Anything typed as pricing is read whole, retailer phrase included.
   assert.equal(claimedPriceTier('Sold in luxury department stores.', 'pricing'), 'premium');

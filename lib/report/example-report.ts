@@ -124,7 +124,7 @@ export const EXAMPLE_REPORT: Report = {
         { answerId: 'G2', questionId: 'q2', question: ANSWERS[1].question, intent: 'value', state: 'counted', placement: { kind: 'recommended', position: 3 }, credit: 0.7, topBrands: ['Ovalis Labs', 'Kindra & Co', BRAND], why: 'Its oat cleanser is inexpensive and gentle.' },
         { answerId: 'G3', questionId: 'q3', question: ANSWERS[2].question, intent: 'sensitive skin', state: 'counted', placement: { kind: 'recommended', position: 2 }, credit: 0.85, topBrands: ['Kindra & Co', BRAND, 'Ovalis Labs'], why: 'Its fragrance-free oat cleanser suits reactive skin.' },
         { answerId: 'G4', questionId: 'q4', question: ANSWERS[3].question, intent: 'acne', state: 'counted', placement: { kind: 'absent' }, credit: 0, topBrands: ['Ovalis Labs', 'Sollune'] },
-        { answerId: 'G5', questionId: 'q5', question: ANSWERS[4].question, intent: 'anti-aging', state: 'excluded', placement: { kind: 'absent' }, topBrands: ['Ovalis Labs', 'Sollune'], exclusionReason: `The site lists no anti-aging products. ${SITE} shows these product lines: cleansers, moisturisers, mineral sunscreen.` },
+        { answerId: 'G5', questionId: 'q5', question: ANSWERS[4].question, intent: 'anti-aging', state: 'excluded', placement: { kind: 'absent' }, topBrands: ['Ovalis Labs', 'Sollune'], exclusionReason: `${SITE} states: "We do not make anti-aging treatments."` },
         { answerId: 'G6', questionId: 'q6', question: ANSWERS[5].question, intent: 'expert trust', state: 'counted', placement: { kind: 'mentioned' }, credit: 0.2, topBrands: ['Kindra & Co', 'Ovalis Labs'] },
         { answerId: 'G7', questionId: 'q7', question: ANSWERS[6].question, intent: 'clean and fragrance-free', state: 'counted', placement: { kind: 'recommended', position: 1 }, credit: 1, topBrands: [BRAND, 'Kindra & Co'], why: 'Its whole range is fragrance-free.' },
         { answerId: 'G8', questionId: 'q8', question: ANSWERS[7].question, intent: 'premium', state: 'counted', placement: { kind: 'absent' }, credit: 0, topBrands: ['Sollune', 'Ovalis Labs'] },
@@ -226,7 +226,7 @@ export const EXAMPLE_REPORT: Report = {
         { id: 'c1', source: 'customer_concern', text: 'How long does delivery take?', level: 'partial', url: `https://${SITE}/illustrative/s2`, quote: 'Orders ship fast, straight from our studio.' },
         { id: 'c2', source: 'customer_concern', text: 'What happens if the pump breaks?', level: 'none', relevance: 'different_product', evidenceAbout: 'the mineral sunscreen' },
       ],
-      excluded: [{ questionId: 'q5', question: ANSWERS[4].question, kind: 'product_range', reason: `The site lists no anti-aging products. ${SITE} shows these product lines: cleansers, moisturisers, mineral sunscreen.` }],
+      excluded: [{ questionId: 'q5', question: ANSWERS[4].question, kind: 'product_range', reason: `${SITE} states: "We do not make anti-aging treatments."`, sourceUrl: `https://${SITE}/illustrative/s4`, quote: 'We do not make anti-aging treatments.' }],
       productRange: {
         status: 'identified',
         pagesRead: 9,

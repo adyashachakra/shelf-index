@@ -5,7 +5,8 @@ import { Section, SourceLink } from './parts';
 const CLASS_TEXT: Record<EvidenceClass, string> = {
   clear: 'Answered clearly',
   touched_on: 'Touched on',
-  not_addressed: 'Not addressed',
+  // The internal class keeps its name; the label says what is actually known: a search did not surface an answer.
+  not_addressed: 'Not found in the pages read',
   uncertain: 'Uncertain',
 };
 
@@ -100,7 +101,9 @@ export function ContentGaps({ report }: { report: Report }) {
         <div className="mt-6 max-w-3xl">
           <h3 className="text-lg font-semibold">Questions left out because they are outside the brand&apos;s range</h3>
           <p className="ui mt-1 text-[0.9rem] text-ink-soft">
-            A question is left out only when the brand&apos;s own pages show it does not sell that kind of product, or when
+            {report.version >= 11 || report.illustrative
+              ? "A question is left out only when a page on the brand's own website explicitly states that the brand does not offer that kind of product (the statement is quoted), or when"
+              : "A question is left out only when the brand's own pages show it does not sell that kind of product, or when"}{' '}
             at least two websites describe it as sitting in a different price tier, at least one of them independent of the
             brand (a press release or other company material does not count), and Gemini did not name the brand when
             answering it.

@@ -12,7 +12,7 @@ export async function runBrandProfile(ctx: StageContext): Promise<'done' | 'cont
   const result = await ctx.gemini(brandProfilePrompt(meta.brand, meta.categoryLabel), 'profile');
   if (result === null) {
     await ctx.save('profile', null);
-    ctx.warn("Gemini's own description of the brand could not be retrieved, so its claims were not checked.");
+    ctx.warn("Gemini's own description of the brand could not be retrieved, so its claims were not checked.", 'profile_unavailable');
     ctx.note('profile', 'No description available');
     return 'done';
   }

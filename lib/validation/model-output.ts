@@ -134,6 +134,12 @@ export const SiteAnalysisSchema = z.object({
       question_id: text(12),
       fit: z.enum(['in_range', 'out_of_range', 'unclear']).catch('unclear'),
       reason: text(200),
+      // Format 11: an "out_of_range" verdict is only used when a page explicitly states the brand does not offer that
+      // kind of product. Missing or malformed fields fall back to "none" and empty strings, so the question is counted.
+      exclusion_type: z.enum(['explicit_exclusion', 'none']).catch('none'),
+      page_id: idText,
+      quote: text(220),
+      category_term: text(60),
     }),
     12,
   ),

@@ -9,7 +9,7 @@ import { logEvent } from '../log';
 import { monthKey } from '../quota/dates';
 import { acquireGeminiSlot, markGeminiDailyExhausted, noteGeminiCooldown } from '../quota/gemini-limiter';
 import { recordOverage, spendCredits, unspendCredits } from '../quota/reservations';
-import type { SearchLogEntry } from '../types';
+import type { SearchLogEntry, WarningCode } from '../types';
 import type { JobData, JobMeta, SectionName, StageId } from './job';
 
 // Signals a stage can raise to hand control back to the browser.
@@ -145,7 +145,11 @@ export interface StageContext {
   /** Persist one finished step. */
   save<K extends SectionName>(section: K, value: JobData[K] | null): Promise<void>;
   note(stage: StageId, text: string): void;
-  warn(text: string): void;
+  /**
+   * Record a limitation the reader should know about. `code` says what kind it is, so the report can tell a failed
+   * stage from a skipped optional source or an informational note (lib/report/audit-notice.ts).
+   */
+  warn(text: string, code: WarningCode): void;
   /**
    * One Gemini call with pacing and error handling. Returns null when the step failed
    * MAX_STEP_ATTEMPTS times, or when this audit has reached its Gemini request limit (the caller then
@@ -176,8 +180,10 @@ export function createContext(meta: JobMeta, data: JobData, deadline: number): S
       meta.notes[stage] = text;
     },
 
-    warn(text) {
+    warn(text, code) {
       if (!meta.warnings.includes(text)) meta.warnings.push(text);
+      const notices = (meta.notices ??= []);
+      if (!notices.some((n) => n.code === code && n.text === text)) notices.push({ code, text });
     },
 
     async gemini(options, stepKey) {

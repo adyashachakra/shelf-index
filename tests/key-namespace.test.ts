@@ -373,16 +373,16 @@ test('H2-11: on Preview, an old report saved under its unnamespaced key still op
   assert.equal((await loadReport(id))?.version, 10);
 });
 
-test('H2-12: report formats 2 to 10 open in both environments (Preview through the read-only fallback too)', async () => {
-  // Formats 2 to 9 are the saved fixtures in tests/fixtures. There is NO independently captured format 10 fixture:
-  // the format 10 report here is DERIVED from the format 9 fixture (same content, new id, version set to 10). That is
-  // enough for this test, which checks where a report is stored and that it comes back byte for byte, because format
-  // 10 has the same shape as format 9; it is not evidence of what a real format 10 audit produces.
+test('H2-12: report formats 2 to 11 open in both environments (Preview through the read-only fallback too)', async () => {
+  // Formats 2 to 10 are the saved fixtures in tests/fixtures (format 10 is real engine output from before V1.2 M3).
+  // The format 11 report here is DERIVED from the format 10 fixture (same content, new id, version set to 11). That is
+  // enough for this test, which checks where a report is stored and that it comes back byte for byte; it is not
+  // evidence of what a real format 11 audit produces (tests/v1-2-m3-product.test.ts runs one).
   const saved: Record<number, string> = {};
-  for (const version of [2, 3, 4, 5, 6, 7, 8, 9]) saved[version] = readFileSync(new URL(`./fixtures/report-format-${version}.json`, import.meta.url), 'utf8');
-  saved[10] = JSON.stringify({ ...JSON.parse(saved[9]), id: 'a10a10a10a10a10a10a10a10', version: 10 });
+  for (const version of [2, 3, 4, 5, 6, 7, 8, 9, 10]) saved[version] = readFileSync(new URL(`./fixtures/report-format-${version}.json`, import.meta.url), 'utf8');
+  saved[11] = JSON.stringify({ ...JSON.parse(saved[10]), id: 'a11a11a11a11a11a11a11a11', version: 11 });
   const idOf = (version: number): string => (JSON.parse(saved[version]) as Report).id;
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
 
   // Saved by Production (unnamespaced): Production opens them as saved; Preview opens them through the fallback.
   for (const version of Object.keys(saved).map(Number)) await shim.raw('SET', `si:report:v${version}:${idOf(version)}`, saved[version]);
@@ -396,7 +396,7 @@ test('H2-12: report formats 2 to 10 open in both environments (Preview through t
   // Saved by Preview under its namespace: Preview opens it; Production never does.
   await shim.flush();
   asPreview();
-  const report = { ...(JSON.parse(saved[10]) as Report), id: 'b10b10b10b10b10b10b10b10' };
+  const report = { ...(JSON.parse(saved[11]) as Report), id: 'b11b11b11b11b11b11b11b11' };
   await saveReport(report, CACHE_KEY);
   assert.equal((await loadReport(report.id))?.id, report.id);
   asProduction();

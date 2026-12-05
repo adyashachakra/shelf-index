@@ -161,11 +161,39 @@ const withNewRules: Report = {
   fixes: [{ ...EXAMPLE_REPORT.fixes[0], evidenceBase: '1 customer or reviewer source (2 excerpts in total)' }],
 };
 
+// V1.2 M3 (format 11). D3: the audit notice in each of its forms; D1: an exclusion quoting the brand's statement and
+// a counted question whose "out of range" verdict was not used.
+const current: Report = { ...EXAMPLE_REPORT, illustrative: false, version: 11 };
+const noticeIncomplete: Report = {
+  ...current,
+  methodology: { ...current.methodology, unavailable: ['Gemini limit reached.', 'YouTube was skipped because no YouTube API key is configured.'] },
+  auditNotice: {
+    depth: 'reduced',
+    items: [
+      { code: 'gemini_ceiling', group: 'incomplete', text: 'The audit reached its limit of Gemini requests, so some steps did not run.' },
+      { code: 'youtube_skipped_no_key', group: 'optional_skipped', text: 'YouTube was skipped because no YouTube API key is configured.' },
+      { code: 'questions_fallback', group: 'informational', text: 'Gemini could not write questions for this category, so a standard set of questions was used.' },
+    ],
+  },
+};
+const noticeDepthOnly: Report = { ...current, methodology: { ...current.methodology, unavailable: [] }, auditNotice: { depth: 'minimal', items: [] } };
+const noticeNone: Report = { ...current, methodology: { ...current.methodology, unavailable: [] } };
+const explicitExclusion: Report = {
+  ...current,
+  visibility: {
+    ...current.visibility,
+    detail: {
+      ...current.visibility.detail,
+      rangeVerdictsNotUsed: 1,
+      rows: current.visibility.detail.rows.map((row, i) => (i === 1 && row.state === 'counted' ? { ...row, rangeVerdictNotUsed: true as const } : row)),
+    },
+  },
+};
 const checks: [string, string, string[]][] = [
   ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra']],
   ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy']],
-  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not show that the brand has changed', 'No market was specified for this audit. AI-generated responses may therefore reflect the models&#x27; default market assumptions.']],
-  ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not addressed', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
+  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not on its own show that the brand has changed', 'No market was specified for this audit. AI-generated responses may therefore reflect the models&#x27; default market assumptions.']],
+  ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not found in the pages read', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
   ...fixtureChecks(),
   ['newrules', page('newrules', <ReportView report={withNewRules} />), ['suits a range of types', 'is not availability information', 'counts as touched on, not as a clear answer', 'It is shown as the brand', 'A named expert or organisation is quoted', 'Touched on \u2014 brand claim', 'does not independently establish that it is the best or a suitable choice', 'The pages read here are the brand', '1 customer or reviewer source (2 excerpts in total)']],
   ['setaside', page('setaside', <ReportView report={withSetAside} />), ['Price position: not established.', 'Found but not counted as independent evidence', 'a press release or company announcement', 'galderma.com']],
@@ -175,6 +203,12 @@ const checks: [string, string, string[]][] = [
   ['notfound', page('notfound', <NotFound />), ['not found']],
   // V1.2 M2 (E3): evidence links name a video by its title and channel; a comment keeps its own label.
   ['evidence-labels', page('evidence-labels', <EvidenceRefs ids={['V1', 'C1', 'R1']} report={EXAMPLE_REPORT} />), ['YouTube video: &quot;Northmere Skin: honest review after 30 days&quot; (Illustrative Creator)', 'YouTube comment', 'skinjournal.example']],
+  // V1.2 M3
+  ['notice-incomplete', page('notice-incomplete', <ReportView report={noticeIncomplete} />), ['data-testid="audit-notice"', 'This audit is incomplete', 'Research steps that failed or returned nothing usable:', 'The audit reached its limit of Gemini requests', 'Reduced research depth (reduced)', 'This is a planned limit, not a failure', 'Competitor sentiment was skipped.', 'Optional sources skipped (not a failure):', 'For information:', 'a standard set of questions was used', 'href="#missing"', 'id="missing"', 'See what was missing from this audit']],
+  ['notice-depth', page('notice-depth', <ReportView report={noticeDepthOnly} />), ['About this audit&#x27;s coverage', 'Reduced research depth (minimal)', 'Only one search of the brand&#x27;s own site was made']],
+  ['notice-none', page('notice-none', <ReportView report={noticeNone} />), ['Single-audit estimate']],
+  ['explicit-exclusion', page('explicit-exclusion', <ReportView report={explicitExclusion} />), ['northmere-skin.example states: &quot;We do not make anti-aging treatments.&quot;', 'explicitly states that the brand does not offer that kind of product', 'Gemini judged this question outside the brand&#x27;s range, but the brand&#x27;s site does not state this', 'For 1 more, Gemini judged the question outside the brand&#x27;s range']],
+  ['variance', page('variance', <ReportView report={current} />), ['so the evidence behind a score can differ from one run to the next', 'A difference between two audits, even a large one, does not on its own show that the brand has changed.', 'Everything below is what this particular audit actually did.', 'Not found in the pages read', 'were not found in the']],
 ];
 
 // Optional: a report produced by the engine in tests/pipeline.test.ts (run with SI_DUMP_REPORT set),
@@ -227,6 +261,36 @@ for (const version of [7, 8, 9]) {
   if (malformedHtml !== stripped) {
     console.error('A malformed matchedContext must render exactly like an entry without it');
     process.exitCode = 1;
+  }
+}
+
+// V1.2 M3: format 10 (real engine output from before M3) renders with the D2 wording, the earlier exclusion rule text
+// and only the generic note for older formats; and what must NOT appear on the M3 pages.
+{
+  const saved = JSON.parse(readFileSync(new URL('../fixtures/report-format-10.json', import.meta.url), 'utf8')) as Report;
+  const html = page('format10', <ReportView report={saved} />);
+  checks.push(['format10', html, [saved.brand, 'Single-audit estimate', 'Not found in the pages read', 'Notes on this audit', 'This report lists information that was missing from the audit.', 'href="#missing"', 'the brand&#x27;s own pages show it does not sell that kind of product']]);
+  for (const absent of ['This audit is incomplete', 'data-testid="audit-notice"', 'saved before audits checked whether the brand is recognised', 'saved before the latest changes', 'explicitly states that the brand does not offer']) {
+    if (html.includes(absent)) {
+      console.error(`FABRICATED in format10: ${absent}`);
+      process.exitCode = 1;
+    }
+  }
+}
+const pageHtml = (name: string) => checks.find(([n]) => n === name)?.[1] ?? '';
+const mustNotContain: [string, string[]][] = [
+  ['notice-depth', ['This audit is incomplete', 'failed or returned nothing usable', 'href="#missing"']],
+  ['notice-none', ['data-testid="audit-notice"', 'Notes on this audit', 'Reduced research depth']],
+  ['example', ['data-testid="audit-notice"', 'Notes on this audit', 'The site lists no anti-aging products', 'a few points']],
+  ['variance', ['a few points', 'Not addressed']],
+  ['legacy', ['Not addressed']],
+];
+for (const [name, absents] of mustNotContain) {
+  for (const absent of absents) {
+    if (pageHtml(name).includes(absent)) {
+      console.error(`UNEXPECTED in ${name}: ${absent}`);
+      process.exitCode = 1;
+    }
   }
 }
 

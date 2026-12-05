@@ -37,7 +37,7 @@ export async function runQuestions(ctx: StageContext): Promise<'done' | 'continu
         await setJson(cacheKey, questions, 30 * 24 * 60 * 60);
       } else {
         questions = templateQuestions(meta.categoryNoun);
-        ctx.warn('Gemini could not write questions for this category, so a standard set of questions was used.');
+        ctx.warn('Gemini could not write questions for this category, so a standard set of questions was used.', 'questions_fallback');
       }
     }
   }

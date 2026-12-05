@@ -56,7 +56,7 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
       outcome.entry.kept = items.length;
       audience.items.push(...items);
     } else {
-      ctx.warn('Reddit-indexed discussions could not be searched, so they are missing from this audit.');
+      ctx.warn('Reddit-indexed discussions could not be searched, so they are missing from this audit.', 'reddit_unavailable');
     }
     audience.discussionsDone = true;
     await ctx.save('audience', audience);
@@ -85,7 +85,7 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
       outcome.entry.kept = items.length;
       audience.items.push(...items);
     } else {
-      ctx.warn('Independent reviews could not be searched, so they are missing from this audit.');
+      ctx.warn('Independent reviews could not be searched, so they are missing from this audit.', 'reviews_unavailable');
     }
     audience.reviewsDone = true;
     audience.reviewsSearched = outcome !== null;
@@ -102,9 +102,9 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
       throw new StopSignal('identity', identity.reason);
     }
     if (identity.status === 'domain_verified') {
-      ctx.warn(`Gemini did not recognise ${meta.brand} in this category. The audit went on because a website matching the name (${identity.verifiedDomain}) was found, so its findings are limited.`);
+      ctx.warn(`Gemini did not recognise ${meta.brand} in this category. The audit went on because a website matching the name (${identity.verifiedDomain}) was found, so its findings are limited.`, 'identity_domain_verified');
     } else if (identity.status === 'unchecked') {
-      ctx.warn(`Whether Gemini recognises ${meta.brand} in this category was not checked, so confidence in the findings is limited.`);
+      ctx.warn(`Whether Gemini recognises ${meta.brand} in this category was not checked, so confidence in the findings is limited.`, 'identity_unchecked');
     }
   };
 

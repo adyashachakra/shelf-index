@@ -3,10 +3,12 @@ import { differentBusinessItems, mixedByReaderReason, readablePages } from '../a
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
+import { buildAuditNotice } from './audit-notice';
 import { MARKET_DISCLOSURE } from './disclosures';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
+import { complaintPassagesFor } from '../evidence/themes';
 import { overallConfidence } from '../scoring/confidence';
 import { rankCompetitors, visibilityOverQuestions } from '../scoring/competitors';
 import { scorePerception } from '../scoring/perception';
@@ -190,7 +192,8 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
   const sourcesRead = core.perception.detail.uniqueSources;
   // The passages verified for complaint findings: each complaint theme's quote, which was checked against the item it
   // comes from and comes from an item whose own label is negative or mixed. Other audience items are listed without
-  // an excerpt (see insightList).
+  // an excerpt (see insightList). "Complaint as fact" uses only the matching theme's quote (complaintPassagesFor, N1);
+  // the positioning check below still uses this map, unchanged in V1.2 M3.
   const complaintPassages = new Map<string, string>();
   for (const theme of core.perception.complaints) {
     if (theme.quote && !complaintPassages.has(theme.quote.evidenceId)) complaintPassages.set(theme.quote.evidenceId, theme.quote.text);
@@ -259,7 +262,8 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         strength: tentative ? 'tentative' : 'established',
         ...(tentative ? { statusLabel: 'Possible pattern, limited evidence' } : {}),
         observed: `${insight.observed} The complaint is reported by ${sourceWord(sources)} of the ${sourcesRead} read.`,
-        evidence: insightList(index, insight.evidenceIds, complaintPassages),
+        // Only the matching complaint theme's verified quote is shown as an excerpt (N1); see complaintPassagesFor.
+        evidence: insightList(index, insight.evidenceIds, complaintPassagesFor(core.perception.complaints, insight.evidenceIds)),
         whyItMatters: insight.whyItMatters,
         implication: insight.implication,
       });
@@ -686,6 +690,14 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   const youtube = data.youtube;
   const visibilityDetail = core.visibility.detail;
   const model = reportedModel(meta, data);
+  const auditNotice = buildAuditNotice({
+    notices: meta.notices,
+    warnings: meta.warnings,
+    geminiCeilingReached: meta.geminiCeilingReached === true,
+    unansweredQuestions: visibilityDetail.failed,
+    plannedQuestions: visibilityDetail.planned,
+    tier: meta.tier,
+  });
 
   return {
     version: REPORT_FORMAT_VERSION,
@@ -745,5 +757,6 @@ export function buildReport(job: JobMeta, data: JobData): Report {
       limitations: LIMITATIONS,
     },
     warnings,
+    ...(auditNotice ? { auditNotice } : {}),
   };
 }

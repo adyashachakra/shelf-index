@@ -30,7 +30,7 @@ export async function runYouTube(ctx: StageContext): Promise<'done' | 'continue'
 
   if (!config.youtubeApiKey()) {
     await ctx.save('youtube', { status: 'skipped', note: 'No YouTube API key is configured.', videos: [], comments: [] });
-    ctx.warn('YouTube was skipped because no YouTube API key is configured.');
+    ctx.warn('YouTube was skipped because no YouTube API key is configured.', 'youtube_skipped_no_key');
     ctx.note('youtube', 'Skipped');
     return 'done';
   }
@@ -146,7 +146,7 @@ export async function runYouTube(ctx: StageContext): Promise<'done' | 'continue'
   }
 
   if (result.status === 'unavailable' || result.status === 'partial') {
-    ctx.warn(result.note ?? 'YouTube data is incomplete for this audit.');
+    ctx.warn(result.note ?? 'YouTube data is incomplete for this audit.', 'youtube_incomplete');
   }
   if (result.setAside && result.setAside.length === 0) delete result.setAside;
   await ctx.save('youtube', result);

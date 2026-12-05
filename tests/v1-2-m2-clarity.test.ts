@@ -4,6 +4,7 @@
 // The whole-audit tests run over SIMULATED services (tests/helpers/mock-apis.ts) with REAL Redis behind the Upstash
 // REST shim. Nothing here contacts a real service. Every page and title is INVENTED.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test, { after, before, beforeEach, describe } from 'node:test';
 import { resultsToEvidence } from '../lib/audit/evidence-builders';
 import { advanceJob, startAudit } from '../lib/audit/pipeline';
@@ -13,6 +14,7 @@ import {
   GEMINI_AUDIT_REQUEST_CEILING,
   GEMINI_REQUESTS_PER_AUDIT,
   quotaResetPhrase,
+  READABLE_REPORT_VERSIONS,
   REPORT_FORMAT_VERSION,
   USER_MESSAGES,
 } from '../lib/config';
@@ -205,9 +207,9 @@ describe('a whole audit (simulated services)', () => {
     assert.ok(report.evidence.some((e) => e.domain === 'skinjournal.example.net'));
     assert.equal(report.evidence.some((e) => isSocialDomain(e.domain)), false);
 
-    // E8: the disclosure is in the limitations, and nothing about the format changed.
+    // E8: the disclosure is in the limitations. (M2 itself changed no format; M3 moved new reports to format 11.)
     assert.ok(report.methodology.limitations.includes(MARKET_DISCLOSURE));
-    assert.equal(report.version, 10);
+    assert.equal(report.version, REPORT_FORMAT_VERSION);
   });
 
   test('no extra provider requests: the same audit makes the same Tavily and Gemini requests with or without junk results', async () => {
@@ -237,16 +239,22 @@ describe('E8: market disclosure', () => {
     assert.equal(MARKET_DISCLOSURE, "No market was specified for this audit. AI-generated responses may therefore reflect the models' default market assumptions.");
   });
 
-  test('no report-format bump and no change to the Gemini reservation or ceiling', () => {
-    assert.equal(REPORT_FORMAT_VERSION, 10);
+  test('no change to the Gemini reservation or ceiling (M2 needed no format bump; M3 later moved to format 11)', () => {
     assert.equal(GEMINI_REQUESTS_PER_AUDIT, 18);
     assert.equal(GEMINI_AUDIT_REQUEST_CEILING, 60);
+    assert.ok(REPORT_FORMAT_VERSION >= 10);
   });
 
-  test('a format-10 report saved before M2 (limitations without the line) is still a valid report shape', () => {
-    const saved: Report = { ...EXAMPLE_REPORT, version: 10, methodology: { ...EXAMPLE_REPORT.methodology, limitations: EXAMPLE_REPORT.methodology.limitations.filter((l) => l !== MARKET_DISCLOSURE) } };
-    assert.equal(saved.methodology.limitations.includes(MARKET_DISCLOSURE), false);
-    assert.equal(saved.version, REPORT_FORMAT_VERSION);
+  // Replaces a weak in-memory check (V1.2 M3, D4): a REAL saved format 10 report, produced by the engine after M2 and
+  // before M3 (tests/fixtures/report-format-10.json), still carries the M2 market line and is still readable.
+  // That it opens exactly as saved is tested in tests/legacy-reports.test.ts, and that it renders in tests/ui/smoke.tsx.
+  test('a real saved format 10 report carries the market disclosure and stays readable after format 11', () => {
+    const saved = JSON.parse(readFileSync(new URL('./fixtures/report-format-10.json', import.meta.url), 'utf8')) as Report;
+    assert.equal(saved.version, 10);
+    assert.ok(saved.methodology.limitations.includes(MARKET_DISCLOSURE), 'the M2 line was saved with the report');
+    assert.ok(READABLE_REPORT_VERSIONS.includes(saved.version), 'format 10 is still opened after the move to format 11');
+    assert.notEqual(saved.version, REPORT_FORMAT_VERSION, 'it is an older format, not the current one');
+    assert.equal('auditNotice' in saved, false, 'nothing from format 11 is filled in');
   });
 });
 

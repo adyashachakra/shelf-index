@@ -220,7 +220,17 @@ const SITE_SCHEMA = obj({
   product_lines: list(obj({ name: str('A product type or line the brand sells'), ...QUOTE_FIELDS })),
   positioning: list(obj({ statement: str('At most 20 words'), ...QUOTE_FIELDS })),
   signature_claim: obj({ claim: str('At most 8 words, without the brand name. Empty string if none.'), ...QUOTE_FIELDS }),
-  question_relevance: list(obj({ question_id: str(), fit: oneOf(['in_range', 'out_of_range', 'unclear']), reason: str('At most 20 words') })),
+  question_relevance: list(
+    obj({
+      question_id: str(),
+      fit: oneOf(['in_range', 'out_of_range', 'unclear']),
+      reason: str('At most 20 words'),
+      exclusion_type: oneOf(['explicit_exclusion', 'none']),
+      page_id: str('Id of the page with the explicit statement, for example S2; empty string unless exclusion_type is explicit_exclusion'),
+      quote: str('The explicit statement, copied exactly from that page, at most 25 words; empty string unless exclusion_type is explicit_exclusion'),
+      category_term: str('The words in the quote that name the kind of product the question asks about, 1 to 4 words; empty string unless exclusion_type is explicit_exclusion'),
+    }),
+  ),
   coverage: list(
     obj({
       item_id: str(),
@@ -262,6 +272,7 @@ export function siteAnalysisPrompt(input: SitePromptInput): GenerateRequest<Site
       '2. "positioning": up to 4 statements the brand makes about itself, each with page id and exact quote.',
       '3. "signature_claim": the single shopper benefit or attribute the brand leans on most (at most 8 words, without the brand name), with page id and exact quote. Use empty strings if the pages do not show one.',
       '4. "question_relevance": one entry for every question id in QUESTIONS. Judge the KIND of product only. Price, positioning and prestige are judged elsewhere, so for a question about a price level (luxury, premium, affordable, budget) always answer "unclear". Otherwise: "in_range" if the brand sells something a shopper asking that question could buy. "out_of_range" ONLY if the product lines you listed, together with OTHER_KNOWN_PRODUCTS, show the brand sells nothing of that kind. Otherwise "unclear". Give a short reason.',
+      '   For every "out_of_range" entry, also say whether a page EXPLICITLY states that the brand does not offer that kind of product (for example "We do not make knives"). If one does, set "exclusion_type" to "explicit_exclusion" and give that page id, the statement copied exactly (at most 25 words) as "quote", and as "category_term" the 1 to 4 words in the quote that name the kind of product. Otherwise set "exclusion_type" to "none" and use empty strings. A page that describes other products, or that does not mention the product, is NOT an explicit statement. Never infer one from something being absent. For "in_range" and "unclear" entries use "none" and empty strings.',
       '5. "coverage": one entry for every id in QUESTIONS and in CONCERNS. "clear" if a page directly answers it for this brand, "partial" if a page touches it without a clear answer, "none" if these pages do not address it. For clear and partial give the page id and an exact quote; otherwise use empty strings. For a question about what dermatologists, doctors or other experts recommend, a page saying the brand worked with, developed or tested its products with experts is only \"partial\": a quote saying experts recommend or endorse this brand is also at most \"partial\", because it is the brand describing itself.',
       '   Be strict about WHAT the quote is about. A statement about one product (for example a lotion) does not answer a question about another product (for example a cleanser), even from the same brand: for that, answer "none". Only a fact about the whole brand ("every formula is fragrance-free") answers a question about one product.',
       '   For every entry also fill in: "asks_about" (the product or category the item is about, or "any"), "quote_about" (the product or category the quote is about, or "brand-wide"), and "relation": "same_product" if the quote is about the product the item asks about, "brand_wide" if it states a fact about the whole brand, "related" if it is about a closely related product or point, "different" if it is about a different product, "unknown" if you cannot tell. Use empty strings and "unknown" for items answered "none".',

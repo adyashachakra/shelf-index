@@ -1,6 +1,7 @@
 import type { Report } from '@/lib/types';
 import { AiVisibility } from './AiVisibility';
 import { AudiencePerception } from './AudiencePerception';
+import { AuditNotice } from './AuditNotice';
 import { BetweenTheLines } from './BetweenTheLines';
 import { CompetitorComparison } from './CompetitorComparison';
 import { ContentGaps } from './ContentGaps';
@@ -38,7 +39,7 @@ export function ReportView({ report }: { report: Report }) {
           evidence is about the product or question asked, treat experts who only helped make or test a product as
           different from experts who recommend it, show the product-range status, and treat a brand&apos;s own claims about
           effectiveness, suitability or expert recommendation as claims, never as a clear answer. An older report may lack
-          some of these checks, and its content gap score may count items with no usable answer as not addressed. Run a new audit
+          some of these checks, and its content gap score may count items with no usable answer as not found. Run a new audit
           to see them.
         </p>
       ) : null}
@@ -59,6 +60,8 @@ export function ReportView({ report }: { report: Report }) {
           <p className="mt-1">{report.identity.summary}</p>
         </div>
       ) : null}
+
+      <AuditNotice report={report} />
 
       <header>
         <p className="ui text-[0.95rem] text-ink-soft">
