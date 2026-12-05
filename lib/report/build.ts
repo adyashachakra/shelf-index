@@ -190,14 +190,9 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
     (synthesis?.insights ?? []).find((i) => i.pattern === pattern);
   const audienceSourcesBehind = (ids: string[]) => index.audienceSources(ids.filter((id) => index.family(id) === 'audience'));
   const sourcesRead = core.perception.detail.uniqueSources;
-  // The passages verified for complaint findings: each complaint theme's quote, which was checked against the item it
-  // comes from and comes from an item whose own label is negative or mixed. Other audience items are listed without
-  // an excerpt (see insightList). "Complaint as fact" uses only the matching theme's quote (complaintPassagesFor, N1);
-  // the positioning check below still uses this map, unchanged in V1.2 M3.
-  const complaintPassages = new Map<string, string>();
-  for (const theme of core.perception.complaints) {
-    if (theme.quote && !complaintPassages.has(theme.quote.evidenceId)) complaintPassages.set(theme.quote.evidenceId, theme.quote.text);
-  }
+  // Complaint findings show as an excerpt only the verified quote of the complaint theme they are about (a quote that
+  // was checked against its item, an item labelled negative or mixed); see complaintPassagesFor (N1). Other audience
+  // items are listed without an excerpt (see insightList). Both "complaint as fact" and the positioning check use it.
 
   // 1. Signature claim
   {
@@ -521,7 +516,8 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         observed: tentative
           ? `${insight.observed} This rests on ${sourceWord(sources)} of the ${sourcesRead} read, so it is a potential tension, not a verified contradiction.`
           : `${insight.observed} ${sourceWord(sources)} of the ${sourcesRead} read report it.`,
-        evidence: [...statementEvidence, ...insightList(index, audienceIds, complaintPassages)],
+        // Only the matching complaint theme's verified quote is shown as an excerpt (N1); see complaintPassagesFor.
+        evidence: [...statementEvidence, ...insightList(index, audienceIds, complaintPassagesFor(core.perception.complaints, audienceIds))],
         whyItMatters: "The brand's own site makes a promise that some customers in this sample say their experience did not match.",
         implication: 'Read the cited reports before acting on this, and check whether they concern one product or a recent change. This audit cannot show how common the experience is among all customers.',
       });
