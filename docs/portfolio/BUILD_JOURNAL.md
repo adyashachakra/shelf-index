@@ -347,15 +347,15 @@ See `RELEASE_HISTORY.md` for the earlier CI runs on the PR.
 
 ---
 
-## Current status (1 Dec 2026)
+## Current status (13 Dec 2026)
 
 | Item | State |
 |---|---|
 | Production | V1.1 (`main` @ `2e89df6`, deployment `ErR3Bcc9J`) |
-| Integration branch | `v1.2-development` @ `8b3dbb8` (M1 and M2 merged) |
-| M2 | Merged into `v1.2-development` via PR #5 (`8b3dbb8`); development only, not released to Production |
-| Planned | M3 (V1.1 follow-ups: legacy-identifier removal, an out-of-range evidence rule, CSP, `.gitignore`); M4 (optional market selector, report format 11); M5 (transliteration of letters such as ø and ß) |
-| V1.2 release | Not scheduled; to be decided around 16 Dec 2026 (D-A) |
+| Integration branch | `v1.2-development` @ `b654027`: M1, M2, B1, B2, M3 and N1 merged (PRs #3 to #10); development only, not released to Production |
+| V1.2 acceptance | Criterion 8, one approved Preview audit (Sulwhasoo, Skincare, 13 Dec 2026), passed. See `RELEASE_HISTORY.md` |
+| Deferred beyond V1.2 | M4 (optional market selector) and M5 (transliteration of letters such as ø and ß), by Adyasha Chakra on 5 Dec 2026; not implemented |
+| V1.2 release | Not scheduled; to be decided around 16 Dec 2026 (D-A), with the release-day checks in DEPLOY.md |
 
 ## Lessons that changed direction
 - **Read the report like a sceptic.** Most V1.1 work came from checking each sentence of a live report against its

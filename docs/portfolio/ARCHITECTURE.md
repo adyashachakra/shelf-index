@@ -1,11 +1,12 @@
 # Shelf Index: architecture
 
-How Shelf Index is built, as implemented on `v1.2-development` at `8b3dbb8`, with M1 and M2 merged (PRs #3 and #5).
-These are not yet released: Production runs V1.1 (`main` @ `2e89df6`).
+How Shelf Index is built, as implemented on `v1.2-development` at `b654027`, with M1, M2, B1, B2, M3 and N1 merged
+(PRs #3, #5, #7, #8, #9 and #10). These are not yet released: Production runs V1.1 (`main` @ `2e89df6`).
 
 **Scope:**
 - Every component named here exists in the repository. File paths are given so each statement can be checked.
-- Planned work (M3–M5) is listed separately at the end and is **not** described as implemented.
+- Work not implemented, including M4 and M5 (deferred beyond V1.2), is listed separately at the end and is **not**
+  described as implemented.
 
 ## 1. Overview
 
@@ -113,6 +114,17 @@ source it is attributed to.
 **Themes** (`lib/evidence/themes.ts`, V1.2 M1): a complaint or praise theme keeps only items whose own sentiment fits
 it, needs at least two supporting items, and keeps a quote only from a supporting item.
 
+**Complaint passages** (`complaintPassagesFor` in `lib/evidence/themes.ts`, V1.2 M3 and N1): the "complaint as fact"
+and "positioning contradicts experience" checks show, as an excerpt, only the verified quote of the complaint theme
+that shares the most evidence with the finding. A tie or no shared evidence shows no excerpt; other cited items are
+listed without one.
+
+**Product-range exclusions** (`lib/evidence/range-exclusion.ts`, V1.2 M3): a shopper question is left out as outside
+the brand's product range only on an explicit statement, quoted in full (at least 4 words), from a page on the brand's
+own domain: a negated offer verb ("we do not sell…", "no longer offer…") or "… is not available" within 8 words of
+the category term, which must also appear in the question, with no hedge and no reasoning from absence. Otherwise
+the question is counted and marked "range verdict not used". Price-tier exclusions keep their separate rule (below).
+
 **Price rules** (`lib/evidence/price.ts`):
 - price tier needs a source independent of the brand;
 - a claim about price level needs that level in the quoted words;
@@ -126,9 +138,9 @@ it, needs at least two supporting items, and keeps a quote only from a supportin
 
 | Score | Formula | Insufficient data when |
 |---|---|---|
-| Gemini API recommendation visibility (`visibility.ts`) | 100 × Σ credit ÷ counted questions. Credit by position: 1.00, 0.85, 0.70, 0.55, 0.45; lower 0.35; named, not recommended 0.20; absent or cautioned 0. A failed answer is missing data, not zero; questions outside the brand's range are excluded only with evidence | Fewer than 5 counted questions |
+| Gemini API recommendation visibility (`visibility.ts`) | 100 × Σ credit ÷ counted questions. Credit by position: 1.00, 0.85, 0.70, 0.55, 0.45; lower 0.35; named, not recommended 0.20; absent or cautioned 0. A failed answer is missing data, not zero; a question is excluded as outside the brand's range only on a quoted explicit statement from the brand's site (product range) or independent price-tier evidence | Fewer than 5 counted questions |
 | Audience perception (`perception.ts`) | round(100 × (positive + 0.5 × mixed) ÷ (positive + mixed + negative)) on weighted counts: customer 1.0; creator, publication, unclear 0.5 | Fewer than 8 counted opinions or 3 distinct sources |
-| Content gap severity (`content-gap.ts`) | round(100 × points ÷ checklist size); not addressed 1.0, touched on 0.5, clear 0 | Site not identified, fewer than 3 readable pages, or fewer than 4 checklist items |
+| Content gap severity (`content-gap.ts`) | round(100 × points ÷ checklist size); not found in the pages read 1.0, touched on 0.5, clear 0 | Site not identified, fewer than 3 readable pages, or fewer than 4 checklist items |
 
 - Each score carries a confidence level based on sample size and diversity (`confidence.ts`).
 - The three scores are never averaged.
@@ -137,9 +149,19 @@ it, needs at least two supporting items, and keeps a quote only from a supportin
 ## 7. Reports, caching and Redis
 
 **Report format:**
-- reports carry a format number (`REPORT_FORMAT_VERSION`, currently 10);
-- formats 2–10 stay readable (`lib/cache/reports.ts`);
-- a format change also changes the cache namespace, so an older report is never reused after a methodology change.
+- reports carry a format number (`REPORT_FORMAT_VERSION`, currently 11 on `v1.2-development`, from V1.2 M3; V1.1 in
+  Production writes 10);
+- formats 2–11 stay readable (`lib/cache/reports.ts`); nothing is migrated;
+- a format change also changes the cache namespace, so an older report is never reused after a methodology change;
+- format 11 adds optional fields (the quoted explicit exclusion, "range verdict not used" flags, and a typed audit
+  notice); V1.1 reads formats 2–10 only, so after a rollback to V1.1 format-11 reports are hidden, not deleted.
+
+**Audit notice** (`lib/report/audit-notice.ts`, `components/report/AuditNotice.tsx`, V1.2 M3): each warning carries a
+code. The notice is headed "This audit is incomplete" when a stage failed or was cut short, and otherwise "About this
+audit's coverage" (an optional source skipped, or reduced research depth). A clean audit shows no notice.
+
+**Variance disclosure** (`lib/report/disclosures.ts`, V1.2 M3): the score cards and the methodology section state that
+each score comes from a single audit and can differ from run to run.
 
 **Keys** (`lib/cache/keys.ts`):
 
@@ -174,8 +196,10 @@ replaces the brand's cache pointer.
 - **Visitor identifier:** `HMAC-SHA-256(SI_VISITOR_HASH_KEY, "shelf-index|visitor|v1|<quota day>|<IP>")`
   (`lib/quota/visitor-id.ts`). The IP address isn't stored, and the identifier changes every day.
 - **Fails closed:** a missing or invalid secret refuses new audits; saved reports still open.
-- **Transitional code:** a read of the old unkeyed identifier remains for the switch-over day. Its removal is planned
-  for V1.2 M3.
+- **Legacy identifier removed** (V1.2 B2): V1.1 also read the old unkeyed identifier for the switch-over day; V1.2
+  neither writes nor reads it. Releasing V1.2 needs the release-day visitor-identifier check in DEPLOY.md.
+- **Headers** (`next.config.ts`, V1.2 B1): a `Content-Security-Policy-Report-Only` header reports, but does not block,
+  what a policy would block. Enforcing it is a separate, later decision.
 - **Application responses and logs:**
   - The application doesn't include IP addresses, visitor identifiers or secrets in its API responses, progress
     snapshots or health check, or in the logs it writes. Privacy tests P9–P11 cover this.
@@ -227,12 +251,14 @@ replaces the brand's cache pointer.
   - Retention is separate: 30-day retention would allow deletion from about 16 Dec 2026, and on 30 Nov the deployment
     was also protected as one of the last three Ready Production deployments. Retention doesn't keep the route open.
   - DEPLOY.md part E has the procedure.
+  - After the V1.2 release the immediate rollback target becomes the V1.1 deployment (`2e89df6`), and Instant Rollback
+    can no longer reach V1.0. The V1.2 checklist in DEPLOY.md has that procedure.
 
 ## 12. Not implemented (planned or deferred)
-- **Planned:**
-  - **M3:** removal of the legacy identifier read; a quote requirement for out-of-range exclusions; a CSP header;
-    `.gitignore`.
-  - **M4:** an optional market selector and Tavily country boost (report format 11).
+- **Deferred beyond V1.2** (decided by Adyasha Chakra, 5 Dec 2026; not implemented):
+  - **M4:** an optional market selector, a Tavily country boost and per-score limitations. It would need its own
+    report format change; format 11 was used by M3.
   - **M5:** transliteration of ø, æ, ß, ł, œ and similar letters.
+- **Not yet decided:** switching the CSP header from report-only to enforcing.
 - **Deferred:** market-specific question banks, dual global and local visibility, native-script brand names,
   Instagram and TikTok access.

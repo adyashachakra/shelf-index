@@ -162,8 +162,9 @@ project records made at the time. Options are listed only where they were docume
   - Question banks and dual visibility are deferred.
 - **Who:** an AI recommendation, approved by Adyasha Chakra through milestone-by-milestone authorisations.
 - **Trade-offs:** international brands wait longer for market-aware scores.
-- **Status:** M1 and M2 implemented and merged into `v1.2-development` (M2 via PR #5, merge commit `8b3dbb8`,
-  1 Dec 2026); not yet released to Production. M3–M5 proposed.
+- **Status:** M1, M2 and M3 implemented and merged into `v1.2-development` (M2 via PR #5, merge commit `8b3dbb8`,
+  1 Dec 2026; M3 via PR #9, `d7eef70`, and its follow-up N1 via PR #10, `b654027`, 5 Dec 2026); not yet released to
+  Production. M4 and M5 deferred beyond V1.2 by Adyasha Chakra on 5 Dec 2026; not implemented.
 
 ### PD-17. Disclose the missing market (E8)
 - **Context:** the Sulwhasoo audit scored visibility 0 while Gemini recommended only Western brands, yet Gemini named
@@ -194,6 +195,8 @@ project records made at the time. Options are listed only where they were docume
 
 ## Deferred or rejected, on record
 - **Deferred beyond V1.2:**
+  - the optional market selector and Tavily country boost (M4) and transliteration (M5), by Adyasha Chakra on
+    5 Dec 2026;
   - market-specific question banks;
   - global plus local visibility (+8 Gemini requests per audit);
   - native-script brand names and evidence;
