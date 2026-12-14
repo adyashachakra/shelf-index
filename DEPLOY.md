@@ -316,9 +316,10 @@ release date: the release still needs her explicit approval on the day. Two fact
      (On 13 December 2026 Activity showed none since the V1.1 release: only Preview builds.)
 3. **The way back exists: V1.1.** In Vercel › Deployments, filtered to **Production**, the current
    deployment should be V1.1: source `main` at `2e89df6` ("Merge pull request #2 from
-   adyashachakra/v1.1-release-hardening"), Ready on 30 November 2026. Write down the first characters of
-   its deployment ID. After the release it is the deployment Instant Rollback returns to (part E). If
-   the current deployment is anything else, stop and ask Claude. Do not click anything.
+   adyashachakra/v1.1-release-hardening"), Ready on 30 November 2026, deployment ID starting
+   `ErR3Bcc9J`. Check the ID and keep a note of it. After the release it is the deployment Instant
+   Rollback returns to (part E). If the current deployment is anything else, stop and ask Claude. Do
+   not click anything.
 4. **Production settings (names only; never open or copy a value).** Vercel › Settings › Environment
    Variables, as in the V1.1 checklist, part A, point 1. V1.2 needs no new variable and reads the same
    names as V1.1:
@@ -340,11 +341,21 @@ release date: the release still needs her explicit approval on the day. Two fact
      uses the same project);
    - app.tavily.com › Billing: the free **Researcher** plan, **Pay-as-you-go off**, no payment method.
 6. **No audit running.** An audit that starts on one version and finishes on another is avoided on
-   purpose: V1.2 finishing an audit started on V1.1 is tested, but V1.1 finishing one started on V1.2
-   (after a rollback) is not. In Upstash › Data Browser, search `si:inflight:*` and `si:lock:*` and
-   confirm there are no Production keys (keys starting `si:preview:` belong to the Preview and do not
-   count). Only view; do not edit or delete anything. If an audit is running, wait a few minutes and
-   look again.
+   purpose. Two cases differ:
+   - **Started on V1.1, finished by V1.2 (a release while an audit is open):** partly covered. Tests
+     check that V1.2 reads older saved audit data safely (range verdicts saved without a quoted
+     statement, warnings saved without codes), but no test runs a whole V1.1-started audit to the end
+     on V1.2.
+   - **Started on V1.2, finished by V1.1 (a rollback while an audit is open):** not tested.
+
+   In Upstash › Data Browser, search `si:inflight:*` and `si:lock:*` and confirm there are no
+   Production keys (keys starting `si:preview:` belong to the Preview and do not count). Only view; do
+   not edit or delete anything. If an audit is running, wait a few minutes and look again. If a key is
+   still there after about 10 minutes, the audit has probably stopped moving (for example a visitor
+   closed the page, or it is paused waiting for Gemini's daily limit); its `si:inflight:` key can
+   remain for up to 26 hours. The `si:inflight:` key's value is the audit ID:
+   open `si:job:<that ID>` and read `status` inside its `meta` field (view only), then ask Claude
+   before continuing. Do not delete any key.
 7. **The Preview is healthy.** `/api/health` on the `v1.2-development` Preview shows `"ok": true` and
    `keyNamespace` `"preview"`. The V1.2 acceptance audit (Sulwhasoo, Skincare, 13 December 2026,
    report `868d378b4e31dcdf1f75c493`) already passed; no further audit is needed before release.
@@ -437,7 +448,8 @@ lost as soon as the redeployed version goes live.** Choose before clicking Redep
   longer be restored by Instant Rollback from that moment.
 
 **How long the way back lasts.** This project keeps old deployments for 30 days (Deployment Retention),
-so the V1.1 deployment of 30 November 2026 can be deleted from about 30 December 2026. After that,
+so the V1.1 deployment of 30 November 2026 can be deleted from about 30 December 2026 (it is also kept
+while it is one of the last three Ready Production deployments, which the Hobby plan keeps). After that,
 Instant Rollback to V1.1 is no longer possible. The code is never lost: `main` at `2e89df6` and the
 `v1.1-release-hardening` branch hold it, so V1.1 can still be rebuilt, as a slower, planned change.
 

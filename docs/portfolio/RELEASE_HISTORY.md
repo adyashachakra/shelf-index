@@ -43,12 +43,12 @@ tested locally and on Vercel Previews.
 #### V1.0 rollback route
 - **The target:** deployment `3iP66wUZ9` is the retained V1.0 rollback target.
 - **Checked on 30 Nov 2026:** the route Deployments › `3iP66wUZ9` › ⋯ › Instant Rollback showed it as "Previous". The
-  dialog opened from the Production tile showed a blank target instead (see DEPLOY.md part E).
+  dialog opened from the Production tile showed a blank target instead (see DEPLOY.md, V1.1 checklist, part E).
 - **Why it works only now:** on the Hobby plan, Instant Rollback reaches only the immediately previous Ready Production
   deployment. The route to V1.0 lasts only while `3iP66wUZ9` holds that position.
 - **What ends it:** the next successful Ready Production deployment, whether triggered by a merge to `main` or a
   redeploy, ends that immediate rollback route.
-- **Retention is separate:** Vercel's 30-day retention would allow deletion from about 16 Dec 2026. On 30 Nov the
+- **Retention is separate:** Vercel's 30-day retention would allow deletion from about 15–16 Dec 2026. On 30 Nov the
   deployment was also protected as one of the last three Ready Production deployments, which the Hobby plan keeps.
   Retention keeps the deployment in existence; it does not keep the rollback route open.
 - **Decision D-A** (Adyasha Chakra, 1 Dec): keep this route by not merging to `main` until a revisit around 16 Dec.
