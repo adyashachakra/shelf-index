@@ -122,8 +122,9 @@ listed without one.
 **Product-range exclusions** (`lib/evidence/range-exclusion.ts`, V1.2 M3): a shopper question is left out as outside
 the brand's product range only on an explicit statement, quoted in full (at least 4 words), from a page on the brand's
 own domain: a negated offer verb ("we do not sell…", "no longer offer…") or "… is not available" within 8 words of
-the category term, which must also appear in the question, with no hedge and no reasoning from absence. Otherwise
-the question is counted and marked "range verdict not used". Price-tier exclusions keep their separate rule (below).
+the category term, which must also appear in the question, with no hedge and no reasoning from absence. If Gemini
+judged a question out of range but no such statement was found, the question is counted and marked "range verdict
+not used". Price-tier exclusions keep their separate rule (below).
 
 **Price rules** (`lib/evidence/price.ts`):
 - price tier needs a source independent of the brand;
@@ -158,7 +159,8 @@ the question is counted and marked "range verdict not used". Price-tier exclusio
 
 **Audit notice** (`lib/report/audit-notice.ts`, `components/report/AuditNotice.tsx`, V1.2 M3): each warning carries a
 code. The notice is headed "This audit is incomplete" when a stage failed or was cut short, and otherwise "About this
-audit's coverage" (an optional source skipped, or reduced research depth). A clean audit shows no notice.
+audit's coverage" (an optional source skipped, reduced research depth, or an informational note such as fallback
+questions). A clean audit shows no notice.
 
 **Variance disclosure** (`lib/report/disclosures.ts`, V1.2 M3): the score cards and the methodology section state that
 each score comes from a single audit and can differ from run to run.
@@ -185,7 +187,7 @@ replaces the brand's cache pointer.
 | Control | Where | Behaviour |
 |---|---|---|
 | Daily audits and per-visitor limit | `lib/quota/reservations.ts`, `scripts.ts` (Lua) | Defaults 2 and 1 a day; reserved atomically at start |
-| Tavily monthly ceiling | same | Default 800 credits; 9 reserved per audit, settled to actual spend |
+| Tavily monthly ceiling | same | Default 800 credits; 9 credits reserved per full-depth audit (5 reduced, 3 minimal), settled to actual spend |
 | Gemini pacing | `lib/quota/gemini-limiter.ts` | `GEMINI_RPM` / `GEMINI_RPD` from the owner's AI Studio limits |
 | Gemini per-audit ceiling | `lib/audit/context.ts`, `lib/config.ts` | 18 reserved per audit, hard ceiling 60; each request is counted before it is sent |
 | Quota day | `lib/quota/dates.ts` | Days and months follow `QUOTA_TIMEZONE` (default `America/Los_Angeles`, when Google's free quotas reset) |
@@ -198,8 +200,9 @@ replaces the brand's cache pointer.
 - **Fails closed:** a missing or invalid secret refuses new audits; saved reports still open.
 - **Legacy identifier removed** (V1.2 B2): V1.1 also read the old unkeyed identifier for the switch-over day; V1.2
   neither writes nor reads it. Releasing V1.2 needs the release-day visitor-identifier check in DEPLOY.md.
-- **Headers** (`next.config.ts`, V1.2 B1): a `Content-Security-Policy-Report-Only` header reports, but does not block,
-  what a policy would block. Enforcing it is a separate, later decision.
+- **Headers** (`next.config.ts`, V1.2 B1): a `Content-Security-Policy-Report-Only` header: browsers log, in their
+  console, what the policy would block; nothing is blocked and nothing is sent anywhere (no reporting address).
+  Enforcing it is a separate, later decision.
 - **Application responses and logs:**
   - The application doesn't include IP addresses, visitor identifiers or secrets in its API responses, progress
     snapshots or health check, or in the logs it writes. Privacy tests P9–P11 cover this.
@@ -248,17 +251,17 @@ replaces the brand's cache pointer.
     "Previous".
   - The next successful Ready Production deployment, whether triggered by a merge to `main` or a redeploy, ends that
     immediate rollback route.
-  - Retention is separate: 30-day retention would allow deletion from about 16 Dec 2026, and on 30 Nov the deployment
+  - Retention is separate: 30-day retention would allow deletion from about 15–16 Dec 2026, and on 30 Nov the deployment
     was also protected as one of the last three Ready Production deployments. Retention doesn't keep the route open.
-  - DEPLOY.md part E has the procedure.
+  - DEPLOY.md, V1.1 checklist, part E, has the procedure.
   - After the V1.2 release the immediate rollback target becomes the V1.1 deployment (`2e89df6`), and Instant Rollback
     can no longer reach V1.0. The V1.2 checklist in DEPLOY.md has that procedure.
 
 ## 12. Not implemented (planned or deferred)
-- **Deferred beyond V1.2** (decided by Adyasha Chakra, 5 Dec 2026; not implemented):
-  - **M4:** an optional market selector, a Tavily country boost and per-score limitations. It would need its own
-    report format change; format 11 was used by M3.
+- **Deferred beyond V1.2** (decided by Adyasha Chakra, 5 Dec 2026 (ET); not implemented):
+  - **M4:** an optional market selector, a Tavily country boost and per-score limitations. Its original plan included
+    a report format change; format 11 has since been used by M3.
   - **M5:** transliteration of ø, æ, ß, ł, œ and similar letters.
 - **Not yet decided:** switching the CSP header from report-only to enforcing.
-- **Deferred:** market-specific question banks, dual global and local visibility, native-script brand names,
-  Instagram and TikTok access.
+- **Also deferred (no milestone assigned):** market-specific question banks, dual global and local visibility,
+  native-script brand names, Instagram and TikTok access.
