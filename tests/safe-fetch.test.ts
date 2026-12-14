@@ -256,6 +256,38 @@ test('a site that does not answer in time fails as timeout', async () => {
   );
 });
 
+// Security review (14 Dec): the https path must run the same guarded DNS lookup as http. If it did not, an https
+// URL whose host resolves to a private address would try to connect instead of being refused.
+test('https requests also go through the guarded lookup', async () => {
+  const lookups: string[] = [];
+  const fetcher = createSafeFetchForTests({
+    lookup: (hostname, cb) => {
+      lookups.push(hostname);
+      cb(null, [{ address: '10.0.0.7', family: 4 }]);
+    },
+    isAllowedAddress: isPublicAddress,
+    allowedPorts: [443],
+  });
+  const r = await fetcher('https://private-over-tls.test/');
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.reason, 'address_not_allowed', r.detail);
+  assert.deepEqual(lookups, ['private-over-tls.test']);
+  const strict = await safeFetch('https://localhost/');
+  assert.equal(strict.ok, false);
+  if (!strict.ok) assert.equal(strict.reason, 'address_not_allowed');
+});
+
+test('a DNS answer mixing IPv6 public and IPv4 private addresses is refused as a whole', async () => {
+  const fetcher = createSafeFetchForTests({
+    lookup: (_h, cb) => cb(null, [{ address: '2606:4700::1111', family: 6 }, { address: '192.168.1.5', family: 4 }]),
+    isAllowedAddress: isPublicAddress,
+    allowedPorts: [80],
+  });
+  const r = await fetcher('http://dual-stack.test/');
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.reason, 'address_not_allowed');
+});
+
 test('the fetcher is not imported by any route or audit stage yet', async () => {
   const { execSync } = await import('node:child_process');
   const users = execSync('git grep -l "net/safe-fetch" -- app lib components || true', { encoding: 'utf8' })
