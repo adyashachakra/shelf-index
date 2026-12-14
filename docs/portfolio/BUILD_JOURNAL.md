@@ -297,8 +297,9 @@ Commit `8ddab71`; merge `61aa9af`.
   - nothing told the reader that the AI questions carried no market.
 - **The response:** M2 addresses each of these in the report: it excludes such sources at the search, labels videos by
   title and channel, and states the missing market as a limitation instead of leaving it implicit.
-- **No outcome claim:** M2 has not been validated by a live audit. It makes no claim about improved brand results,
-  report accuracy or user outcomes.
+- **No outcome claim:** at merge, M2 had not been validated by a live audit; the 13 Dec criterion 8 audit later showed
+  the market disclosure and domain exclusions working. It makes no claim about improved brand results, report accuracy
+  or user outcomes.
 
 **3. Technical oversight (Adyasha Chakra directing; implementation by Claude).**
 - **Claude's role:** Claude implemented the changes and tests to a written brief that listed what may and may not
@@ -339,23 +340,27 @@ Commit `8ddab71`; merge `61aa9af`.
 
 **Follow-ups noted at merge (non-blocking).**
 - **Documentation maintenance:** some portfolio entries written while PR #5 was open still describe it as open, and
-  need reconciling with the merge result. This is a documentation task, not a product change.
+  need reconciling with the merge result. This is a documentation task, not a product change (done in PR #6).
 - **Test quality:** one M2 test (the format-10 check) only checks an object it builds itself, so it adds no real
-  coverage. It is a candidate for a later test-quality change.
+  coverage. It is a candidate for a later test-quality change (replaced in M3, PR #9).
 
 See `RELEASE_HISTORY.md` for the earlier CI runs on the PR.
 
+### After M2 (1–13 Dec 2026)
+PR #6 (documentation), B1 (PR #7), B2 (PR #8), M3 (PR #9), N1 (PR #10) and the 13 Dec criterion 8 acceptance audit
+are recorded in `RELEASE_HISTORY.md`; this journal's narrative for them has not been written yet.
+
 ---
 
-## Current status (1 Dec 2026)
+## Current status (13 Dec 2026)
 
 | Item | State |
 |---|---|
 | Production | V1.1 (`main` @ `2e89df6`, deployment `ErR3Bcc9J`) |
-| Integration branch | `v1.2-development` @ `8b3dbb8` (M1 and M2 merged) |
-| M2 | Merged into `v1.2-development` via PR #5 (`8b3dbb8`); development only, not released to Production |
-| Planned | M3 (V1.1 follow-ups: legacy-identifier removal, an out-of-range evidence rule, CSP, `.gitignore`); M4 (optional market selector, report format 11); M5 (transliteration of letters such as ø and ß) |
-| V1.2 release | Not scheduled; to be decided around 16 Dec 2026 (D-A) |
+| Integration branch | `v1.2-development` @ `b654027`: M1, M2, B1, B2, M3 and N1 merged (PRs #3 to #10); development only, not released to Production |
+| V1.2 acceptance | Criterion 8, one approved Preview audit (Sulwhasoo, Skincare, 13 Dec 2026), passed. See `RELEASE_HISTORY.md` |
+| Deferred beyond V1.2 | M4 (optional market selector) and M5 (transliteration of letters such as ø and ß), by Adyasha Chakra on 5 Dec 2026 (ET); not implemented |
+| V1.2 release | Not scheduled; to be decided around 16 Dec 2026 (D-A), with the release-day checks in DEPLOY.md |
 
 ## Lessons that changed direction
 - **Read the report like a sceptic.** Most V1.1 work came from checking each sentence of a live report against its

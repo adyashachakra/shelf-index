@@ -62,7 +62,7 @@ project records made at the time. Options are listed only where they were docume
   - no merge to `main` and no Production change without Adyasha Chakra's explicit approval.
 - **Who:** Adyasha Chakra (founder), 15 Nov.
 - **Trade-offs:** slower releases; more process.
-- **Status:** Implemented. Followed since: Production changed only through PR #2, which Adyasha Chakra approved in writing, and PRs #3, #4 and #5 into `v1.2-development` were also merged only on her written approval.
+- **Status:** Implemented. Followed since: Production changed only through PR #2, which Adyasha Chakra approved in writing, and PRs #3 to #10 into `v1.2-development` were also merged only on her written approval.
 
 ### PD-06. Recommendations are hypotheses, not results
 - **Context:** the first live report's recommendations implied business outcomes the data couldn't support.
@@ -81,7 +81,9 @@ project records made at the time. Options are listed only where they were docume
   difference doesn't show change.
 - **Who:** Adyasha Chakra approved; wording proposed by AI.
 - **Trade-offs:** no averaging, so a single run can mislead a careless reader.
-- **Status:** Implemented. Multi-run averaging was deferred beyond V1.2.
+- **Status:** Implemented. Multi-run averaging was deferred beyond V1.2. In V1.2 M3 (PR #9) the note was replaced by the
+  variance disclosure whose wording Adyasha Chakra chose: a difference between two audits, even a large one, does not
+  on its own show that the brand has changed. Not yet in Production.
 
 ### PD-08. Identify the brand before spending research
 - **Context:** a COS audit in the wrong category produced a confident zero from look-alike evidence.
@@ -117,7 +119,8 @@ project records made at the time. Options are listed only where they were docume
   the secret is missing, new audits are refused.
 - **Who:** Adyasha Chakra approved an AI recommendation (release hardening).
 - **Trade-offs:** an extra secret to manage and rotate (rotation steps are in DEPLOY.md).
-- **Status:** Implemented (`ec73a3b`).
+- **Status:** Implemented (`ec73a3b`). The transitional read of the old unkeyed identifier was removed in V1.2 B2
+  (PR #8, `1ab65ee`), with a release-day safeguard in DEPLOY.md; not yet in Production.
 
 ### PD-12. Separate Preview data from Production data
 - **Decision:** an optional `SI_KEY_NAMESPACE` (Preview only) isolates audit state. Provider quota counters stay shared
@@ -141,7 +144,7 @@ project records made at the time. Options are listed only where they were docume
 - **Who:** Adyasha Chakra (founder) authorised the merge in writing.
 - **Status:** Implemented (PR #2, `2e89df6`).
 
-### PD-15. Hold V1.2 releases until about 16 Dec (D-A)
+### PD-15. Hold the V1.2 release; revisit around 16 Dec (D-A)
 - **Context:** on Vercel's Hobby plan, Instant Rollback reaches only the immediately previous Production deployment.
   The V1.0 rollback route remains available only while deployment `3iP66wUZ9` is the immediately previous Ready
   Production deployment. The next successful Ready Production deployment, whether triggered by a merge to `main` or a
@@ -162,8 +165,9 @@ project records made at the time. Options are listed only where they were docume
   - Question banks and dual visibility are deferred.
 - **Who:** an AI recommendation, approved by Adyasha Chakra through milestone-by-milestone authorisations.
 - **Trade-offs:** international brands wait longer for market-aware scores.
-- **Status:** M1 and M2 implemented and merged into `v1.2-development` (M2 via PR #5, merge commit `8b3dbb8`,
-  1 Dec 2026); not yet released to Production. M3–M5 proposed.
+- **Status:** M1, M2 and M3 implemented and merged into `v1.2-development` (M2 via PR #5, merge commit `8b3dbb8`,
+  1 Dec 2026; M3 via PR #9, `d7eef70`, and its follow-up N1 via PR #10, `b654027`, 5 Dec 2026); not yet released to
+  Production. M4 and M5 deferred beyond V1.2 by Adyasha Chakra on 5 Dec 2026 (ET); not implemented (PD-21).
 
 ### PD-17. Disclose the missing market (E8)
 - **Context:** the Sulwhasoo audit scored visibility 0 while Gemini recommended only Western brands, yet Gemini named
@@ -190,10 +194,44 @@ project records made at the time. Options are listed only where they were docume
 - **Status:** Documentation created on the M2 development branch and merged into `v1.2-development` via PR #5
   (`8b3dbb8`, 1 Dec 2026); maintained as the product develops.
 
+### PD-20. Leave a question out of the brand's range only on an explicit brand-site statement (M3 D1)
+- **Context:** a shopper question could be excluded from the visibility score as outside the brand's product range on
+  Gemini's verdict alone, without a quote showing the brand does not offer that kind of product.
+- **Decision:** a product-range exclusion needs an explicit statement, quoted in full, from a page on the brand's own
+  domain, saying the brand does not offer that kind of product. Past tense ("did not") and hedged wording do not count.
+  Otherwise the question is counted and marked "range verdict not used". Price-tier exclusions keep their own rule.
+- **Who:** Adyasha Chakra approved an AI recommendation, with her refinements (the page must be on the brand's own
+  domain; "did not" removed), 1 Dec 2026 (ET).
+- **Trade-offs:** genuine exclusions are applied less often, so visibility can only stay the same or fall.
+- **Status:** Implemented in M3 (PR #9, `d7eef70`, 5 Dec 2026). Not yet in Production.
+
+### PD-21. Defer M4 (market selector) and M5 (names) beyond V1.2
+- **Context:** acceptance preparation for V1.2. Neither milestone had been started.
+- **Decision:** defer M4 (optional market selector, Tavily country boost, per-score limitations) and M5
+  (transliteration of letters such as ø and ß) beyond V1.2. The market stays disclosed, not selectable (PD-17).
+- **Who:** Adyasha Chakra approved an AI recommendation, 5 Dec 2026 (ET).
+- **Trade-offs:** international brands still get market-agnostic visibility questions; some Nordic, German and Polish
+  names may still not match.
+- **Status:** Approved. Not implemented.
+
+### PD-22. Verify billing protections, then run exactly one acceptance audit (criterion 8)
+- **Context:** V1.2 acceptance criterion 8 needed one approved live audit on the Preview.
+- **Decision:** before approving the audit, verify read-only that no provider could charge: the Google Cloud project
+  behind the Gemini and YouTube keys had no billing account, and Tavily was on its free plan with pay-as-you-go off
+  and no payment method. Then run exactly one audit (Sulwhasoo, Skincare) on the `v1.2-development` Preview, with no
+  re-runs.
+- **Who:** Adyasha Chakra (founder). She asked for the billing verification on 7 Dec and approved the audit on 13 Dec
+  2026 (ET), after the verification was completed that day.
+- **Trade-offs:** one run cannot exercise every path; the complaint-related checks and the N1 correction were not
+  exercised live and rely on automated tests.
+- **Status:** Approved and carried out, 13 Dec 2026: criterion 8 passed (see `RELEASE_HISTORY.md`).
+
 ---
 
 ## Deferred or rejected, on record
 - **Deferred beyond V1.2:**
+  - the optional market selector and Tavily country boost (M4) and transliteration (M5), by Adyasha Chakra on
+    5 Dec 2026 (ET) (PD-21);
   - market-specific question banks;
   - global plus local visibility (+8 Gemini requests per audit);
   - native-script brand names and evidence;
