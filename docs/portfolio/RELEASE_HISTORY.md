@@ -67,7 +67,7 @@ tested locally and on Vercel Previews.
 | Pre-release review | Final audit of PR #2: no critical findings; operational items H1 (fixed in `259ca40`) and H2 (verified: no audit in flight at merge) |
 | Production deployment | `ErR3Bcc9J`, Ready, current. V1.0 deployment `3iP66wUZ9` became the immediate rollback target |
 | Post-release verification | Live pages; one approved `/api/health` call (`ok: true`); one approved Production audit (Sulwhasoo, Skincare): 11 of 11 stages, 18 Gemini requests, 9 Tavily credits, no warnings |
-| Known limitations | No Content-Security-Policy header; no `.gitignore`; transitional legacy visitor-identifier read; out-of-range exclusions can rest on the model's verdict without a quote; no market stated in visibility questions; document-sharing sites could be used as evidence. Each is addressed or planned in V1.2 |
+| Known limitations | No Content-Security-Policy header; no `.gitignore`; transitional legacy visitor-identifier read; out-of-range exclusions can rest on the model's verdict without a quote; no market stated in visibility questions; document-sharing sites could be used as evidence. Each was addressed in V1.2 development, except that the market is now disclosed rather than selectable (the selector, M4, was deferred beyond V1.2) |
 
 **V1.1 working branches.** Earlier V1.1 work reached `main` only through PR #2. Round numbers match
 `BUILD_JOURNAL.md`.
@@ -124,8 +124,8 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Changes | D1: theme evidence must match the theme's sentiment (`lib/evidence/themes.ts`, `perception.ts`). D2: insight quotes only from the verified supporting passage (`lib/report/digest.ts`, `build.ts`). D3: the price gate isn't triggered by retailer phrases in non-pricing claims (`lib/evidence/price.ts`, `claim-check.ts`) |
 | Tests | 15 new, including an anonymised fixture replay; 800 / 800 (pull_request run [46582760375](https://github.com/adyashachakra/shelf-index/actions/runs/46582760375); push run [46583715212](https://github.com/adyashachakra/shelf-index/actions/runs/46583715212)) |
 | Security | `npm audit`: 0 vulnerabilities; gate 0 allowlisted, 0 blocking |
-| Deployment | Vercel Preview build only. **No live Preview audit.** The V1.2 acceptance criterion requiring an approved Preview audit remains outstanding. Production unchanged (V1.1) |
-| Known follow-ups | "Complaint as fact" can show another complaint theme's quote; retailer-brand claims can escape the price gate; two untested paths. Planned for M3 |
+| Deployment | Vercel Preview build only. **No live Preview audit.** The V1.2 acceptance criterion requiring an approved Preview audit remained outstanding at the time (criterion 8 passed on 13 Dec 2026; see below). Production unchanged (V1.1) |
+| Known follow-ups | "Complaint as fact" can show another complaint theme's quote; retailer-brand claims can escape the price gate; two untested paths. Planned for M3 (done in M3, PR #9) |
 
 ### V1.2 M2: clarity, plus the portfolio documentation
 | Field | Value |
@@ -142,7 +142,7 @@ A separately authorised workflow change, not part of the original M0 scope.
 | PR history: commits and CI before the merge | `74fa5d4` (M2 and documentation): CI failed one test, the project's name-spelling check. `bf9eebf` (spelling fix): pull_request run [46587627952](https://github.com/adyashachakra/shelf-index/actions/runs/46587627952) on merge result `d67cf0e` succeeded (817 / 817 tests, production build compiled, 98 registry signatures and 60 attestations verified, 0 vulnerabilities); push run [46587619971](https://github.com/adyashachakra/shelf-index/actions/runs/46587619971) succeeded. `dd339b3` (documentation finalised): runs [46686638888](https://github.com/adyashachakra/shelf-index/actions/runs/46686638888) and [46686627533](https://github.com/adyashachakra/shelf-index/actions/runs/46686627533) failed 25 tests because of a date-dependent test setup that pre-dated M2. `a6892fa` (test-only date fix): pull_request run [46697386479](https://github.com/adyashachakra/shelf-index/actions/runs/46697386479) on merge result `bacf3ea` succeeded (817 / 817 tests, production build compiled, 98 registry signatures and 60 attestations verified, 0 vulnerabilities); push run [46697369610](https://github.com/adyashachakra/shelf-index/actions/runs/46697369610) succeeded; Vercel check succeeded |
 | CI after merge, on `8b3dbb8` | push run [46711090034](https://github.com/adyashachakra/shelf-index/actions/runs/46711090034): success, 817 / 817 tests, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
 | Deployment | Vercel Preview of `8b3dbb8`: Ready. **No live Preview audit was performed.** Production unchanged: V1.1, `main` @ `2e89df6` |
-| Known follow-ups | One M2 test (the format-10 check in `tests/v1-2-m2-clarity.test.ts`) only checks an object it builds itself; a test-quality follow-up |
+| Known follow-ups | One M2 test (the format-10 check in `tests/v1-2-m2-clarity.test.ts`) only checks an object it builds itself; a test-quality follow-up (replaced in M3, PR #9) |
 
 ### V1.2 documentation reconcile (PR #6)
 | Field | Value |
@@ -151,7 +151,7 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Pull request | [#6](https://github.com/adyashachakra/shelf-index/pull/6), `v1.2-docs-m2-reconcile` @ `1654b9d` → `v1.2-development`; 1 commit, 5 files, +107 / −29 (documentation only) |
 | Approval | Merge approved by Adyasha Chakra in writing |
 | Merge commit | `f1a2e8e` |
-| CI | pull_request run [46719455447](https://github.com/adyashachakra/shelf-index/actions/runs/46719455447): success; push run on the merge commit [46774758483](https://github.com/adyashachakra/shelf-index/actions/runs/46774758483): success, 817 / 817, production build compiled |
+| CI | pull_request run [46719455447](https://github.com/adyashachakra/shelf-index/actions/runs/46719455447): success; push run on the merge commit [46774758483](https://github.com/adyashachakra/shelf-index/actions/runs/46774758483): success, 817 / 817, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
 | Deployment | Vercel Preview build only. **No live Preview audit** |
 
 ### V1.2 B1: repository hygiene and Content-Security-Policy in report-only mode
@@ -162,8 +162,8 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Approval | Scope (report-only header; no enforcing policy, no reporting address, no Production change) set and merge approved by Adyasha Chakra in writing |
 | Merge commit | `22a44c8` |
 | Changes | `.gitignore` (local secrets and build output stay out of Git; `.env.example` kept; the `AGENTS.md` file that `next dev` writes is ignored). A `Content-Security-Policy-Report-Only` header on every page (`next.config.ts`), which reports and blocks nothing. Header tests (`tests/security-headers.test.ts`). DEPLOY.md note |
-| CI | pull_request run [46783547931](https://github.com/adyashachakra/shelf-index/actions/runs/46783547931): success; push run on the merge commit [46784476969](https://github.com/adyashachakra/shelf-index/actions/runs/46784476969): success, 823 / 823, production build compiled |
-| Deployment | Vercel Preview build only; its browser console showed the report-only messages, including Vercel's own toolbar on Previews. **No live Preview audit** |
+| CI | pull_request run [46783547931](https://github.com/adyashachakra/shelf-index/actions/runs/46783547931): success; push run on the merge commit [46784476969](https://github.com/adyashachakra/shelf-index/actions/runs/46784476969): success, 823 / 823, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
+| Deployment | Vercel Preview build only. Its browser console showed report-only policy messages, including ones caused by Vercel's own toolbar on Previews; they were recorded and left as they are (the policy was not changed to silence them). **No live Preview audit** |
 
 ### V1.2 B2: removal of the V1.0 legacy visitor identifier
 | Field | Value |
@@ -172,9 +172,9 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Pull request | [#8](https://github.com/adyashachakra/shelf-index/pull/8), `v1.2-b2-legacy-visitor-hash` @ `3955619` → `v1.2-development`; 1 commit, 4 files, +119 / −48 |
 | Approval | Adyasha Chakra authorised a read-only check of the live deployment history first, approved the plan with a release safeguard, and approved the merge in writing |
 | Merge commit | `1ab65ee` |
-| Changes | V1.1 still read the old, unkeyed visitor counter that V1.0 wrote, for the switch-over day. V1.2 neither writes nor reads it (`lib/quota/visitor-id.ts`). The keyed HMAC identifier is unchanged. DEPLOY.md gained a mandatory, version-based release-day check: V1.2 may be released only when no V1.0 code has served Production during the current Pacific quota day, after at least one complete quota day on V1.1 or later |
+| Changes | V1.1 still read the old, unkeyed visitor counter that V1.0 wrote, for the switch-over day. V1.2 neither writes nor reads it (`lib/quota/visitor-id.ts`). The keyed HMAC identifier is unchanged. README.md updated. DEPLOY.md gained a mandatory, version-based release-day check: V1.2 may be released only when no V1.0 code has served Production during the current Pacific quota day, after at least one complete quota day on V1.1 or later |
 | Tests | `tests/visitor-privacy.test.ts`: 17 tests, including the removal (B2-1) and a check, on an isolated test database, that the app's Redis keys are only of the expected types (B2-2) |
-| CI | pull_request run [47244639091](https://github.com/adyashachakra/shelf-index/actions/runs/47244639091): success; push run on the merge commit [47473793799](https://github.com/adyashachakra/shelf-index/actions/runs/47473793799): success, 825 / 825, production build compiled |
+| CI | pull_request run [47244639091](https://github.com/adyashachakra/shelf-index/actions/runs/47244639091): success; push run on the merge commit [47473793799](https://github.com/adyashachakra/shelf-index/actions/runs/47473793799): success, 825 / 825, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
 | Deployment | Vercel Preview build only. **No live Preview audit.** Reaches Production only with the V1.2 release |
 
 ### V1.2 M3: evidence-backed range exclusions, honest gap wording, audit notice (report format 11)
@@ -186,7 +186,7 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Merge commit | `d7eef70` (tree identical to the reviewed head) |
 | Changes | D1: a question is left out as outside the brand's product range only on an explicit statement quoted from the brand's own site (`lib/evidence/range-exclusion.ts`); otherwise it is counted and marked "range verdict not used". D2: "Not addressed" became "Not found in the pages read", with the number of pages read. D3: typed warning codes and an audit notice that separates an incomplete audit from reduced coverage (`lib/report/audit-notice.ts`). D4: follow-ups from M1, including "complaint as fact" quoting only the best-matching complaint theme. A variance disclosure on the score cards and in the methodology. Report format 11 (formats 2–11 readable; no migration) |
 | Tests | 39 new in `tests/v1-2-m3-product.test.ts`, plus a real format-10 report fixture generated from the code before the change; 865 / 865 |
-| CI | pull_request run [47489008063](https://github.com/adyashachakra/shelf-index/actions/runs/47489008063): success; push run on the merge commit [47490691682](https://github.com/adyashachakra/shelf-index/actions/runs/47490691682): success, 865 / 865, production build compiled |
+| CI | pull_request run [47489008063](https://github.com/adyashachakra/shelf-index/actions/runs/47489008063): success; push run on the merge commit [47490691682](https://github.com/adyashachakra/shelf-index/actions/runs/47490691682): success, 865 / 865, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
 | Preview check | The example report and a format-10 Production report opened on the Preview with the new wording (read-only, no audit) |
 | Known follow-up | The positioning check still took excerpts from every complaint theme (N1, below) |
 
@@ -199,19 +199,23 @@ A separately authorised workflow change, not part of the original M0 scope.
 | Merge commit | `b654027` (tree identical to the reviewed head) |
 | Changes | "Positioning contradicts experience" now uses the same rule as "complaint as fact": only the quote of the complaint theme sharing the most evidence with the finding; a tie or no shared evidence shows no excerpt (`lib/report/build.ts`). No report format change |
 | Tests | 9 new in `tests/v1-2-n1-positioning.test.ts` (6 of them fail on the previous code); 874 / 874 |
-| CI | pull_request run [47548403366](https://github.com/adyashachakra/shelf-index/actions/runs/47548403366): success; push run on the merge commit [47550543268](https://github.com/adyashachakra/shelf-index/actions/runs/47550543268): success, 874 / 874, production build compiled |
+| CI | pull_request run [47548403366](https://github.com/adyashachakra/shelf-index/actions/runs/47548403366): success; push run on the merge commit [47550543268](https://github.com/adyashachakra/shelf-index/actions/runs/47550543268): success, 874 / 874, production build compiled, 98 registry signatures verified, 0 vulnerabilities |
 | Deployment | Vercel Preview build only |
+
+---
+
+## Acceptance audits (not in Production)
 
 ### V1.2 acceptance audit (criterion 8)
 | Field | Value |
 |---|---|
 | Date | 13 Dec 2026, 18:10 UTC |
 | Where | The `v1.2-development` Vercel Preview at `b654027`, with Preview data kept apart from Production |
-| Approvals | Adyasha Chakra deferred M4 and M5 beyond V1.2 (5 Dec), approved a read-only pre-flight, asked for billing and usage protections to be verified first, then approved exactly one audit (Sulwhasoo, Skincare) with no re-runs |
+| Approvals | Adyasha Chakra deferred M4 and M5 beyond V1.2 (5 Dec 2026, ET), approved a read-only pre-flight, asked for billing and usage protections to be verified first, then approved exactly one audit (Sulwhasoo, Skincare) with no re-runs |
 | Billing check (read-only) | The Google Cloud project behind the Gemini and YouTube keys had no billing account (AI Studio: Free tier). Tavily: free Researcher plan, pay-as-you-go off, no payment method |
-| Result | Report format 11, full research depth, 11 of 11 stages, no warnings. 16 Gemini requests, 9 Tavily credits, 4 YouTube videos and 18 comments |
+| Result | Completed (all stages), report format 11, full research depth, no warnings. 16 Gemini requests, 9 Tavily credits, 4 YouTube videos and 18 comments |
 | Criterion 8 | **Passed.** Live: the market disclosure, the excluded document-sharing sites, "Not found in the pages read", the D1 rule correctly not excluding a question without an explicit statement, the price-tier exclusion, only verified passages under "Between the lines", claim checks, request limits |
-| Not exercised live | No complaint theme reached two sources, so "complaint as fact", the positioning check and the N1 correction did not run; nor did an accepted explicit exclusion or reduced depth. These are covered by automated tests only |
+| Not exercised live | No complaint theme reached two sources, so "complaint as fact", the positioning check and the N1 correction did not run; nor did an accepted explicit exclusion, reduced depth or the 'incomplete' audit notice. These are covered by automated tests only. Item-level sentiment labels are not stored in the report, so theme filtering is verified by automated tests |
 | Observation | The Reddit search returned no threads, so the audience sample was smaller than in the 1 Dec Production audit |
 
 ---
@@ -221,7 +225,7 @@ A separately authorised workflow change, not part of the original M0 scope.
   2026. It still requires:
   - Adyasha Chakra's explicit approval, under decision D-A (revisit around 16 Dec 2026);
   - the release-day checks in DEPLOY.md ("Releasing V1.2 to the live site"), including the visitor-identifier check.
-- **Deferred beyond V1.2** (decided by Adyasha Chakra, 5 Dec 2026; not implemented):
+- **Deferred beyond V1.2** (decided by Adyasha Chakra, 5 Dec 2026 (ET); not implemented):
   - **M4:** an optional market selector, a Tavily country boost and per-score limitations;
   - **M5:** transliteration of letters such as ø, æ, ß, ł and œ.
 - **Not yet decided:** an enforcing Content-Security-Policy header.
