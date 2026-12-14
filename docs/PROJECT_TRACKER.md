@@ -20,7 +20,7 @@ Last verified: 14 Dec 2026, against GitHub and the repository at `v1.2-developme
 | Latest CI on development | Run 49220793989: success; 874/874 tests, build compiled, 0 vulnerabilities, 98 signatures | Actions log |
 | Latest Preview | Vercel `5Vmf1ciEs` on `64d8326`: success | GitHub commit status |
 | Local check | 874/874 tests, both typechecks clean (Node 22, local Redis on 6399) | Run on 14 Dec |
-| Open PRs | 0 before this tracker | GitHub pulls API |
+| Open PRs | #12 (this tracker), #13 (T2) | GitHub pulls API |
 | Fallback | `backup-v1.0-original` = `9bd4f81` (kept) | GitHub branches API |
 | Outstanding release decisions | D-A revisit around 16 Dec (V1.2 to Production); release-day checks in `DEPLOY.md`; release PR into `main` | Owner approval required for each |
 
@@ -44,7 +44,7 @@ the temporary baseline until the original is supplied (decision DL-1).
 ### Module 2: SEO and search intelligence
 | Requirement | Status | Evidence | Next action |
 |---|---|---|---|
-| Safe URL fetching (SSRF protection) | Not started | No direct fetch of brand sites; all site text comes through Tavily (`lib/clients/tavily.ts`) | Task T2 |
+| Safe URL fetching (SSRF protection) | In review (PR #13) | `lib/net/safe-fetch.ts`, `tests/safe-fetch.test.ts`; not used by any route | Owner review |
 | robots.txt, sitemap, noindex, canonical, metadata, headings, alt text, viewport | Not started | None in code | T3 onward |
 | Structured data inspection | Not started | None in code | T4 |
 | Customer-question coverage on the brand's site | Done (via search, not crawl) | Content gap score, `lib/scoring/content-gap.ts` | Keep |
@@ -122,8 +122,8 @@ Not started. Read-only tools need report storage beyond 7 days and authenticatio
 
 | ID | Task | Phase | Priority | Status | Branch | Commit | PR | Tests | Blockers |
 |---|---|---|---|---|---|---|---|---|---|
-| T1 | Project tracker (this file) | 0 | 1 | In review | `t1-project-tracker` | see PR | open | Docs only | Merge approval |
-| T2 | Safe URL fetcher with SSRF protection, not wired to any route | 2 (prerequisite) | 2 | Not started | | | | Unit tests with injected DNS | None to build; wiring needs approval |
+| T1 | Project tracker (this file) | 0 | 1 | In review | `t1-project-tracker` | `bb67bbf` | #12 | Docs only | Merge approval |
+| T2 | Safe URL fetcher with SSRF protection, not wired to any route | 2 (prerequisite) | 2 | In review | `t2-safe-fetch` | `005b362` | #13 | 890/890 locally (16 new); typechecks and UI smoke clean | Merge approval; wiring needs separate approval |
 | T3 | robots.txt parser (RFC 9309 group matching), pure function | 2 | 3 | Not started | | | | Unit tests | None |
 | T4 | HTML metadata and JSON-LD extractor, pure function | 2 | 4 | Not started | | | | Unit tests | None |
 | T5 | Repeated-runs design note: quota, scoring and format impact | 3 | 5 | Not started | | | | None (document) | Scoring change needs approval |
