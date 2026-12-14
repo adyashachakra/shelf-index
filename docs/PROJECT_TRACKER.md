@@ -7,7 +7,7 @@ analysis and documentation are AI-assisted (Claude).
 Status words: **Done** (in code with tests), **Partial** (some of it in code), **Not started**, **Blocked**.
 Nothing is marked Done because a document describes it; the evidence column points at code or tests.
 
-Last verified: 14 Dec 2026, against GitHub and the repository at `v1.2-development` = `64d8326`.
+Last verified: 14 Dec 2026 (afternoon ET), against GitHub and the repository at `v1.2-development` = `64d8326`.
 
 ---
 
@@ -20,7 +20,7 @@ Last verified: 14 Dec 2026, against GitHub and the repository at `v1.2-developme
 | Latest CI on development | Run 49220793989: success; 874/874 tests, build compiled, 0 vulnerabilities, 98 signatures | Actions log |
 | Latest Preview | Vercel `5Vmf1ciEs` on `64d8326`: success | GitHub commit status |
 | Local check | 874/874 tests, both typechecks clean (Node 22, local Redis on 6399) | Run on 14 Dec |
-| Open PRs | #12 (this tracker), #13 (T2) | GitHub pulls API |
+| Open PRs | #12 (this tracker), #13 (T2), #14 (T3), #15 (T4); none merged | GitHub pulls API |
 | Fallback | `backup-v1.0-original` = `9bd4f81` (kept) | GitHub branches API |
 | Outstanding release decisions | D-A revisit around 16 Dec (V1.2 to Production); release-day checks in `DEPLOY.md`; release PR into `main` | Owner approval required for each |
 
@@ -45,8 +45,10 @@ the temporary baseline until the original is supplied (decision DL-1).
 | Requirement | Status | Evidence | Next action |
 |---|---|---|---|
 | Safe URL fetching (SSRF protection) | In review (PR #13) | `lib/net/safe-fetch.ts`, `tests/safe-fetch.test.ts`; not used by any route | Owner review |
-| robots.txt, sitemap, noindex, canonical, metadata, headings, alt text, viewport | Not started | None in code | T3 onward |
-| Structured data inspection | Not started | None in code | T4 |
+| robots.txt rules per crawler | In review (PR #14) | `lib/seo/robots.ts`, `lib/seo/crawlers.ts`, `tests/robots.test.ts`; not used by any route | Owner review |
+| noindex, canonical, metadata, headings, alt text, viewport | In review (PR #15) | `lib/seo/page-meta.ts`, `tests/page-meta.test.ts`; not used by any route | Owner review |
+| Sitemap discovery and validation | Not started | Sitemap URLs are collected by the robots parser only | Later task |
+| Structured data inspection | In review (PR #15) | Product and Organization JSON-LD summaries in `lib/seo/page-meta.ts` | Owner review |
 | Customer-question coverage on the brand's site | Done (via search, not crawl) | Content gap score, `lib/scoring/content-gap.ts` | Keep |
 | Keyword opportunities, intent, clustering | Not started | No free verified volume source; must not invent volumes | Research a $0 source first |
 | Competitor content coverage | Not started | `CompetitorRow.contentCoverage` is a `NotMeasuredMetric` placeholder | Later |
@@ -123,9 +125,11 @@ Not started. Read-only tools need report storage beyond 7 days and authenticatio
 | ID | Task | Phase | Priority | Status | Branch | Commit | PR | Tests | Blockers |
 |---|---|---|---|---|---|---|---|---|---|
 | T1 | Project tracker (this file) | 0 | 1 | In review | `t1-project-tracker` | `bb67bbf` | #12 | Docs only | Merge approval |
-| T2 | Safe URL fetcher with SSRF protection, not wired to any route | 2 (prerequisite) | 2 | In review | `t2-safe-fetch` | `005b362` | #13 | 890/890 locally (16 new); typechecks and UI smoke clean | Merge approval; wiring needs separate approval |
-| T3 | robots.txt parser (RFC 9309 group matching), pure function | 2 | 3 | Not started | | | | Unit tests | None |
-| T4 | HTML metadata and JSON-LD extractor, pure function | 2 | 4 | Not started | | | | Unit tests | None |
+| T2 | Safe URL fetcher with SSRF protection, not wired to any route | 2 (prerequisite) | 2 | In review; security review done | `t2-safe-fetch` | `de4e1cf` | #13 | 18 tests in file; CI on `005b362` 890/890 | Merge approval; wiring needs separate approval |
+| T3 | robots.txt parser (RFC 9309) and crawler table, pure | 2 | 3 | In review | `t3-robots-parser` | `3e50402` | #14 | 891/891 locally (17 new) | Merge approval |
+| T4 | HTML metadata and JSON-LD extractor, pure | 2 | 4 | In review | `t4-page-meta` | `9e8ce72` | #15 | 890/890 locally (16 new) | Merge approval |
+| T6 | AI readiness check combining T2 to T4, switched off | 2 | 6 | Not started | | | | | Needs T2 to T4 merged |
+| T7 | Connect T6 to audits (new outbound fetches, report format) | 2 | 7 | Not started | | | | | Owner approval required |
 | T5 | Repeated-runs design note: quota, scoring and format impact | 3 | 5 | Not started | | | | None (document) | Scoring change needs approval |
 
 ---
@@ -136,6 +140,7 @@ Not started. Read-only tools need report storage beyond 7 days and authenticatio
 |---|---|---|---|---|---|
 | DL-1 | Use the handover brief as the requirements baseline | Canonical specification not found | Searches listed in section A | Requested: supply the original if it exists | 14 Dec 2026 |
 | DL-2 | Treat AI citations as unavailable at $0 through Gemini | Search grounding not on the free tier for the current model | AI Studio pricing page, 14 Dec 2026 | No (constraint) | 14 Dec 2026 |
+| DL-4 | Show four design directions as mockups before any UI work | Owner asked to see and choose | Design canvas (see section F) | Yes: choose a direction | 14 Dec 2026 |
 | DL-3 | Build fetching, robots and structured-data pieces as unwired modules first | Lets security be tested before any route can fetch a brand's site | Tasks T2 to T4 | Wiring into audits: yes | 14 Dec 2026 |
 | D-A | V1.2 Production release timing | First V1.2 merge ends rollback to V1.0 | `DEPLOY.md` | Yes, revisit around 16 Dec | Open |
 
@@ -151,3 +156,16 @@ Not started. Read-only tools need report storage beyond 7 days and authenticatio
 | CSP is Report-Only | Low | `next.config.ts` | Decide enforcement after a report period | Open |
 | Single Gemini run per question | Medium | Scores can change between runs (README) | T5 | Open |
 | `package.json` version reads 1.1.0 | Low | | Bump at release | Open |
+
+---
+
+## F. Design workstream (separate from engineering)
+
+| Item | Status | Where |
+|---|---|---|
+| UI/UX research and four directions | Done (research) | Doc: https://claude.ai/artifact/DmRGDEKPSKCU4QqA1rGQqG |
+| Four directions as clickable mockups (overview, report, evidence detail) | Ready for review | Canvas: https://claude.ai/artifact/RM9R1q7guj3mAn2kDKEm2K |
+| Chosen direction | Awaiting owner decision | |
+| Implementation plan for the chosen direction | Not started | After the choice |
+
+Mockups are design exploration only. No UI code has changed.
