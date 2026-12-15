@@ -29,7 +29,7 @@ export function AuditNotice({ report }: { report: Report }) {
     // Formats 2 to 10 have no classified notice. Point to the list they do have, without guessing its kind.
     if (report.illustrative || report.version >= 11 || !hasMissingSection) return null;
     return (
-      <section aria-labelledby="audit-notice-heading" className="ui mb-8 border-2 border-ink px-4 py-3 text-[0.95rem]">
+      <section aria-labelledby="audit-notice-heading" className="ui mb-8 border border-clay px-4 py-3 text-[0.95rem]">
         <h2 id="audit-notice-heading" className="text-base font-semibold">
           Notes on this audit
         </h2>
@@ -46,7 +46,7 @@ export function AuditNotice({ report }: { report: Report }) {
   if (incomplete.length === 0 && skipped.length === 0 && informational.length === 0 && effects.length === 0) return null;
 
   return (
-    <section aria-labelledby="audit-notice-heading" className="ui mb-8 border-2 border-ink px-4 py-3 text-[0.95rem]" data-testid="audit-notice">
+    <section aria-labelledby="audit-notice-heading" className="ui mb-8 border border-clay px-4 py-3 text-[0.95rem]" data-testid="audit-notice">
       <h2 id="audit-notice-heading" className="text-base font-semibold">
         {incomplete.length > 0 ? 'This audit is incomplete' : "About this audit's coverage"}
       </h2>

@@ -9,7 +9,7 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!isValidAuditId(id)) notFound();
   return (
-    <div className="mx-auto max-w-3xl px-5 pb-10 pt-12 sm:px-8">
+    <div className="si-wrap si-page">
       <AuditProgress id={id} />
     </div>
   );

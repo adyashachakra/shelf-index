@@ -37,7 +37,7 @@ function Check({ check, report }: { check: BetweenLinesCheck; report: Report }) 
                 ) : (
                   entry.label
                 )}
-                {entry.quote ? <span className="block italic">&ldquo;{entry.quote}&rdquo;</span> : null}
+                {entry.quote ? <span className="block">&ldquo;{entry.quote}&rdquo;</span> : null}
               </li>
             ))}
           </ul>

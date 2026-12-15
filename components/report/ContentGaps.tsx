@@ -74,7 +74,7 @@ export function ContentGaps({ report }: { report: Report }) {
                         </SourceLink>
                       </>
                     ) : null}
-                    {item.quote ? <span className="block italic text-ink-soft">&ldquo;{item.quote}&rdquo;</span> : null}
+                    {item.quote ? <span className="block text-ink-soft">&ldquo;{item.quote}&rdquo;</span> : null}
                     {item.downgraded ? <span className="block text-ink-soft">Lowered one level: the supporting quote could not be found on the page.</span> : null}
                     {relevanceNote(item) ? <span className="block text-ink-soft">{relevanceNote(item)}</span> : null}
                     {item.unanswered ? (

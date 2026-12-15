@@ -9,6 +9,7 @@ import { Disconnect } from './Disconnect';
 import { FixList } from './FixList';
 import { formatDateTime } from './parts';
 import { ScoreCards } from './ScoreCards';
+import { ReportTabs } from './ReportTabs';
 import { SourcesAndMethod } from './SourcesAndMethod';
 
 const CONTENTS = [
@@ -24,16 +25,18 @@ const CONTENTS = [
 
 export function ReportView({ report }: { report: Report }) {
   return (
-    <article className="mx-auto max-w-5xl px-5 pb-10 pt-10 sm:px-8">
+    <article className="si-report">
+      <ReportTabs items={CONTENTS} />
+      <div className="si-wrap si-report-body">
       {report.illustrative ? (
-        <p className="ui mb-8 border-2 border-ink bg-mark px-4 py-3 text-[0.98rem] font-semibold">
+        <p className="ui mb-8 border border-clay bg-mark px-4 py-3 text-[0.98rem] font-semibold">
           Illustrative example. {report.brand} and every competitor, quote and number on this page are invented to show
           what a report looks like. This is not a real audit.
         </p>
       ) : null}
 
       {!report.illustrative && report.version < 6 ? (
-        <p className="ui mb-8 border-2 border-ink px-4 py-3 text-[0.95rem]">
+        <p className="ui mb-8 border border-clay px-4 py-3 text-[0.95rem]">
           This report was saved before the latest changes to the audit rules. It is shown as it was produced, and nothing
           missing from it has been filled in. Later versions require an independent source for a price tier, check that
           evidence is about the product or question asked, treat experts who only helped make or test a product as
@@ -45,7 +48,7 @@ export function ReportView({ report }: { report: Report }) {
       ) : null}
 
       {!report.illustrative && report.version < 7 ? (
-        <p className="ui mb-8 border-2 border-ink px-4 py-3 text-[0.95rem]">
+        <p className="ui mb-8 border border-clay px-4 py-3 text-[0.95rem]">
           This report was saved before audits checked whether the brand is recognised in the category chosen. If the
           brand and category do not match, parts of it may describe other businesses with a similar name. It is shown
           as it was produced. Run a new audit to have the check applied.
@@ -53,7 +56,7 @@ export function ReportView({ report }: { report: Report }) {
       ) : null}
 
       {report.identity && report.identity.status !== 'recognised' ? (
-        <div className="ui mb-8 border-2 border-ink bg-mark px-4 py-3 text-[0.98rem]">
+        <div className="ui mb-8 border border-clay bg-mark px-4 py-3 text-[0.98rem]">
           <p className="font-semibold">
             {report.identity.status === 'domain_verified' ? 'Brand not recognised in this category.' : 'Brand identity was not checked.'}
           </p>
@@ -63,27 +66,21 @@ export function ReportView({ report }: { report: Report }) {
 
       <AuditNotice report={report} />
 
-      <header>
-        <p className="ui text-[0.95rem] text-ink-soft">
+      <header className="si-mh">
+        <p className="si-meta">
           Brand audit, {report.category.label}. {formatDateTime(report.createdAt)}
         </p>
-        <h1 className="mt-2 text-5xl font-bold sm:text-6xl">{report.brand}</h1>
-        <p className="mt-4 max-w-3xl text-[1.2rem] leading-snug">
-          What people say about {report.brand}, what Gemini says about it, and where the two part ways.
-        </p>
+        <h1 className="si-h1">
+          {report.brand}{' '}
+          <em>
+            What people say about {report.brand}, what Gemini says about it, and where the two part ways.
+          </em>
+        </h1>
       </header>
 
       <div className="mt-10">
         <ScoreCards report={report} />
       </div>
-
-      <nav aria-label="Report sections" className="ui no-print mt-8 flex flex-wrap gap-x-5 gap-y-1 text-[0.92rem]">
-        {CONTENTS.map((entry) => (
-          <a key={entry.href} href={entry.href}>
-            {entry.label}
-          </a>
-        ))}
-      </nav>
 
       <Disconnect report={report} />
       <CompetitorComparison report={report} />
@@ -93,6 +90,7 @@ export function ReportView({ report }: { report: Report }) {
       <BetweenTheLines report={report} />
       <FixList report={report} />
       <SourcesAndMethod report={report} />
+      </div>
     </article>
   );
 }

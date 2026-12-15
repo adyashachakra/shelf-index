@@ -136,7 +136,7 @@ export function AiVisibility({ report }: { report: Report }) {
                   {claim.note ? <span className="text-ink-soft"> {claim.note}</span> : null}
                 </p>
                 {claim.quote ? (
-                  <p className="mt-1 text-[0.95rem] italic">
+                  <p className="mt-1 text-[0.95rem]">
                     <span className="mark">&ldquo;{claim.quote}&rdquo;</span>
                   </p>
                 ) : null}

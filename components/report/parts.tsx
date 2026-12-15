@@ -6,10 +6,12 @@ import type { ConfidenceLevel, EvidenceItem, Metric, MetricOrSkipped, Report } f
 
 export function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} className="mt-16 scroll-mt-6">
-      <h2 className="shelf pt-4 text-2xl font-bold sm:text-[1.75rem]">{title}</h2>
-      {intro ? <p className="mt-3 max-w-3xl text-ink-soft">{intro}</p> : null}
-      <div className="mt-6">{children}</div>
+    <section id={id} className="si-sec scroll-mt-32">
+      <div className="si-sec-head si-split">
+        <h2 className="si-h2">{title}</h2>
+        {intro ? <p className="si-sec-intro">{intro}</p> : null}
+      </div>
+      <div className="si-sec-body">{children}</div>
     </section>
   );
 }
@@ -20,14 +22,26 @@ const CONFIDENCE_TEXT: Record<ConfidenceLevel, string> = {
   low: 'Low confidence',
 };
 
+const CONFIDENCE_BARS: Record<ConfidenceLevel, number> = { high: 3, medium: 2, low: 1 };
+
+/** Three bars and the level in words. The words carry the meaning; the bars only echo it. */
 export function ConfidenceTag({ level }: { level: ConfidenceLevel }) {
-  return <span className="ui inline-block border border-ink px-2 py-0.5 text-[0.8rem] font-semibold">{CONFIDENCE_TEXT[level]}</span>;
+  return (
+    <span className="si-conf" aria-label={CONFIDENCE_TEXT[level]}>
+      <span className="si-conf-bars" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={n <= CONFIDENCE_BARS[level] ? 'on' : ''} />
+        ))}
+      </span>
+      <span aria-hidden="true">{CONFIDENCE_TEXT[level]}</span>
+    </span>
+  );
 }
 
 /** A score, or an explicit statement that there is no score. Never a placeholder number. */
 export function MetricValue({ metric, size = 'md' }: { metric: MetricOrSkipped; size?: 'md' | 'lg' }) {
   if (metric.status === 'scored') {
-    return <span className={`numeral ${size === 'lg' ? 'text-7xl sm:text-8xl' : 'text-2xl'}`}>{metric.score}</span>;
+    return <span className={`numeral${metric.score === 0 ? ' numeral-zero' : ''} ${size === 'lg' ? 'si-score' : 'text-2xl'}`}>{metric.score}</span>;
   }
   return (
     <span className={`ui font-semibold ${size === 'lg' ? 'text-xl' : 'text-[0.95rem]'}`}>
@@ -106,7 +120,7 @@ export function EvidenceRefs({ ids, report, label = 'Evidence' }: { ids: string[
 
 export function Quote({ text }: { text: string }) {
   return (
-    <blockquote className="mt-2 text-[1.02rem] italic">
+    <blockquote className="si-quote mt-2">
       <span className="mark">&ldquo;{text}&rdquo;</span>
     </blockquote>
   );

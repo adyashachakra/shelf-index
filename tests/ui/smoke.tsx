@@ -24,7 +24,7 @@ function page(name: string, body: ReactElement): string {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="stylesheet" href="app.css" />
         {/* In the real site next/font sets these variables. Here the fonts fall back to system ones. */}
-        <style>{':root{--font-archivo:"Archivo";--font-source-serif:"Source Serif 4"}'}</style>
+        <style>{':root{--font-inter-tight:"Inter Tight"}'}</style>
       </head>
       <body className="min-h-screen antialiased">
         <SiteHeader />

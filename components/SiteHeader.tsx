@@ -1,17 +1,35 @@
 import Link from 'next/link';
+import { MobileMenu } from '@/components/site/MobileMenu';
+
+export const NAV_LINKS = [
+  { href: '/#modules', label: 'Product' },
+  { href: '/#method', label: 'Method' },
+  { href: '/example', label: 'Sample report' },
+] as const;
 
 export function SiteHeader() {
   return (
-    <header className="no-print border-b border-rule bg-surface">
-      <div className="ui mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-5 py-4 sm:px-8">
-        <Link href="/" className="text-xl font-bold tracking-tight text-ink no-underline">
-          Shelf Index
+    <header className="si-nav no-print">
+      <div className="si-wrap si-nav-in">
+        <Link href="/" className="si-wm" aria-label="Shelf Index home">
+          {/* Crayon logo A (approved 15 Dec 2026). The flat logo stays as the reference asset. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="si-lgo" src="/brand/logo-crayon-a.svg" alt="" width={76} height={76} />
+          <span>Shelf Index</span>
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap gap-x-6 gap-y-1 text-[0.95rem]">
-          <Link href="/example">Example report</Link>
-          <Link href="/#method">How it works</Link>
-          <Link href="/privacy">Privacy and data</Link>
+        <nav aria-label="Main" className="si-mid">
+          {NAV_LINKS.map((link) => (
+            <Link key={link.href} href={link.href}>
+              {link.label}
+            </Link>
+          ))}
         </nav>
+        <div className="si-end">
+          <Link href="/#start" className="tlk si-run">
+            Run an audit
+          </Link>
+          <MobileMenu />
+        </div>
       </div>
     </header>
   );

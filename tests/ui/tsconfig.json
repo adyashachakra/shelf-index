@@ -15,6 +15,7 @@
       "next/link": ["./stubs/next-link.tsx"],
       "next/navigation": ["./stubs/next-navigation.ts"],
       "next/font/google": ["./stubs/next-font.ts"],
+      "next/font/local": ["./stubs/next-font-local.ts"],
       "recharts": ["./stubs/recharts.tsx"]
     }
   },
