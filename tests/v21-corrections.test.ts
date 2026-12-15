@@ -51,12 +51,12 @@ test('"Other" still asks for a description', () => {
   assert.deepEqual(reviewAuditDetails({ brand: 'X', category: 'other', customCategory: '' }), { ok: false, message: 'Describe the category.' });
 });
 
-test('opinion circles read the counted split; the middle group is the counted mixed opinions, shown as "Neutral"', () => {
+test('opinion units keep the engine classes: positive, mixed and negative counted; neutral read but not counted', () => {
   const s = opinionSplit(EXAMPLE_REPORT);
   const raw = EXAMPLE_REPORT.perception.detail.raw;
-  assert.equal(s.positive + s.neutral + s.negative, raw.counted);
-  assert.equal(s.neutral, raw.mixed);
-  assert.equal(s.noOpinion, raw.neutral);
+  assert.equal(s.positive + s.mixed + s.negative, raw.counted);
+  assert.equal(s.mixed, raw.mixed);
+  assert.equal(s.neutral, raw.neutral);
 });
 
 test('the perceptual map places only brands with both scores and lists the rest with a reason', () => {
@@ -93,4 +93,46 @@ test('My audits: a report expires 7 days after it was generated, and an unfinish
   assert.equal(expectedExpiry(fresh)?.toISOString(), new Date(now + 5 * day).toISOString());
   assert.equal(pastRetention(base(7 * day), now), false);
   assert.equal(pastRetention(base(9 * day), now), true);
+});
+
+// The 12-page report (prototype structure), computed from saved data.
+import { Cites, competitiveHeadline, diagnosis, entryRows, mapReading, rankedGaps, SENTIMENT_MID, suggestedOrder } from '../lib/report/pages';
+
+test('report pages: the diagnosis states measured values and limits, never sales or a cause', () => {
+  const text = diagnosis(EXAMPLE_REPORT).join(' ');
+  assert.match(text, /single-audit estimates/);
+  assert.doesNotMatch(text, /\b(because|caused|revenue|sales will|conversion will|increase sales)\b/i);
+});
+
+test('report pages: entry points read the named-first brand from the saved rows', () => {
+  const rows = entryRows(EXAMPLE_REPORT);
+  for (const r of rows) {
+    const src = EXAMPLE_REPORT.visibility.detail.rows.find((x) => x.question === r.question)!;
+    assert.equal(r.first, src.topBrands[0] ?? null);
+  }
+});
+
+test('report pages: the perceptual-map midline is the prototype sentiment midpoint, and readings follow it', () => {
+  assert.equal(SENTIMENT_MID, 72);
+  assert.equal(mapReading(30, 80), 'Liked, but rarely put forward by AI');
+  assert.equal(mapReading(80, 60), 'Put forward by AI more than it is liked');
+  assert.match(competitiveHeadline(EXAMPLE_REPORT), /of \d brands placed$/);
+});
+
+test('report pages: gaps where a rival is named first come before other gaps, and the fix order is by priority then effort', () => {
+  const gaps = rankedGaps(EXAMPLE_REPORT).filter((g) => g.state === 'missing');
+  const firstPlain = gaps.findIndex((g) => !g.rival);
+  if (firstPlain >= 0) assert.ok(gaps.slice(firstPlain).every((g) => !g.rival));
+  const order = suggestedOrder(EXAMPLE_REPORT);
+  for (let i = 1; i < order.length; i += 1) assert.ok(order[i - 1].priority <= order[i].priority);
+});
+
+test('report pages: citations are numbered once, in first-use order, and unknown ids get no number', () => {
+  const c = new Cites(EXAMPLE_REPORT);
+  const id = EXAMPLE_REPORT.evidence[0].id;
+  assert.equal(c.ev(id), 1);
+  assert.equal(c.ev(id), 1);
+  assert.equal(c.ev('G1'), 2);
+  assert.equal(c.ev('nope'), null);
+  assert.equal(c.list.length, 2);
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Report } from '@/lib/types';
+import { SENTIMENT_MID, SENTIMENT_MIN } from '@/lib/report/pages';
 import { opinionSplit, perceptualMap, shareOfVoice } from '@/lib/report/visuals';
 import { Status } from '../site/Status';
 import { EvidenceRefs } from './parts';
@@ -89,108 +90,145 @@ export function ShareOfVoice({ report, compact = false }: { report: Report; comp
   );
 }
 
-/* ---------------- Audience: opinion circles ---------------- */
+/* ---------------- Audience: opinion units (approved prototype, "What 24 opinions say") ---------------- */
 
-export function OpinionCircles({ report, compact = false }: { report: Report; compact?: boolean }) {
+/**
+ * One equal dot per opinion, in the prototype's 12-column grid: positive (pink), mixed (grey), negative (orange),
+ * in that order, then neutral items as hollow dots. Neutral means neither positive nor negative: read, but not
+ * counted in the score. Counts are the engine's own (raw, unweighted); the score weighs voices, the dots do not.
+ */
+export function OpinionUnits({ report, compact = false }: { report: Report; compact?: boolean }) {
   const s = opinionSplit(report);
-  if (s.counted === 0) {
-    return <p className="si-empty">No opinions about the brand could be counted, so there is no split to show. This is missing data, not a neutral result.</p>;
+  if (s.counted + s.neutral === 0) {
+    return <p className="si-empty">No opinions about the brand could be counted, so there is nothing to show. This is missing data, not a neutral result.</p>;
   }
-  const max = Math.max(s.positive, s.neutral, s.negative, 1);
-  const size = (n: number) => (n === 0 ? 0 : Math.round(Math.sqrt(n / max) * (compact ? 120 : 170)));
-  const parts = [
-    { key: 'pos', label: 'Positive', n: s.positive, ids: s.positiveEvidence, sub: 'praise themes' },
-    { key: 'neu', label: 'Neutral', n: s.neutral, ids: [] as string[], sub: 'mixed views, counted at half' },
-    { key: 'neg', label: 'Negative', n: s.negative, ids: s.negativeEvidence, sub: 'complaint themes' },
+  const dots: { tone: 'pos' | 'mix' | 'neg' | 'neu'; label: string }[] = [
+    ...Array.from({ length: s.positive }, () => ({ tone: 'pos' as const, label: 'positive' })),
+    ...Array.from({ length: s.mixed }, () => ({ tone: 'mix' as const, label: 'mixed' })),
+    ...Array.from({ length: s.negative }, () => ({ tone: 'neg' as const, label: 'negative' })),
+    ...Array.from({ length: s.neutral }, () => ({ tone: 'neu' as const, label: 'neutral, not counted in the score' })),
   ];
   return (
     <figure className="si-fig">
-      <div className={`si-circles${compact ? ' compact' : ''}`} role="list" aria-label={`${s.counted} counted opinions from ${s.sources} sources`}>
-        {parts.map((p) => (
-          <div key={p.key} className={`si-circle-col c-${p.key}`} role="listitem">
-            <div className="si-circle-wrap" style={{ height: compact ? 128 : 178 }}>
-              {p.n > 0 ? (
-                <span className={`si-circle ${p.key === 'neu' ? '' : 'grain-fine'}`} style={{ width: size(p.n), height: size(p.n) }} aria-hidden="true" />
-              ) : (
-                <span className="si-circle zero" aria-hidden="true" />
-              )}
-            </div>
-            <p className="si-circle-n">{p.n}</p>
-            <p className="si-circle-l">
-              {p.label}
-              <span> {Math.round((p.n / s.counted) * 100)}%</span>
-            </p>
-            {compact ? null : <p className="si-circle-sub">{p.sub}</p>}
-            {!compact && p.ids.length > 0 ? <EvidenceRefs ids={p.ids.slice(0, 6)} report={report} label="Sources" /> : null}
-          </div>
+      <div
+        className={`si-ops${compact ? ' compact' : ''}`}
+        role="img"
+        aria-label={`${s.positive} positive, ${s.mixed} mixed, ${s.negative} negative opinions counted; ${s.neutral} neutral items read but not counted.`}
+      >
+        {dots.map((d, i) => (
+          <i key={i} className={`si-op ${d.tone}`} title={d.label} />
         ))}
       </div>
-      <figcaption className="si-key">
-        {s.counted} counted opinions from {s.sources} sources.
-        {s.noOpinion > 0 ? ` ${s.noOpinion} more mentions held no opinion either way and are not counted.` : ''}
-        {report.illustrative ? ' Every figure here is from the illustrative example.' : ''}
-      </figcaption>
+      <p className="si-opkey">
+        <span>
+          <i className="kp" />
+          {s.positive} positive
+        </span>
+        <span>
+          <i className="km" />
+          {s.mixed} mixed
+        </span>
+        <span>
+          <i className="kn" />
+          {s.negative} negative
+        </span>
+        {s.neutral > 0 ? (
+          <span>
+            <i className="ku" />
+            {s.neutral} neutral, not counted
+          </span>
+        ) : null}
+      </p>
+      {compact ? null : (
+        <figcaption className="si-key">
+          {s.counted} opinions counted from {s.sources} sources, one dot each. Mixed means both positive and negative; neutral means neither, and is
+          not part of the score. The score weighs creators and publications at half, so it is not the share of pink dots.
+          {report.illustrative ? ' Every figure here is from the illustrative example.' : ''}
+        </figcaption>
+      )}
+      {!compact && (s.positiveEvidence.length > 0 || s.negativeEvidence.length > 0) ? (
+        <div className="si-map-src">
+          {s.positiveEvidence.length > 0 ? <EvidenceRefs ids={s.positiveEvidence.slice(0, 6)} report={report} label="Sources of praise" /> : null}
+          {s.negativeEvidence.length > 0 ? <EvidenceRefs ids={s.negativeEvidence.slice(0, 6)} report={report} label="Sources of complaints" /> : null}
+        </div>
+      ) : null}
     </figure>
   );
 }
 
-/* ---------------- Competitors: perceptual map ---------------- */
+/* ---------------- Competitors: perceptual map (approved prototype) ---------------- */
 
-export function PerceptualMap({ report, compact = false }: { report: Report; compact?: boolean }) {
+/** Prototype geometry: left = 10 + 0.8 x visibility (%), top = 92 - 1.3 x (sentiment - 40) (%), bubble = 12 + 0.8 x opinions (px). */
+export function mapPosition(visibility: number, sentiment: number) {
+  const s = Math.max(sentiment, SENTIMENT_MIN);
+  return { left: 10 + visibility * 0.8, top: 92 - (s - SENTIMENT_MIN) * 1.3, below: sentiment < SENTIMENT_MIN };
+}
+
+export function PerceptualMap({ report, compact = false, page = false }: { report: Report; compact?: boolean; page?: boolean }) {
   const { points, unplaced } = perceptualMap(report);
   if (report.competitors.kind === 'recommended_brands') {
-    return <p className="si-empty">The brand was not recognised in this category, so brands are not placed against it. The recommended brands are listed below.</p>;
+    return <p className="si-empty">The brand was not recognised in this category, so brands are not placed against it.</p>;
   }
   if (points.length === 0) {
     return <p className="si-empty">No brand had both an AI visibility score and a sentiment score, so nothing can be placed on the map.</p>;
   }
-  const maxOp = Math.max(...points.map((p) => p.opinions), 1);
   return (
     <figure className="si-fig">
-      <div className={`si-pmap${compact ? ' compact' : ''}`}>
+      <div className={`pmap${page ? ' on-page' : ''}`}>
         <span className="mx" aria-hidden="true" />
         <span className="my" aria-hidden="true" />
-        <span className="qz tl">Liked, but unseen</span>
-        <span className="qz tr">Liked and recommended</span>
-        <span className="qz bl">Unseen and unloved</span>
-        <span className="qz br">Seen, not loved</span>
-        <span className="ax ax-x">Named by AI →</span>
-        <span className="ax ax-y">Liked by people →</span>
-        <ul className="si-pts" aria-label="Brands placed by AI visibility and audience sentiment">
-          {points.map((p) => {
-            const s = Math.round(14 + Math.sqrt(p.opinions / maxOp) * (compact ? 26 : 40));
-            return (
-              <li
-                key={p.name}
-                className={`pb${p.audited ? ' me' : ''}${p.visibility > 70 ? ' lft' : ''}`}
-                style={{ left: `${4 + p.visibility * 0.92}%`, top: `${96 - p.sentiment * 0.92}%` }}
-                tabIndex={0}
-                aria-label={`${p.name}: AI visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions`}
-              >
-                <i style={{ width: s, height: s }} aria-hidden="true" />
-                <span>{p.name}</span>
-                <em role="tooltip">
-                  AI visibility {p.visibility} · sentiment {p.sentiment} · {p.opinions} opinions
-                </em>
-              </li>
-            );
-          })}
-        </ul>
+        <span className="mlx">AI visibility 50</span>
+        <span className="mly">
+          Sentiment {SENTIMENT_MID} (scale {SENTIMENT_MIN} to 100)
+        </span>
+        <span className="qz" style={{ left: 14, top: 12 }}>
+          Liked, but unseen
+        </span>
+        <span className="qz" style={{ right: 14, top: 12, textAlign: 'right' }}>
+          Liked and recommended
+        </span>
+        <span className="qz" style={{ left: 14, bottom: 34 }}>
+          Unseen and unloved
+        </span>
+        <span className="qz" style={{ right: 14, bottom: 34, textAlign: 'right' }}>
+          Seen, not loved
+        </span>
+        <span className="ax" style={{ left: 14, bottom: 10 }}>
+          Named by AI →
+        </span>
+        <span className="ax" style={{ right: 14, bottom: 10 }}>
+          0 to 100
+        </span>
+        {points.map((p) => {
+          const pos = mapPosition(p.visibility, p.sentiment);
+          const size = 12 + p.opinions * 0.8;
+          return (
+            <span
+              key={p.name}
+              className={`pb${p.audited ? ' me' : ''}${p.visibility > 70 ? ' lft' : ''}`}
+              style={{ left: `${pos.left}%`, top: `${pos.top}%`, ['--s' as string]: `${size}px` }}
+              tabIndex={compact ? -1 : 0}
+              title={`${p.name}: AI visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
+              aria-label={`${p.name}: AI visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
+            >
+              <i style={{ width: size, height: size }} />
+              <span>
+                {p.name}
+                {pos.below ? ' (below 40)' : ''}
+              </span>
+            </span>
+          );
+        })}
       </div>
-      <figcaption className="si-key">
-        Two separate scores per brand on two axes, never combined. Right is named more by Gemini, up is liked more. Bubble size: opinions read.
-        {unplaced.length > 0 ? ` Not placed: ${unplaced.map((u) => u.name).join(', ')} (a score is missing).` : ''}
-      </figcaption>
-      {compact ? null : (
+      <p className="key">
+        Bubble size: opinions read. Midlines at AI visibility 50 and sentiment {SENTIMENT_MID}.
+        {unplaced.length > 0 ? ` ${unplaced.map((u) => u.name).join(', ')}: not placed, a score is missing.` : ''}
+        {report.illustrative ? ' Illustrative example.' : ''}
+      </p>
+      {compact || page ? null : (
         <div className="si-map-src">
           {points.map((p) =>
-            p.evidenceIds.length > 0 ? (
-              <EvidenceRefs key={p.name} ids={p.evidenceIds.slice(0, 5)} report={report} label={`${p.name} sources`} />
-            ) : (
-              <p key={p.name} className="ui mt-2 text-[0.88rem] text-ink-soft">
-                <span className="font-semibold text-ink">{p.name}: </span>sentiment from {p.opinions} opinions; sources are listed under Sources and methodology.
-              </p>
-            ),
+            p.evidenceIds.length > 0 ? <EvidenceRefs key={p.name} ids={p.evidenceIds.slice(0, 5)} report={report} label={`${p.name} sources`} /> : null,
           )}
           {unplaced.map((u) => (
             <p key={u.name} className="ui mt-2 text-[0.88rem] text-ink-soft">

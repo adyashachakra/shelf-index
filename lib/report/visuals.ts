@@ -36,14 +36,19 @@ export function shareOfVoice(report: Report): { rows: ShareRow[]; total: number;
   return { rows, total, counted: counted.size };
 }
 
+/**
+ * The engine's own sentiment classes (lib/scoring/perception.ts), unchanged:
+ * positive, mixed (both), negative, and neutral (neither positive nor negative).
+ * Positive, mixed and negative are counted in the perception score; neutral items are read but not counted.
+ */
 export interface OpinionSplit {
   positive: number;
-  /** Counted opinions that were mixed. Shown under the approved label "Neutral" (decision D10). */
-  neutral: number;
+  mixed: number;
   negative: number;
+  /** Counted in the score: positive + mixed + negative. */
   counted: number;
-  /** Mentions read that held no opinion either way. Not counted in the score. */
-  noOpinion: number;
+  /** Neither positive nor negative. Read, not counted in the score. */
+  neutral: number;
   sources: number;
   positiveEvidence: string[];
   negativeEvidence: string[];
@@ -54,10 +59,10 @@ export function opinionSplit(report: Report): OpinionSplit {
   const ids = (themes: { evidenceIds: string[] }[]) => [...new Set(themes.flatMap((t) => t.evidenceIds))];
   return {
     positive: raw.positive,
-    neutral: raw.mixed,
+    mixed: raw.mixed,
     negative: raw.negative,
     counted: raw.counted,
-    noOpinion: raw.neutral,
+    neutral: raw.neutral,
     sources: report.perception.detail.uniqueSources,
     positiveEvidence: ids(report.perception.praise),
     negativeEvidence: ids(report.perception.complaints),

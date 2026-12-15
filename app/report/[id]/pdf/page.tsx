@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PrintReport } from '@/components/report/PrintReport';
-import { PrintToolbar } from '@/components/report/PrintToolbar';
+import { ReportDocument } from '@/components/report/ReportDocument';
 import { loadReport } from '@/lib/cache/reports';
 import { isValidAuditId } from '@/lib/validation/input';
 
@@ -31,9 +30,6 @@ export default async function ReportPdfPage({ params, searchParams }: { params: 
   }
   if (!report) notFound();
   return (
-    <>
-      <PrintToolbar backHref={`/report/${id}`} auto={print === '1'} />
-      <PrintReport report={report} />
-    </>
+    <ReportDocument report={report} backHref={`/report/${id}`} auto={print === '1'} />
   );
 }

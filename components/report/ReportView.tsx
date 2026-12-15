@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { audienceHeadline, competitiveHeadline, shareHeadline } from '@/lib/report/pages';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
 import { Status } from '../site/Status';
@@ -13,10 +14,11 @@ import { Discoverability, type DiscoverabilityItem } from './Discoverability';
 import { Disconnect } from './Disconnect';
 import { FixList } from './FixList';
 import { ModuleTabs } from './ModuleTabs';
+import { NamedByAi, type NamedRow } from './NamedByAi';
 import { formatDateTime } from './parts';
 import { ScoreCards } from './ScoreCards';
 import { SourcesAndMethod } from './SourcesAndMethod';
-import { Box, DataTag, OpinionCircles, PerceptualMap, ShareOfVoice } from './visuals';
+import { Box, DataTag, OpinionUnits, PerceptualMap, ShareOfVoice } from './visuals';
 
 function Banners({ report }: { report: Report }) {
   return (
@@ -132,7 +134,7 @@ function Overview({ report }: { report: Report }) {
           </p>
         </Box>
         <Box className="s5" title="What counted opinions say" tag={<DataTag report={report} />}>
-          <OpinionCircles report={report} compact />
+          <OpinionUnits report={report} compact />
           <p className="si-key">
             <a href="#audience">Open Audience</a>
           </p>
@@ -230,11 +232,25 @@ function Planned({ title, text, rows }: { title: string; text: string; rows: str
 }
 
 export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: string }) {
+  const readerHref = pdfHref?.replace(/\?print=1$/, '');
   const pdf = pdfHref ? (
-    <a href={pdfHref} className="btn btn-sm" target="_blank" rel="noopener">
-      Download PDF <span aria-hidden="true">↓</span>
-    </a>
+    <>
+      <a href={readerHref} className="si-report-link">
+        Report, 12 pages
+      </a>
+      <a href={pdfHref} className="btn btn-sm" target="_blank" rel="noopener">
+        Download PDF <span aria-hidden="true">↓</span>
+      </a>
+    </>
   ) : null;
+  const namedRows: NamedRow[] = report.competitors.rows.map((r) => ({
+    name: r.name,
+    audited: r.isAuditedBrand,
+    visibility: r.visibility.status === 'scored' ? r.visibility.score : null,
+    sentiment: r.sentiment.status === 'scored' ? r.sentiment.score : null,
+    visibilityNote: r.visibility.status === 'scored' ? undefined : r.visibility.reason,
+    sentimentNote: r.sentiment.status === 'scored' ? undefined : 'reason' in r.sentiment ? r.sentiment.reason : undefined,
+  }));
 
   const tabs = [
     { id: 'overview', label: 'Overview', node: <Overview report={report} /> },
@@ -243,7 +259,7 @@ export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: stri
       label: 'AI visibility',
       node: (
         <>
-          <ModuleHead cap="AI visibility" title="Who Gemini recommends" em={`when shoppers ask about ${report.category.label.toLowerCase()}`} status={<Status kind="part" note="Gemini only" />} />
+          <ModuleHead cap="AI visibility" title={`${shareHeadline(report)}.`} em={`Who Gemini recommends when shoppers ask about ${report.category.label.toLowerCase()}.`} status={<Status kind="part" note="Gemini only" />} />
           <Box title="Share of voice" tag={<DataTag report={report} />}>
             <ShareOfVoice report={report} />
           </Box>
@@ -275,9 +291,9 @@ export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: stri
       label: 'Audience',
       node: (
         <>
-          <ModuleHead cap="Audience" title="What people say" em="in reviews, Reddit and YouTube" status={<Status kind="live" />} />
-          <Box title="Positive, neutral and negative opinions" tag={<DataTag report={report} />}>
-            <OpinionCircles report={report} />
+          <ModuleHead cap="Audience" title={`${audienceHeadline(report)}.`} em="What people say in reviews, Reddit and YouTube." status={<Status kind="live" />} />
+          <Box title={`What ${opinionSplit(report).counted} opinions say`} tag={<DataTag report={report} />}>
+            <OpinionUnits report={report} />
           </Box>
           <AudiencePerception report={report} />
         </>
@@ -288,10 +304,17 @@ export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: stri
       label: 'Competitors',
       node: (
         <>
-          <ModuleHead cap="Competitors" title="Seen by AI" em="against liked by people" status={<Status kind="live" />} />
-          <Box title="Perceptual map" tag={<DataTag report={report} />}>
-            <PerceptualMap report={report} />
-          </Box>
+          <ModuleHead cap="Competitors" title={`${competitiveHeadline(report)}.`} em="Seen by AI against liked by people." status={<Status kind="live" />} />
+          {report.competitors.kind === 'recommended_brands' ? null : (
+            <div className="si-grid12">
+              <div className="si-box s5">
+                <NamedByAi rows={namedRows} />
+              </div>
+              <Box className="s7" title="Perceptual map" tag={<DataTag report={report} />}>
+                <PerceptualMap report={report} />
+              </Box>
+            </div>
+          )}
           <CompetitorComparison report={report} />
         </>
       ),
