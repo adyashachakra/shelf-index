@@ -107,7 +107,14 @@ function metricText(m: Metric): string {
   return m.status === 'scored' ? String(m.score) : 'n/a';
 }
 
-export function buildReportPages(report: Report): { pages: ReactNode[]; appendix: ReactNode } {
+export interface AppendixItem {
+  key: string;
+  /** A section label, kept on the same sheet as the item after it. */
+  heading?: boolean;
+  node: ReactNode;
+}
+
+export function buildReportPages(report: Report): { pages: ReactNode[]; appendix: AppendixItem[] } {
   const c = new Cites(report);
   const pages: ReactNode[] = [];
   const v = report.visibility.detail;
@@ -715,75 +722,83 @@ export function buildReportPages(report: Report): { pages: ReactNode[]; appendix
         <p className="k">Planned, not in this report</p>
         <p>Search and SEO; other AI assistants; history between audits; a measured re-audit check and dependencies for each fix.</p>
         <p className="k">Citations</p>
-        <p className="cite">{c.list.length} sources are numbered through this report and listed in full, with links, in the evidence appendix that follows.</p>
+        <p>{c.list.length} sources are numbered through this report and listed in full, with links, in the evidence appendix that follows.</p>
       </Page>,
     );
   }
 
-  /* Evidence appendix */
+  /* Evidence appendix: one item per source, fix or answer. The reader lays the items out on whole
+     A4 sheets (AppendixPages), moving an item that does not fit to the next sheet, never splitting it. */
   const answers = report.answers.filter((a) => a.status === 'answered' && a.answer);
-  const appendix = (
-    <article className="page apx" id="appendix" aria-label="Evidence appendix">
-      <div className="rh">
-        <span>Shelf Index, {report.brand}</span>
-        <span>Evidence appendix</span>
-      </div>
-      <p className="k">Evidence appendix</p>
-      <h2>Sources behind every finding</h2>
-      <ol className="apx-list">
-        {c.list.map((x) => (
-          <li key={x.n} id={`cite-${x.n}`}>
-            <span className="apx-n">{x.n}</span>
-            <span>
-              {x.label}
-              {x.detail ? <span className="g">. {short(x.detail, 160)}</span> : null}
-              {x.url ? (
-                <span className="apx-url">
-                  {' '}
-                  {report.illustrative ? `${x.url} (example address)` : <a href={x.url}>{x.url}</a>}
-                </span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {gaps.length > 9 ? (
-        <>
-          <p className="k">Buyer questions not shown on page 8</p>
-          <ul className="cl">
-            {gaps.slice(9).map((g) => (
-              <li key={g.item.id}>
-                {g.item.text}: {g.state === 'answered' ? 'answered' : g.state === 'partial' ? 'touched on' : g.state === 'missing' ? 'not found' : 'could not judge'}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <p className="k">Recommendations in full</p>
-      <ol className="cl">
-        {fixes.map((f) => (
-          <li key={f.action}>
-            <b>{f.action}</b> {f.why} <span className="g">Hypothesis: {f.expectedImpact} Rests on: {f.evidenceBase}.</span>
-          </li>
-        ))}
-      </ol>
-      <p className="k">Gemini&apos;s answers, as saved</p>
-      {answers.map((a) => (
-        <div className="apx-ans" key={a.id}>
-          <b>
-            {a.id}. {a.question}
-          </b>
-          <p>{a.answer}</p>
+  const appendix: AppendixItem[] = [];
+  for (const x of c.list) {
+    appendix.push({
+      key: `c${x.n}`,
+      node: (
+        <div className="apx-row">
+          <span className="apx-n">{x.n}</span>
+          <span>
+            {x.label}
+            {x.detail ? <span className="g">. {short(x.detail, 160)}</span> : null}
+            {x.url ? (
+              <span className="apx-url">
+                {' '}
+                {report.illustrative ? `${x.url} (example address)` : <a href={x.url}>{x.url}</a>}
+              </span>
+            ) : null}
+          </span>
         </div>
-      ))}
-      <div className="rf">
-        <span>
-          Report {report.id.slice(0, 8)}, kept until {keptUntil(report)}
-        </span>
-        <span>Appendix</span>
-      </div>
-    </article>
-  );
+      ),
+    });
+  }
+  if (gaps.length > 9) {
+    appendix.push({ key: 'h-gaps', heading: true, node: <p className="k">Buyer questions not shown on page 8</p> });
+    for (const g of gaps.slice(9)) {
+      appendix.push({
+        key: `g-${g.item.id}`,
+        node: (
+          <p className="apx-line">
+            {g.item.text}: {g.state === 'answered' ? 'answered' : g.state === 'partial' ? 'touched on' : g.state === 'missing' ? 'not found' : 'could not judge'}
+          </p>
+        ),
+      });
+    }
+  }
+  if (fixes.length > 0) {
+    appendix.push({ key: 'h-fixes', heading: true, node: <p className="k">Recommendations in full</p> });
+    fixes.forEach((f, i) => {
+      appendix.push({
+        key: `f-${i}`,
+        node: (
+          <div className="apx-ans">
+            <b>
+              {i + 1}. {f.action}
+            </b>
+            <p>{f.why}</p>
+            <p className="g">
+              Hypothesis: {f.expectedImpact} Priority {f.priority} of 5, {f.effort.toLowerCase()} effort. Rests on: {f.evidenceBase}.
+            </p>
+          </div>
+        ),
+      });
+    });
+  }
+  if (answers.length > 0) {
+    appendix.push({ key: 'h-answers', heading: true, node: <p className="k">Gemini&apos;s answers, as saved</p> });
+    for (const a of answers) {
+      appendix.push({
+        key: `a-${a.id}`,
+        node: (
+          <div className="apx-ans">
+            <b>
+              {a.id}. {a.question}
+            </b>
+            <p>{a.answer}</p>
+          </div>
+        ),
+      });
+    }
+  }
 
   return { pages, appendix };
 }

@@ -2,26 +2,47 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { AppendixPages } from './AppendixPages';
+import type { AppendixItem } from './ReportPages';
 
 /**
  * The approved prototype's report reader: page thumbnails, previous and next, one page or all pages,
  * and Download PDF. Every page stays in the document; printing (Save as PDF) always prints all twelve
  * pages and the evidence appendix, whatever is on screen.
  */
-export function ReportReader({ titles, pages, appendix, backHref, auto }: { titles: readonly string[]; pages: ReactNode[]; appendix: ReactNode; backHref: string; auto: boolean }) {
+export function ReportReader({
+  titles,
+  pages,
+  appendix,
+  brand,
+  footer,
+  backHref,
+  auto,
+}: {
+  titles: readonly string[];
+  pages: ReactNode[];
+  appendix: AppendixItem[];
+  brand: string;
+  footer: string;
+  backHref: string;
+  auto: boolean;
+}) {
   const [pg, setPg] = useState(0);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (!auto) return;
     let done = false;
+    // Print only once the fonts are in and the appendix has been laid out on its sheets.
     const go = () => {
-      if (done) return;
+      if (done || document.documentElement.dataset.apxReady !== '1') return;
       done = true;
       window.setTimeout(() => window.print(), 300);
     };
+    window.addEventListener('si:apx-ready', go);
     if (document.fonts?.ready) void document.fonts.ready.then(go);
     else go();
+    return () => window.removeEventListener('si:apx-ready', go);
   }, [auto]);
 
   useEffect(() => {
@@ -93,7 +114,7 @@ export function ReportReader({ titles, pages, appendix, backHref, auto }: { titl
             {p}
           </div>
         ))}
-        <div className={`pgw apxw${all || pg === count - 1 ? ' show' : ''}`}>{appendix}</div>
+        <AppendixPages items={appendix} brand={brand} footer={footer} show={all || pg === count - 1} />
       </div>
     </div>
   );

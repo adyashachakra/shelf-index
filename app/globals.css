@@ -983,27 +983,39 @@ body:has(.si-print) .si-skip { display: none; }
 .cvstack i:nth-child(2) { background: #ffceeb; transform: translate(3cqi, -2.5cqi); }
 .cvstack i:nth-child(3) { background: #1d1d1d; }
 
-/* Evidence appendix: same page design, flows over as many sheets as the sources need */
-.page.apx { aspect-ratio: auto; min-height: calc(100cqi * 297 / 210); overflow: visible; }
-.page.apx .rf { position: static; margin-top: auto; }
-.apx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9cqi; }
-.apx-list li { display: grid; grid-template-columns: 4cqi 1fr; gap: 1cqi; font-size: max(1.5cqi, 8px); overflow-wrap: anywhere; }
+/* Evidence appendix: the same page as the report, one fixed sheet each (AppendixPages lays items out per sheet). */
+.page.apx .apx-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.1cqi; overflow: hidden; }
+.page.apx.grow { aspect-ratio: auto; min-height: calc(100cqi * 297 / 210); overflow: visible; }
+.page.apx.grow .apx-body { overflow: visible; flex: none; }
+.page.apx.grow .rf { position: static; margin-top: auto; }
+.apx-row { display: grid; grid-template-columns: 4cqi 1fr; gap: 1cqi; font-size: max(1.5cqi, 8px); line-height: 1.4; overflow-wrap: anywhere; }
 .apx-n { color: var(--clay); }
 .apx-url { color: var(--g); }
+.apx-line { font-size: max(1.5cqi, 8px); }
 .apx-ans { display: grid; gap: 0.6cqi; font-size: max(1.5cqi, 8px); padding: 1cqi 0; border-bottom: 1px solid var(--line); }
 .apx-ans b { font-weight: 500; }
+.apx-ans p { margin: 0; }
+.apx-item > .k { margin-top: 1.5cqi; }
+/* The hidden sheet used to measure appendix items, at the printed page width (A4 less the 8 mm frame). */
+.apx-measure { position: absolute; left: -100000px; top: 0; width: 194mm; visibility: hidden; pointer-events: none; }
+.si-rp .apx-measure .pgw { display: block; max-width: none; }
 
 @media print {
   @page { size: A4; margin: 0; }
-  html, body { background: #fafaf8 !important; }
-  .si-print { background: none; min-height: 0; }
+  html, body { background: #262626 !important; }
+  .si-print { background: #262626; min-height: 0; }
   .si-rp { display: block; }
   .si-rp .reader { display: block; padding: 0; }
-  .si-rp .pgw, .si-rp .pgw.show { display: block !important; width: 210mm; max-width: none; margin: 0; }
-  .page { box-shadow: none; break-after: page; page-break-after: always; }
-  .si-rp .pgw:last-child .page { break-after: auto; page-break-after: auto; }
-  .page.apx .apx-list li, .page.apx .apx-ans { break-inside: avoid; }
-  .page.apx .rf { display: none; }
+  .apx-measure { display: none !important; }
+  /* Each sheet: the page panel inside the prototype reader's charcoal frame, as on screen. */
+  .si-rp .pgw, .si-rp .pgw.show {
+    display: flex !important; align-items: center; justify-content: center;
+    width: 210mm; height: 297mm; max-width: none; margin: 0; padding: 8mm; box-sizing: border-box;
+    background: #262626; break-after: page; page-break-after: always; break-inside: avoid; overflow: hidden;
+  }
+  .si-rp .reader > .pgw:last-child { break-after: auto; page-break-after: auto; }
+  .si-rp .pgw .page { width: 100%; flex: none; }
+  .si-rp .pgw:has(.page.grow) { height: auto; min-height: 297mm; overflow: visible; }
   .si-report .si-module { display: block !important; }
 }
 /* Narrow screens: the page keeps its design but grows with its text instead of clipping. Print is unaffected. */
