@@ -30,57 +30,136 @@ function ShareBar({ compact }: { compact?: boolean }) {
   );
 }
 
+const NAMED = EXAMPLE.questions.find((q) => q.answered && q.brands.includes('Your brand') && q.brands[0] !== 'Your brand') ?? EXAMPLE.questions[0];
+const SPLIT_TOTAL = EXAMPLE.split.positive + EXAMPLE.split.neutral + EXAMPLE.split.negative;
+
+/**
+ * The hero walks through one audit, card by card, so a first-time visitor sees what Shelf Index does:
+ * the brand and category in, the shopper questions asked, who Gemini names, what people say, the brand's
+ * own site, and where the brand sits among its competitors. Figures are the illustrative example's;
+ * brands are shown by role.
+ */
 const CARDS: Card[] = [
   {
-    label: 'Gemini answer',
+    label: '1 · The audit',
     kind: 'ink',
     body: (
       <>
-        <p className="sg">{EXAMPLE.firstAnswer.question}</p>
-        <ol>
-          {EXAMPLE.firstAnswer.brands.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ol>
-        <p className="sm2">{EXAMPLE.brand} not named</p>
+        <dl className="si-sc-dl">
+          <div>
+            <dt>Brand</dt>
+            <dd>Your brand</dd>
+          </div>
+          <div>
+            <dt>Category</dt>
+            <dd>Skincare &amp; Beauty</dd>
+          </div>
+          <div>
+            <dt>Competitors</dt>
+            <dd>{EXAMPLE.rivals} named by Gemini</dd>
+          </div>
+          <div>
+            <dt>Shopper questions</dt>
+            <dd>{EXAMPLE.questions.length}, never naming the brand</dd>
+          </div>
+        </dl>
+        <p className="sm2">One audit, five sources, a few minutes</p>
       </>
     ),
   },
   {
-    label: 'AI visibility',
-    kind: 'orange',
-    body: (
-      <>
-        <b className="sn2">{EXAMPLE.visibility ?? '–'}</b>
-        <p>
-          Named in {EXAMPLE.appearances} of {EXAMPLE.counted} counted answers
-        </p>
-      </>
-    ),
-  },
-  { label: 'Share of voice', kind: 'dark', body: (<><p className="sg">Who gets the mentions</p><ShareBar compact /></>) },
-  {
-    label: 'Perception',
+    label: '2 · Shopper questions',
     kind: 'pink',
     body: (
       <>
-        <b className="sn2">{EXAMPLE.perception ?? '–'}</b>
-        <p>
-          {EXAMPLE.opinions} counted opinions, {EXAMPLE.sources} sources
-        </p>
+        <p className="sg">Gemini is asked what shoppers ask</p>
+        <ul className="si-sc-qs">
+          {EXAMPLE.questions.slice(1, 4).map((q) => (
+            <li key={q.id}>“{q.question}”</li>
+          ))}
+        </ul>
       </>
     ),
   },
-  { label: 'Unavailable', kind: 'hatch', body: (<><b className="sq2">0 found</b><p>An empty source is shown as unavailable, never as negative</p></>) },
   {
-    label: 'Content gap',
+    label: '3 · Who gets named',
+    kind: 'dark',
+    body: (
+      <>
+        <p className="sg">“{NAMED.question}”</p>
+        <ol>
+          {NAMED.brands.slice(0, 3).map((b) => (
+            <li key={b} className={b === 'Your brand' ? 'me' : ''}>
+              {b}
+            </li>
+          ))}
+        </ol>
+        <p className="sm2">{NAMED.brands.includes('Your brand') ? (NAMED.brands[0] === 'Your brand' ? 'Named first' : 'Named, but not first') : 'Your brand not named'}</p>
+      </>
+    ),
+  },
+  {
+    label: '4 · Share of voice',
+    kind: 'orange',
+    body: (
+      <>
+        <p className="sg">Your brand gets {EXAMPLE.share.find((x) => x.audited)?.pct ?? 0}% of the recommendations</p>
+        <ShareBar compact />
+      </>
+    ),
+  },
+  {
+    label: '5 · What people say',
     kind: 'paper',
     body: (
       <>
-        <b className="sn2">{EXAMPLE.gap ?? '–'}</b>
-        <p>
-          {EXAMPLE.gapMissing} of {EXAMPLE.gapItems} buyer questions not found in {EXAMPLE.pagesRead} pages
-        </p>
+        <p className="sg">{SPLIT_TOTAL} counted opinions from reviews, Reddit and YouTube</p>
+        <div className="si-sc-circles" aria-hidden="true">
+          {(
+            [
+              ['pos', 'Positive', EXAMPLE.split.positive],
+              ['neu', 'Neutral', EXAMPLE.split.neutral],
+              ['neg', 'Negative', EXAMPLE.split.negative],
+            ] as const
+          ).map(([k, l, n]) => (
+            <span key={k} className={`c-${k}`}>
+              <i style={{ width: 18 + Math.sqrt(n / SPLIT_TOTAL) * 70, height: 18 + Math.sqrt(n / SPLIT_TOTAL) * 70 }} />
+              <b>{n}</b>
+              {l}
+            </span>
+          ))}
+        </div>
+      </>
+    ),
+  },
+  {
+    label: '6 · Your own site',
+    kind: 'hatch',
+    body: (
+      <>
+        <b className="sq2">
+          {EXAMPLE.gapMissing} of {EXAMPLE.gapItems}
+        </b>
+        <p>buyer questions not answered in the {EXAMPLE.pagesRead} pages read from your site</p>
+      </>
+    ),
+  },
+  {
+    label: '7 · Against competitors',
+    kind: 'dark',
+    body: (
+      <>
+        <p className="sg">Liked by people, but seen less by AI</p>
+        <div className="si-sc-map" aria-hidden="true">
+          <span className="ax-x">Named by AI →</span>
+          <span className="ax-y">Liked →</span>
+          {EXAMPLE.map.map((p) => (
+            <span key={p.name} className={p.audited ? 'me' : ''} style={{ left: `${6 + p.x * 0.86}%`, top: `${90 - p.y * 0.8}%` }}>
+              <i />
+              {p.name}
+            </span>
+          ))}
+        </div>
       </>
     ),
   },
@@ -208,7 +287,7 @@ export function CardSwap() {
         <span className="pk" aria-live="polite">
           {frontLabel}
         </span>
-        <span className="g">Example data. Click or fling the front card</span>
+        <span className="g">Illustrative example, brands shown by role. Click or fling the front card</span>
         <button type="button" className="tlk" aria-pressed={auto} onClick={() => setAuto((a) => !a)}>
           Auto: {auto ? 'on' : 'off'}
         </button>

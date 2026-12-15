@@ -5,6 +5,7 @@ export const NAV_LINKS = [
   { href: '/#modules', label: 'Product' },
   { href: '/#method', label: 'Method' },
   { href: '/example', label: 'Sample report' },
+  { href: '/history', label: 'My audits' },
 ] as const;
 
 export function SiteHeader() {

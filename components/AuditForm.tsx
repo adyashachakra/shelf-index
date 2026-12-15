@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { BRAND_MAX_LENGTH, CATEGORIES, CUSTOM_CATEGORY_MAX_LENGTH } from '@/lib/categories';
+import { BRAND_MAX_LENGTH, CATEGORIES, COVERAGE_TEXT, CUSTOM_CATEGORY_MAX_LENGTH, getCategory } from '@/lib/categories';
+import { rememberAudit } from '@/lib/history';
 import { reviewAuditDetails } from '@/lib/form-review';
 import type { StartResponse } from '@/lib/types';
 
@@ -56,6 +57,8 @@ export function AuditForm() {
         setBusy(false);
         return;
       }
+      // Kept on this device only, so the visitor can find the report again under "My audits".
+      rememberAudit({ id: result.id, brand: brand.trim(), category: categoryName });
       // A cached audit opens as a finished report; a new or running one opens its progress page.
       router.push(result.status === 'cached' ? `/report/${result.id}` : `/audit/${result.id}`);
     } catch {
@@ -94,7 +97,11 @@ export function AuditForm() {
         </label>
         <label className="si-label">
           Category
-          <select className={inputClass} name="category" value={category} disabled={reviewing} required onChange={(event) => setCategory(event.target.value)}>
+          <select className={inputClass} name="category" value={category} disabled={reviewing} required onChange={(event) => {
+              setCategory(event.target.value);
+              // Lets the question explorer on the same page show this category's questions.
+              window.dispatchEvent(new CustomEvent('si:category', { detail: event.target.value }));
+            }}>
             <option value="" disabled>
               Choose a category
             </option>
@@ -106,6 +113,12 @@ export function AuditForm() {
           </select>
         </label>
       </div>
+
+      {getCategory(category) ? (
+        <p className="si-coverage" aria-live="polite">
+          <b>{COVERAGE_TEXT[getCategory(category)!.coverage].label}.</b> {COVERAGE_TEXT[getCategory(category)!.coverage].detail}
+        </p>
+      ) : null}
 
       {category === 'other' ? (
         <label className="si-label mt-6">

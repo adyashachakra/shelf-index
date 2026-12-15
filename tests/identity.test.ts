@@ -537,7 +537,7 @@ test('the form: no category is preselected, and nothing can be reviewed without 
 });
 
 test('the form: the review step names the brand and the category exactly as chosen', () => {
-  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Clothing and fashion' });
+  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Fashion & Apparel' });
   assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'skincare', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Skincare' });
   assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'other', customCategory: 'running shoes' }), { ok: true, brand: 'COS', categoryName: 'running shoes' });
 });

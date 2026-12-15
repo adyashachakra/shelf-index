@@ -6,7 +6,6 @@ import { EXAMPLE } from '@/components/site/landing-data';
 import { ModuleRows, type ModuleRow } from '@/components/site/ModuleRows';
 import { QuestionExplorer } from '@/components/site/QuestionExplorer';
 import { ScrollLit } from '@/components/site/ScrollLit';
-import { Status } from '@/components/site/Status';
 
 const ROWS: ModuleRow[] = [
   {
@@ -112,7 +111,7 @@ export default function HomePage() {
               Example report
             </Link>
           </div>
-          <p className="g small">Free, no sign-up. The cards show the illustrative example, {EXAMPLE.brand}.</p>
+          <p className="g small">Free, no sign-up. The cards walk through one illustrative audit.</p>
         </div>
         <CardSwap />
       </section>
@@ -140,10 +139,10 @@ export default function HomePage() {
       <section className="si-play" aria-labelledby="play-h">
         <div className="si-sh si-wrap">
           <h2 id="play-h" className="si-h2">
-            Pick a question, see who gets named
+            Pick a category, see what shoppers ask
           </h2>
           <p className="g">
-            Answers from the example report. <Status kind="illus" />
+            Question themes per category. The only answers shown are from the illustrative example, and say so.
           </p>
         </div>
         <QuestionExplorer />

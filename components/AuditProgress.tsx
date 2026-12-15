@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { rememberAudit } from '@/lib/history';
 import type { JobSnapshot } from '@/lib/types';
 
 function sleep(ms: number): Promise<void> {
@@ -24,6 +25,7 @@ export function AuditProgress({ id }: { id: string }) {
   const [view, setView] = useState<ViewState>({ kind: 'loading' });
   const [countdown, setCountdown] = useState(0);
   const latest = useRef<JobSnapshot | null>(null);
+  const remembered = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +61,10 @@ export function AuditProgress({ id }: { id: string }) {
         }
         if (cancelled) return;
         latest.current = snapshot;
+        if (!remembered.current) {
+          remembered.current = true;
+          rememberAudit({ id, brand: snapshot.brand, category: snapshot.categoryLabel });
+        }
         setView({ kind: 'ready', snapshot });
         if (snapshot.status === 'complete') {
           router.replace(`/report/${id}`);
