@@ -48,7 +48,7 @@ const CARDS: Card[] = [
         <dl className="si-sc-dl">
           <div>
             <dt>Brand</dt>
-            <dd>Your brand</dd>
+            <dd>Your brand (audited)</dd>
           </div>
           <div>
             <dt>Category</dt>
@@ -56,7 +56,7 @@ const CARDS: Card[] = [
           </div>
           <div>
             <dt>Competitors</dt>
-            <dd>{EXAMPLE.rivals} named by Gemini</dd>
+            <dd>{EXAMPLE.rivals} rivals named instead</dd>
           </div>
           <div>
             <dt>Shopper questions</dt>

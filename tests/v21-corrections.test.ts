@@ -136,3 +136,13 @@ test('report pages: citations are numbered once, in first-use order, and unknown
   assert.equal(c.ev('nope'), null);
   assert.equal(c.list.length, 2);
 });
+
+test('written categories pass their shopper themes into the question prompt; typed-in categories do not', async () => {
+  const { generateQuestionsPrompt } = await import('../lib/audit/prompts');
+  const { CATEGORIES } = await import('../lib/categories');
+  const auto = CATEGORIES.find((c) => c.id === 'automotive')!;
+  const withHints = generateQuestionsPrompt(auto.label, { themes: auto.themes, examples: auto.examples });
+  for (const t of auto.themes) assert.ok(withHints.user.includes(t), `theme "${t}" reaches the prompt`);
+  assert.ok(withHints.user.includes(JSON.stringify(auto.label)));
+  assert.equal(generateQuestionsPrompt('Pet hammocks').user, 'Category: "Pet hammocks"');
+});
