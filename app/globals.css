@@ -393,7 +393,7 @@ h3 {
   .si-page p, .si-page li { color: var(--color-ink-soft); }
 
   /* Nav */
-  .si-nav { position: sticky; top: 0; z-index: 30; background: rgba(29, 29, 29, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .si-nav { position: sticky; top: 0; z-index: 60; background: #1d1d1d; }
   .si-nav-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
   .si-wm { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; color: var(--color-ink); justify-self: start; }
   .si-wm:hover { color: var(--color-ink); }
