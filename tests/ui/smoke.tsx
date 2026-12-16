@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EvidenceRefs } from '@/components/report/parts';
 import { ReportView } from '@/components/report/ReportView';
+import { ReportDocument } from '@/components/report/ReportDocument';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import type { Report, SetAsideEvidence } from '@/lib/types';
 
@@ -24,7 +25,7 @@ function page(name: string, body: ReactElement): string {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="stylesheet" href="app.css" />
         {/* In the real site next/font sets these variables. Here the fonts fall back to system ones. */}
-        <style>{':root{--font-archivo:"Archivo";--font-source-serif:"Source Serif 4"}'}</style>
+        <style>{':root{--font-inter-tight:"Inter Tight"}'}</style>
       </head>
       <body className="min-h-screen antialiased">
         <SiteHeader />
@@ -189,6 +190,17 @@ const explicitExclusion: Report = {
     },
   },
 };
+// A report with long texts and many items: every one of the 12 pages must still fit its sheet (checked in a browser by
+// tests/ui/pages-fit.py when that is run; here the render itself must not throw).
+const long = (t: string) => `${t} ${'with a much longer explanation that keeps going to test how the page copes with real model output '.repeat(3)}`;
+const stress: Report = {
+  ...current,
+  contentGap: { ...current.contentGap, detail: { ...current.contentGap.detail, checklist: [...current.contentGap.detail.checklist, ...current.contentGap.detail.checklist.map((c) => ({ ...c, id: `${c.id}x`, text: long(c.text) }))] } },
+  fixes: [...current.fixes, ...current.fixes].map((f, i) => ({ ...f, action: long(f.action), why: long(f.why), expectedImpact: long(f.expectedImpact), priority: (i % 5) + 1 })),
+  disconnect: { ...current.disconnect, disagreements: [...current.disconnect.disagreements, ...current.disconnect.disagreements].map((d) => ({ ...d, title: long(d.title).slice(0, 140), implication: long(d.implication) })) },
+  perception: { ...current.perception, concerns: [...current.perception.concerns, ...current.perception.concerns.map((c) => ({ ...c, id: `${c.id}x`, label: long(c.label) }))] },
+};
+
 const checks: [string, string, string[]][] = [
   ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra']],
   ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy']],
@@ -209,6 +221,9 @@ const checks: [string, string, string[]][] = [
   ['notice-none', page('notice-none', <ReportView report={noticeNone} />), ['Single-audit estimate']],
   ['explicit-exclusion', page('explicit-exclusion', <ReportView report={explicitExclusion} />), ['northmere-skin.example states: &quot;We do not make anti-aging treatments.&quot;', 'explicitly states that the brand does not offer that kind of product', 'Gemini judged this question outside the brand&#x27;s range, but the brand&#x27;s site does not state this', 'For 1 more, Gemini judged the question outside the brand&#x27;s range']],
   ['variance', page('variance', <ReportView report={current} />), ['so the evidence behind a score can differ from one run to the next', 'A difference between two audits, even a large one, does not on its own show that the brand has changed.', 'Everything below is what this particular audit actually did.', 'Not found in the pages read', 'were not found in the']],
+  ['report-pages', page('report-pages', <ReportDocument report={EXAMPLE_REPORT} backHref="/example" auto={false} />), ['Executive summary', 'Where the brand stands today', 'The buying situations, and who owns them', 'Evidence appendix', '/ 12', 'Designed and directed by Adyasha Chakra']],
+  ['report-pages-empty', page('report-pages-empty', <ReportDocument report={empty} backHref="/" auto={false} />), ['Evidence appendix', 'Executive summary']],
+  ['report-pages-stress', page('report-pages-stress', <ReportDocument report={stress} backHref="/" auto={false} />), ['Evidence appendix', 'Recommendations in full']],
 ];
 
 // Optional: a report produced by the engine in tests/pipeline.test.ts (run with SI_DUMP_REPORT set),

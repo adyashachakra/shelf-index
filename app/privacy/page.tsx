@@ -15,8 +15,8 @@ function External({ href, children }: { href: string; children: string }) {
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 pb-10 pt-12 sm:px-8">
-      <h1 className="text-4xl font-bold sm:text-5xl">Privacy and data</h1>
+    <div className="si-wrap si-page">
+      <h1 className="si-h1">Privacy and data</h1>
       <p className="mt-5 text-[1.15rem] leading-snug">
         Shelf Index analyses public information about brands. It has no accounts, no ads, no payments and no tracking
         cookies. This page says plainly what happens to what you type.

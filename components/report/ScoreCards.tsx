@@ -6,8 +6,8 @@ import { ConfidenceTag, MetricValue } from './parts';
 function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: string; metric: Metric; reading: string; basis: string; footnote: string; note?: string }) {
   const scored = metric.status === 'scored';
   return (
-    <div className={`shelf flex flex-col bg-surface p-5 ${scored ? '' : 'no-data'}`}>
-      <h3 className="text-[1.05rem] font-semibold md:min-h-[2.6rem]">{name}</h3>
+    <div className={`si-score-panel ${scored ? '' : 'no-data'}`}>
+      <h3 className="si-cap-h md:min-h-[2.6rem]">{name}</h3>
       <div className="mt-4 flex min-h-[5.5rem] items-end">
         <MetricValue metric={metric} size="lg" />
         {scored ? <span className="ui mb-2 ml-2 text-ink-faint">/ 100</span> : null}
@@ -53,7 +53,7 @@ export function ScoreCards({ report }: { report: Report }) {
   const g = report.contentGap.detail;
   return (
     <div>
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="si-score-grid">
         <ScoreTag
           name="Gemini API recommendation visibility"
           metric={report.visibility.metric}

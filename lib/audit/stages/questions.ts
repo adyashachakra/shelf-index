@@ -6,7 +6,14 @@ import { brandKey, mentionsBrand } from '../../evidence/brand-match';
 import type { CategoryQuestion } from '../../types';
 import type { StageContext } from '../context';
 import { generateQuestionsPrompt } from '../prompts';
+import { CATEGORIES } from '../../categories';
 import { QUESTION_BANK, QUESTION_BANK_VERSION, templateQuestions } from '../questions';
+
+/** What shoppers weigh in a listed category, so written questions fit it. Typed-in categories get none. */
+function hintsFor(label: string) {
+  const c = CATEGORIES.find((x) => x.coverage === 'written' && x.label.toLowerCase() === label.toLowerCase());
+  return c ? { themes: c.themes, examples: c.examples } : undefined;
+}
 
 /** Stage 1: load the fixed question set for the category (or write one, once, for a typed-in category). */
 export async function runQuestions(ctx: StageContext): Promise<'done' | 'continue'> {
@@ -22,7 +29,7 @@ export async function runQuestions(ctx: StageContext): Promise<'done' | 'continu
     if (cached && cached.length >= 6) {
       questions = cached;
     } else {
-      const result = await ctx.gemini(generateQuestionsPrompt(meta.categoryLabel), 'questions');
+      const result = await ctx.gemini(generateQuestionsPrompt(meta.categoryLabel, hintsFor(meta.categoryLabel)), 'questions');
       const seen = new Set<string>();
       const generated: CategoryQuestion[] = [];
       for (const entry of result?.data.questions ?? []) {

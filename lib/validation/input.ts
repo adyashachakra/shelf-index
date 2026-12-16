@@ -58,13 +58,30 @@ export function validateAuditInput(body: unknown): InputResult {
   const category = getCategory(tidy(record.category));
   if (!category) return { ok: false, message: 'Choose a category.' };
 
-  if (category.id !== 'other') {
+  if (category.coverage === 'written') {
+    // A listed category without a curated question set runs through the typed-in category path:
+    // Gemini writes its questions once and they are cached under the category label (stages/questions.ts).
     return {
       ok: true,
       value: {
         brand,
         brandCasing,
-        categoryId: category.id,
+        categoryId: 'other',
+        categoryLabel: category.label,
+        categoryNoun: category.noun,
+        categoryPlural: category.plural,
+        cacheKey: `other:${brandKey(category.label)}:${brandKey(brand)}`,
+      },
+    };
+  }
+
+  if (category.coverage === 'fixed') {
+    return {
+      ok: true,
+      value: {
+        brand,
+        brandCasing,
+        categoryId: category.engine,
         categoryLabel: category.label,
         categoryNoun: category.noun,
         categoryPlural: category.plural,

@@ -7,7 +7,7 @@
 
 import type { CategoryId, CategoryQuestion } from '../types';
 
-export const QUESTION_BANK_VERSION = '2026-11-14';
+export const QUESTION_BANK_VERSION = '2026-12-15';
 
 type Bank = Record<Exclude<CategoryId, 'other'>, CategoryQuestion[]>;
 

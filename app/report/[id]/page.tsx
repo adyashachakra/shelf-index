@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ReportView } from '@/components/report/ReportView';
+import { RememberReport } from '@/components/site/RememberReport';
 import { getSnapshot } from '@/lib/audit/pipeline';
 import { KeyNamespaceError } from '@/lib/cache/keys';
 import { loadReport } from '@/lib/cache/reports';
@@ -34,8 +35,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   if (loaded.kind === 'missing') notFound();
   if (loaded.kind === 'misconfigured') {
     return (
-      <div className="mx-auto max-w-3xl px-5 pb-10 pt-12 sm:px-8">
-        <h1 className="text-3xl font-bold">Reports are unavailable on this deployment</h1>
+      <div className="si-wrap si-page">
+        <h1 className="si-h1">Reports are unavailable on this deployment</h1>
         <p className="mt-3">{USER_MESSAGES.keyNamespace}</p>
         <p className="mt-4">
           <Link href="/">Back to the start</Link>
@@ -45,8 +46,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   }
   if (loaded.kind === 'unavailable') {
     return (
-      <div className="mx-auto max-w-3xl px-5 pb-10 pt-12 sm:px-8">
-        <h1 className="text-3xl font-bold">The report store is not reachable right now</h1>
+      <div className="si-wrap si-page">
+        <h1 className="si-h1">The report store is not reachable right now</h1>
         <p className="mt-3">Please try again in a minute. Nothing has been lost.</p>
         <p className="mt-4">
           <Link href="/">Back to the start</Link>
@@ -54,5 +55,11 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       </div>
     );
   }
-  return <ReportView report={loaded.report} />;
+  const r = loaded.report;
+  return (
+    <>
+      <RememberReport id={r.id} brand={r.brand} category={r.category.label} createdAt={r.createdAt} />
+      <ReportView report={r} pdfHref={`/report/${r.id}/pdf?print=1`} />
+    </>
+  );
 }

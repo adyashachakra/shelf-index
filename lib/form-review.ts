@@ -21,7 +21,7 @@ export function reviewAuditDetails(fields: FormFields): ReviewResult {
   if (brand === '') return { ok: false, message: 'Enter a brand name.' };
   const chosen = CATEGORIES.find((c) => c.id === fields.category);
   if (!chosen) return { ok: false, message: 'Choose a category.' };
-  if (chosen.id === 'other') {
+  if (chosen.coverage === 'custom') {
     const custom = fields.customCategory.trim();
     if (custom === '') return { ok: false, message: 'Describe the category.' };
     return { ok: true, brand, categoryName: custom };

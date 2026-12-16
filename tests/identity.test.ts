@@ -273,7 +273,7 @@ test('COS in Skincare: the audit stops early as an identity failure, not as a fi
 
   assert.equal(last.status, 'identity_failed', 'a distinct status: not "complete" and not a generic failure');
   assert.ok(last.error?.startsWith('Brand not recognised in this category.'));
-  assert.ok(last.error?.includes('Gemini did not recognise COS in the Skincare category'));
+  assert.ok(last.error?.includes('Gemini did not recognise COS in the Skincare & Beauty category'));
   // It stopped before the expensive stages: one Gemini request (the description), one search (the website check).
   assert.equal(state.geminiCalls, 1);
   assert.equal(state.tavilyCalls, 1);
@@ -537,8 +537,8 @@ test('the form: no category is preselected, and nothing can be reviewed without 
 });
 
 test('the form: the review step names the brand and the category exactly as chosen', () => {
-  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Clothing and fashion' });
-  assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'skincare', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Skincare' });
+  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Fashion & Apparel' });
+  assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'skincare', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Skincare & Beauty' });
   assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'other', customCategory: 'running shoes' }), { ok: true, brand: 'COS', categoryName: 'running shoes' });
 });
 

@@ -30,6 +30,7 @@ declare module 'react' {
   export function useState<S>(initial: S | (() => S)): [S, (value: S | ((previous: S) => S)) => void];
   export function useEffect(effect: () => void | (() => void), deps?: readonly unknown[]): void;
   export function useRef<T>(initial: T): { current: T };
+  export function useCallback<T extends (...args: never[]) => unknown>(fn: T, deps: readonly unknown[]): T;
 }
 declare module 'react/jsx-runtime' {
   export const jsx: unknown;
