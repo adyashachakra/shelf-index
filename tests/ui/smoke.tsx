@@ -202,9 +202,9 @@ const stress: Report = {
 };
 
 const checks: [string, string, string[]][] = [
-  ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra']],
-  ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy']],
-  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not on its own show that the brand has changed', 'No market was specified for this audit. AI-generated responses may therefore reflect the models&#x27; default market assumptions.']],
+  ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra', '</b>Mixed</span>']],
+  ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy', 'My audits', 'local storage', 'not in a cookie']],
+  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', '<span>Medium confidence</span>', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not on its own show that the brand has changed', 'No market was specified for this audit. AI-generated responses may therefore reflect the models&#x27; default market assumptions.']],
   ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not found in the pages read', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
   ...fixtureChecks(),
   ['newrules', page('newrules', <ReportView report={withNewRules} />), ['suits a range of types', 'is not availability information', 'counts as touched on, not as a clear answer', 'It is shown as the brand', 'A named expert or organisation is quoted', 'Touched on \u2014 brand claim', 'does not independently establish that it is the best or a suitable choice', 'The pages read here are the brand', '1 customer or reviewer source (2 excerpts in total)']],
@@ -299,6 +299,10 @@ const mustNotContain: [string, string[]][] = [
   ['example', ['data-testid="audit-notice"', 'Notes on this audit', 'The site lists no anti-aging products', 'a few points']],
   ['variance', ['a few points', 'Not addressed']],
   ['legacy', ['Not addressed']],
+  // Pre-release fixes (16 Dec): the landing card labels mixed opinions as Mixed, never Neutral;
+  // the confidence tag's words are read directly, with no aria-label on a plain span.
+  ['home', ['</b>Neutral</span>', 'c-neu']],
+  ['example', ['class="si-conf" aria-label', 'aria-label="High confidence"', 'aria-label="Medium confidence"', 'aria-label="Low confidence"']],
 ];
 for (const [name, absents] of mustNotContain) {
   for (const absent of absents) {
