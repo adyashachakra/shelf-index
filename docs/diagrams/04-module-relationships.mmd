@@ -1,0 +1,17 @@
+%% How report modules feed each other (Direction A, owner decision 2, 15 Dec 2026).
+flowchart LR
+  disc["Discovery<br/>AI visibility, share of voice"]
+  eval["Evaluation<br/>brand site vs buyer questions"]
+  perc["Perception<br/>what people say"]
+  comp["Comparison<br/>rivals, perceptual map"]
+  gap{{"Perception gap<br/>AI vs people vs site"}}
+  opp["Opportunity<br/>ranked gaps"]
+  act["Action<br/>evidence-linked fixes"]
+  ready["AI-readiness<br/>supporting module (proposed F1)"]
+  disc --> gap
+  eval --> gap
+  perc --> gap
+  comp --> gap
+  gap --> opp --> act
+  ready -.-> eval
+  ready -.-> act

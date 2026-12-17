@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push origin main*)",
+      "Bash(git push * main)",
+      "Bash(gh pr merge *)",
+      "Bash(vercel --prod*)",
+      "Bash(vercel deploy --prod*)",
+      "Bash(vercel env *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(vercel *)"
+    ],
+    "allow": [
+      "Bash(npm test*)",
+      "Bash(npx tsc *)",
+      "Bash(npx tsx *)",
+      "Bash(npm run build)",
+      "Bash(npm run dev)",
+      "Bash(redis-server --port 6399 --daemonize yes)"
+    ]
+  }
+}

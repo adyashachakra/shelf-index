@@ -1,0 +1,15 @@
+%% Recommendation screening in lib/audit/stages/synthesis.ts and lib/evidence/overclaim.ts (94ad82e).
+flowchart TD
+  draft["Gemini drafts fixes<br/>action, why, priority, effort, expected impact, evidence ids"]
+  draft --> ids{"Any cited evidence id<br/>exists in this audit?"}
+  ids -->|no| drop1["Dropped: no traceable evidence"]
+  ids -->|yes| act{"Action asserts a cause,<br/>brand-wide problem or business result?"}
+  act -->|yes| drop2["Dropped whole"]
+  act -->|no| why{"'Why' overclaims?"}
+  why -->|yes| fallback["'Why' replaced by a notice<br/>sources still listed"]
+  why -->|no| keep["'Why' kept, model source counts removed"]
+  fallback --> impact
+  keep --> impact["Expected impact shown only as a hypothesis"]
+  impact --> base["Evidence base counted by code, not the model"]
+  base --> shown["Fix shown with its sources"]
+  shown --> note["If few pass: note explains why fewer fixes appear"]

@@ -1,0 +1,25 @@
+%% Technical architecture, v1.2-development 94ad82e. All services on free tiers; no paid fallback.
+flowchart LR
+  subgraph client["Browser"]
+    ui["Next.js 16 / React 19 pages<br/>Tailwind 4"]
+    ls[("localStorage<br/>My audits")]
+  end
+  subgraph vercel["Vercel Hobby (Fluid compute)"]
+    api["API routes<br/>/api/audits, /api/health"]
+    pipe["Audit pipeline<br/>stage runner, quota reservations"]
+    render["Server-rendered report + 12-page reader"]
+  end
+  redis[("Upstash Redis<br/>jobs 26 h, reports 7 days,<br/>counters, question cache 30 days")]
+  gem["Gemini API (free tier)"]
+  tav["Tavily (Researcher Free,<br/>pay-as-you-go off)"]
+  ytb["YouTube Data API (free quota)"]
+  ui --> api --> pipe
+  pipe --> redis
+  render --> redis
+  ui --> render
+  ui --> ls
+  pipe --> gem
+  pipe --> tav
+  pipe --> ytb
+  sf["Safe fetcher (PR #13, unmerged)<br/>SSRF guard, timeouts, size caps"]
+  sf -.-> pipe

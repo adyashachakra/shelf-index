@@ -1,0 +1,18 @@
+%% User journey on the V2.1 development build (94ad82e). Production (main 2e89df6) still serves V1.1.
+flowchart TD
+  land["Home page<br/>hero, how an audit works, question explorer"] --> form["Start an audit<br/>brand + category"]
+  land --> example["Example report<br/>illustrative, labelled"]
+  form --> review["Check before starting<br/>nothing spent yet"]
+  review -->|change| form
+  review -->|Start audit| quota{"Free daily allowance left?"}
+  quota -->|no| limit["Limit message<br/>points to example report"]
+  quota -->|yes| cached{"Same brand audited<br/>in last 7 days?"}
+  cached -->|yes| modules
+  cached -->|no| progress["Progress page<br/>stage by stage"]
+  progress --> ident{"Brand identified?"}
+  ident -->|no| stopped["Stopped early<br/>little quota spent"]
+  ident -->|yes| modules["Report modules<br/>Overview, AI visibility, Discoverability,<br/>Audience, Competitors, Opportunities, Actions, Method"]
+  modules --> pdf["12-page report + evidence appendix<br/>Download PDF via print dialog"]
+  modules --> history["My audits<br/>this browser only"]
+  history -->|within 7 days| modules
+  history -->|after 7 days| expired["Expired state<br/>cannot be recovered"]

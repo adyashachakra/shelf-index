@@ -1,0 +1,32 @@
+%% Shelf Index product ecosystem. Source of truth: code at v1.2-development 94ad82e (15 Dec 2026).
+%% Solid = implemented; dashed = deferred by owner decision 3 (15 Dec 2026).
+flowchart LR
+  user["Marketer, strategist or agency<br/>(no account, no sign-up)"]
+  subgraph sources["Public evidence sources (free tiers)"]
+    gemini["Gemini API<br/>8 shopper questions, brand profile, labelling"]
+    tavily["Tavily web search<br/>reviews, Reddit threads, brand pages"]
+    youtube["YouTube Data API<br/>videos and comments"]
+    site["Brand's own website<br/>pages found by search"]
+  end
+  subgraph app["Shelf Index (Next.js on Vercel Hobby)"]
+    audit["Audit pipeline<br/>11 stages"]
+    report["Report<br/>modules + 12-page PDF"]
+    store[("Upstash Redis<br/>reports kept 7 days")]
+  end
+  browser[("This browser<br/>My audits list")]
+  user -->|brand + category| audit
+  gemini --> audit
+  tavily --> audit
+  youtube --> audit
+  site --> audit
+  audit --> store
+  store --> report
+  report --> user
+  report --> browser
+  subgraph deferred["Deferred, not removed"]
+    seo["SEO and Search Console"]
+    commerce["Product commerce module"]
+    multi["Other AI engines"]
+    mcp["MCP tools"]
+  end
+  deferred -.-> audit
