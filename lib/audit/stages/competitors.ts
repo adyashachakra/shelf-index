@@ -1,7 +1,6 @@
 import 'server-only';
 import { brandNotRecognised } from '../../evidence/identity';
-import { mentionsBrand } from '../../evidence/brand-match';
-import { canonicalUrl, clip, domainOf, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
+import { canonicalUrl, clip, domainOf, isHttpUrl, isLowQualityDomain, isSocialDomain, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { rankCompetitors } from '../../scoring/competitors';
 import type { EvidenceLabel } from '../../types';
 import type { StageContext } from '../context';
@@ -40,6 +39,7 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
       else if (meta.tier !== 'full') state.note = 'Competitor sentiment was skipped to stay inside the monthly research budget.';
       await ctx.save('competitors', state);
     }
+    if (meta.tier === 'full' && !notIdentified && (await runListSearch(ctx)) === 'continue') return 'continue';
     ctx.note('competitors', state.names.length === 0 ? 'No competitors named by Gemini' : notIdentified ? `Brands Gemini recommended: ${state.names.join(', ')}` : state.names.join(', '));
     return 'done';
   }
@@ -100,9 +100,20 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
     await ctx.save('competitors', state);
   }
 
+  if ((await runListSearch(ctx)) === 'continue') return 'continue';
+  ctx.note('competitors', state.names.join(', '));
+  return 'done';
+}
+
+/**
+ * Format 12: the "best of" list search (1 credit, full depth only). Runs even when no rival was named, because the
+ * AI visibility diagnosis reads it whatever the competitor set is.
+ */
+async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
   // Format 12: the "best of" list search (1 credit, full depth only). Which pages show up when a shopper looks for the
   // brand's hero product, and does the brand appear in them? Read for the AI visibility diagnosis, as a hypothesis.
-  if (!data.lists && meta.tier === 'full' && data.profile?.recognized) {
+  const { meta, data } = ctx;
+  if (!data.lists && meta.tier === 'full' && data.profile?.recognized && !brandNotRecognised(data.identity)) {
     if (ctx.timeLeft() < 12_000) return 'continue';
     const query = bestOfQuery(data.profile, meta.categoryNoun, tierOf(data.profile.tier ?? data.profile.pricePositioning));
     const outcome = await ctx.search('Third-party "best of" lists for the hero product', 'open web, excluding social platforms and the brand site', {
@@ -111,7 +122,11 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
       excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'youtube.com', ...(data.site?.domain ? [data.site.domain] : [])],
     });
     const items = (outcome?.results ?? [])
-      .filter((r) => !data.site?.domain || domainOf(r.url) !== data.site.domain)
+      // Excluded at the request too; this catches a page returned anyway (a social or low-quality site, the brand's own).
+      .filter((r) => {
+        const domain = domainOf(r.url);
+        return isHttpUrl(r.url) && domain !== '' && !isSocialDomain(domain) && !isLowQualityDomain(domain) && (!data.site?.domain || domain !== data.site.domain);
+      })
       .slice(0, 8)
       .map((r, i) => ({
         id: `L${i + 1}`,
@@ -126,11 +141,8 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
     await ctx.save('lists', { query, items, searched: outcome !== null });
   }
 
-  ctx.note('competitors', state.names.join(', '));
   return 'done';
 }
 
-/** True when a "best of" list page names the brand. */
-export function listNamesBrand(item: { title: string; text: string }, brand: string): boolean {
-  return mentionsBrand(`${item.title} ${item.text}`, brand);
-}
+/** True when a "best of" list page names the brand. The rule lives with the diagnosis (lib/report/diagnosis.ts). */
+export { listNamesBrand } from '../../report/diagnosis';

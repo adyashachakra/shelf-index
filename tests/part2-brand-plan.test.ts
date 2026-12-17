@@ -149,7 +149,7 @@ for (const t of TEST_BRANDS) {
       if (q.kind === 'brand_specific') assert.equal(languageProblem(q.text), null, q.text);
     }
     for (let i = 0; i < questions.length; i++) {
-      for (let j = i + 1; j < questions.length; j++) assert.ok(!sameQuestion(questions[i].text, questions[j].text), `${questions[i].text} / ${questions[j].text}`);
+      for (let j = i + 1; j < questions.length; j++) assert.ok(!sameQuestion(questions[i].text, questions[j].text, ctxFor(t).categoryNoun), `${questions[i].text} / ${questions[j].text}`);
     }
   });
 

@@ -258,6 +258,9 @@ test('product range: could not be assessed when there is no reliable product inf
 function checklistData(sections: string[], pages: number, coverage: NonNullable<JobData['siteAnalysis']>['coverage']): JobData {
   const data = rangeData({ coverage, productLines: [line('Cleansers')] }, pages);
   data.site!.pages = data.site!.pages.map((p, i) => ({ ...p, section: sections[i % sections.length] }));
+  // Format 12: "high" needs a help, FAQ or support page among the pages read; the last page is the FAQ.
+  const last = data.site!.pages.length - 1;
+  data.site!.pages[last] = { ...data.site!.pages[last], url: 'https://cetaphil.com/faq' };
   return data;
 }
 const ev = (itemId: string, level: 'clear' | 'partial' | 'none', relevance: ChecklistItem['relevance'] = 'direct') => ({ itemId, level, relevance, url: 'https://cetaphil.com/p1', quote: 'q' });
@@ -274,17 +277,17 @@ test('uncertain and unanswered items are left out of the content gap score, and 
     { itemId: 'q7', level: 'none' as const, relevance: 'uncertain' as const, relevanceNote: 'The analysis did not say how this evidence relates to the question.' },
     { itemId: 'q8', level: 'none' as const, unanswered: true },
   ];
-  const withAll = computeCore(meta(), checklistData(['a', 'b', 'c'], 8, coverage)).contentGap;
+  const withAll = computeCore(meta(), checklistData(['a', 'b', 'c', 'd'], 12, coverage)).contentGap;
   // Six items are assessed: 0 + 0.5 + 1 + 1 + 1 + 1 = 4.5 points of 6, so 75. The two left out add nothing.
   assert.equal(withAll.metric.status === 'scored' && withAll.metric.score, 75);
   assert.equal(withAll.detail.points, 4.5);
-  // 8 pages across 3 sections would be "high"; two items were left out, so "medium".
+  // 12 pages across 4 sections with a FAQ page would be "high" (format 12 rule); two items were left out, so "medium".
   assert.equal(withAll.metric.status === 'scored' && withAll.metric.confidence, 'medium');
   assert.ok(withAll.metric.status === 'scored' && withAll.metric.confidenceReason.includes('2 of the 8 checklist items could not be assessed'));
   assert.equal(withAll.detail.checklist.length, 8, 'the left-out items are still shown');
 
   // The same audit with nothing left out keeps the higher confidence.
-  const clean = computeCore(meta(), checklistData(['a', 'b', 'c'], 8, [...coverage.slice(0, 6), ev('q7', 'none', 'direct'), ev('q8', 'none', 'direct')])).contentGap;
+  const clean = computeCore(meta(), checklistData(['a', 'b', 'c', 'd'], 12, [...coverage.slice(0, 6), ev('q7', 'none', 'direct'), ev('q8', 'none', 'direct')])).contentGap;
   assert.equal(clean.metric.status === 'scored' && clean.metric.confidence, 'high');
   assert.equal(clean.metric.status === 'scored' && clean.metric.score, 81, 'counted as not addressed, the same two items would give 6.5 of 8');
 

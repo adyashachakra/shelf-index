@@ -2,7 +2,7 @@ import 'server-only';
 import { differentBusinessItems, mixedByReaderReason, readablePages } from '../audit/evidence-builders';
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
-import { RIVALS_SEARCHED } from '../audit/brand-plan';
+import { AUDIT_MARKET, RIVALS_SEARCHED } from '../audit/brand-plan';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
 import { sourceTally, tallyText } from './sources';
@@ -29,7 +29,8 @@ import type {
   SetAsideEvidence,
 } from '../types';
 import { computeCore, type Core } from './core';
-import { buildEvidenceIndex, describePlacement, siteStatements, type EvidenceIndex } from './digest';
+import { buildEvidenceIndex, describePlacement, diagnosisFor, siteStatements, type EvidenceIndex } from './digest';
+import { fewFixesNote, MIN_FIXES } from './diagnosis';
 
 // Assembles the final report. Everything numeric here is arithmetic; everything interpretive
 // was written by Gemini earlier and has already had its evidence ids and quotes checked.
@@ -652,6 +653,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   if (brandNotRecognised(data.identity) && (!synthesis || !synthesis.fixesAvailable)) {
     fixesNote = 'No recommendations were made: the brand was not recognised in this category and there was not enough verified evidence about it to rest any on.';
   } else if (!synthesis || !synthesis.fixesAvailable) fixesNote = 'Recommendations could not be generated for this audit.';
+  // Format 12: a fix must rest on two or more independent sources (lib/audit/stages/synthesis.ts). Nothing is padded.
+  else if (fixes.length < MIN_FIXES) fixesNote = fewFixesNote(fixes.length);
   else if (fixes.length < 5) {
     fixesNote = `Only ${fixes.length} recommendation${fixes.length === 1 ? '' : 's'} passed this audit's rules, so only ${fixes.length === 1 ? 'that one is' : 'those are'} shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.`;
   }
@@ -664,6 +667,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   for (const d of synthesis?.disagreements ?? []) [...d.audienceEvidenceIds, ...d.geminiEvidenceIds].forEach((id) => cited.add(id));
   for (const check of checks) check.evidence.forEach((e) => cited.add(e.id));
   for (const fix of fixes) fix.evidenceIds.forEach((id) => cited.add(id));
+  const visibilityDiagnosis = diagnosisFor(meta, data, core);
+  for (const reason of visibilityDiagnosis?.reasons ?? []) reason.evidenceIds.forEach((id) => cited.add(id));
 
   const evidence: EvidenceItem[] = [];
   for (const item of core.items) {
@@ -683,6 +688,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     });
   }
   for (const source of data.claims?.sources ?? []) evidence.push({ ...source, text: clip(source.text, 320) });
+  // Format 12: the "best of" list pages, read for the AI visibility diagnosis.
+  for (const item of data.lists?.items ?? []) evidence.push({ ...item, text: clip(item.text, 320) });
 
   if (fixes.length > 0 && brandNotRecognised(data.identity)) {
     fixesNote = `${fixesNote ? `${fixesNote} ` : ''}Because Gemini did not recognise the brand in this category, these recommendations rest only on audience and website evidence checked as being about the brand. None draws on the brands Gemini recommended.`;
@@ -697,6 +704,12 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     const reason = mixedIds.has(item.id) ? mixedByReaderReason(meta.brand) : 'Read and judged to be about a different business that has a similar name.';
     addSetAside(setAside, { title: clip(item.title, 120), url: item.sourceUrl || item.url, domain: item.domain, reason });
   }
+
+  // Format 12: how the questions were chosen (and the market assumed), and the AI visibility diagnosis, worked out in code.
+  const questionPlan =
+    data.questionPlan || (data.questions ?? []).some((q) => q.kind === 'brand_specific')
+      ? { notAsked: data.questionPlan?.notAsked ?? [], rejected: data.questionPlan?.rejected ?? [], market: AUDIT_MARKET }
+      : undefined;
 
   const youtube = data.youtube;
   const visibilityDetail = core.visibility.detail;
@@ -738,6 +751,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     betweenTheLines: checks,
     fixes,
     fixesNote,
+    ...(questionPlan ? { questionPlan } : {}),
+    ...(visibilityDiagnosis ? { visibilityDiagnosis } : {}),
     evidence,
     methodology: {
       auditedAt: new Date().toISOString(),

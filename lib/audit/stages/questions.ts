@@ -23,7 +23,7 @@ async function categoryBank(ctx: StageContext): Promise<CategoryQuestion[]> {
   if (meta.categoryId !== 'other') return QUESTION_BANK[meta.categoryId];
   const cacheKey = envKeys.questions(QUESTION_BANK_VERSION, brandKey(meta.categoryLabel));
   const cached = await getJson<CategoryQuestion[]>(cacheKey);
-  if (cached && cached.length >= 6) return cached;
+  if (cached && cached.length >= 6) return cached.map((q) => ({ ...q, origin: 'generated' }));
   const result = await ctx.gemini(generateQuestionsPrompt(meta.categoryLabel, hintsFor(meta.categoryLabel)), 'questions');
   const seen = new Set<string>();
   const generated: CategoryQuestion[] = [];
@@ -31,12 +31,13 @@ async function categoryBank(ctx: StageContext): Promise<CategoryQuestion[]> {
     const key = entry.text.toLowerCase();
     if (seen.has(key) || mentionsBrand(entry.text, meta.brand)) continue;
     seen.add(key);
-    generated.push({ id: `q${generated.length + 1}`, intent: entry.intent.toLowerCase(), text: entry.text, origin: 'generated' });
+    generated.push({ id: `q${generated.length + 1}`, intent: entry.intent.toLowerCase(), text: entry.text });
     if (generated.length >= QUESTIONS_PER_AUDIT) break;
   }
   if (generated.length >= 6) {
+    // The cache holds only the questions (id, intent, text): nothing about the brand or the visitor.
     await setJson(cacheKey, generated, 30 * 24 * 60 * 60);
-    return generated;
+    return generated.map((q) => ({ ...q, origin: 'generated' as const }));
   }
   ctx.warn('Gemini could not write questions for this category, so a standard set of questions was used.', 'questions_fallback');
   return templateQuestions(meta.categoryNoun);

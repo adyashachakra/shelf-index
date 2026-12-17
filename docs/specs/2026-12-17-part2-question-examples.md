@@ -113,8 +113,8 @@ Hero products: Knitwear, Shirts, Tailoring, Outerwear. Known for: Minimalist des
 |---|---|---|
 | Massimo Dutti | Direct | Direct rival in Gemini's profile: premium, tailoring and knitwear; named in 5 of 8 Gemini answers |
 | Everlane | Direct | Direct rival in Gemini's profile: premium, basics and knitwear; named in 5 of 8 Gemini answers |
-| Theory | Indirect | Named by Gemini in 3 of the brand-specific answers (3 answers in all); tier not checked |
 | Toteme | Indirect | Rival in Gemini's profile, one tier away (luxury): outerwear and tailoring; named in 4 of 8 Gemini answers |
+| Theory | Indirect | Named by Gemini in 3 of the brand-specific answers (3 answers in all); tier not checked |
 
 **Flagged as sister brands (same parent, H&M Group), never chosen as rivals:** Arket, & Other Stories, Weekday, Monki, H&M.
 

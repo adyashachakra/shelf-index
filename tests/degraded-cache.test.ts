@@ -264,7 +264,7 @@ test('H1-7: an incomplete audit never replaces a valid cached pointer that appea
 });
 
 test('H1-8: one shopper question failing on its own does not block caching (visibility is still measured)', async () => {
-  state.failQuestionContaining = 'luxury skincare';
+  state.failQuestionContaining = 'gift set'; // question 8 (brand-specific since format 12)
   const { id, report } = await audit();
   assert.equal(report.visibility.metric.status, 'scored');
   assert.ok(((await loadJob(id))?.meta.geminiStepsFailed ?? []).every((step) => step.startsWith('ask:')));
