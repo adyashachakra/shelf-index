@@ -35,6 +35,7 @@ export default function PrivacyPage() {
           site&apos;s server.
         </li>
         <li>Reports are stored for 7 days and then deleted automatically.</li>
+        <li>Anyone with a report&apos;s link can open it until it is deleted.</li>
         <li>
           My audits keeps a short list of your audits in this browser only, not on any server and not in a cookie.
           Only each report&apos;s id is sent to this site, to check whether the report is still kept (details below).

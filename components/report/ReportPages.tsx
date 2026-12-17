@@ -114,7 +114,8 @@ export interface AppendixItem {
   node: ReactNode;
 }
 
-export function buildReportPages(report: Report): { pages: ReactNode[]; appendix: AppendixItem[] } {
+// reportUrl: the report's full address, added to the cover so the PDF leads back to the live report (PD-23).
+export function buildReportPages(report: Report, reportUrl?: string): { pages: ReactNode[]; appendix: AppendixItem[] } {
   const c = new Cites(report);
   const pages: ReactNode[] = [];
   const v = report.visibility.detail;
@@ -160,7 +161,8 @@ export function buildReportPages(report: Report): { pages: ReactNode[]; appendix
           </span>
         </div>
         <p>
-          {report.category.label}, audited {auditDate(report)}. Report {report.id.slice(0, 8)}, kept until {keptUntil(report)}.
+          {report.category.label}, audited {auditDate(report)}. Report {report.id.slice(0, 8)}, kept until {keptUntil(report)}
+          {reportUrl && !report.illustrative ? ` at ${reportUrl}` : ''}.
           {report.illustrative ? ' Illustrative example: every brand, quote and number is invented.' : ''}
         </p>
       </div>
