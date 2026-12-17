@@ -234,8 +234,10 @@ project records made at the time. Options are listed only where they were docume
   progress pages (A), and the full report link in the PDF footer (B). The illustrative example shows neither. The
   privacy page says anyone with a report's link can open it until it is deleted. Emailing the link was ruled out
   ($0 and no sign-up).
-- **Who:** Adyasha Chakra chose A plus B on 16 Dec 2026, approving the change to the locked PDF's footer text. The
-  four locked report files are unchanged; the footer text comes from `ReportDocument.tsx`.
+- **Who:** Adyasha Chakra chose A plus B on 16 Dec 2026, approving the change to the locked PDF. The link prints in
+  the appendix footer (text from `ReportDocument.tsx`) and, also approved by her on 16 Dec 2026, on the cover
+  (one line in the locked `ReportPages.tsx`). She approved the progress-page wording "Save this link to reopen your
+  report. It is kept for 7 days after it is ready.", since the expiry date is not known until the report is ready.
 - **Trade-offs:** the PDF link is plain text, so some PDF viewers may not make it clickable. A visitor who loses both
   the link and the PDF still cannot get the report back.
 - **Status:** Implemented on branch `report-link-recovery`, awaiting review. Not in Production.

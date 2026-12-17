@@ -8,7 +8,7 @@ import { buildReportPages } from './ReportPages';
  * report while it is kept. It is left out for the illustrative example, which has no real report behind it.
  */
 export function ReportDocument({ report, backHref, auto, reportUrl }: { report: Report; backHref: string; auto: boolean; reportUrl?: string }) {
-  const { pages, appendix } = buildReportPages(report);
+  const { pages, appendix } = buildReportPages(report, reportUrl);
   return (
     <div className="si-print">
       <ReportReader

@@ -226,7 +226,7 @@ const checks: [string, string, string[]][] = [
   ['report-pages-stress', page('report-pages-stress', <ReportDocument report={stress} backHref="/" auto={false} />), ['Evidence appendix', 'Recommendations in full']],
   // Getting a report back without an account: a copy link on the report and the full link in the PDF footer.
   ['copy-link', page('copy-link', <ReportView report={current} pdfHref="/report/abc/pdf?print=1" linkPath="/report/abc" />), ['Copy link', 'Save this link to reopen your report until ']],
-  ['pdf-link', page('pdf-link', <ReportDocument report={current} backHref="/report/abc" auto={false} reportUrl="https://shelf.example/report/abc" />), ['Report kept until ', ' at https://shelf.example/report/abc']],
+  ['pdf-link', page('pdf-link', <ReportDocument report={current} backHref="/report/abc" auto={false} reportUrl="https://shelf.example/report/abc" />), ['Report kept until ', ' at https://shelf.example/report/abc', 'at https://shelf.example/report/abc.</p>']],
 ];
 // The illustrative example never offers a link to a report that does not exist.
 {
