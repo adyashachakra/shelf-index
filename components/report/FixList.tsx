@@ -1,8 +1,10 @@
-import { fixEvidence, restsOn } from '@/lib/report/pages';
+import { answersOf, findingWord, findingsWithoutFix, fixEvidence, listWords, noFixReasons, restsOn } from '@/lib/report/pages';
 import type { Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
 export function FixList({ report }: { report: Report }) {
+  const reasons = noFixReasons(report);
+  const uncovered = findingsWithoutFix(report);
   return (
     <Section
       id="fix-list"
@@ -40,6 +42,28 @@ export function FixList({ report }: { report: Report }) {
                   <span className="font-semibold">Effort: {fix.effort}.</span>
                 </p>
                 <p className="ui mt-2 text-[0.9rem]">
+                  <span className="font-semibold">Answers: </span>
+                  {answersOf(report, fix).map(findingWord).join(', ') || 'no headline finding'}.
+                </p>
+                {fix.where ? (
+                  <p className="ui mt-1 text-[0.9rem]">
+                    <span className="font-semibold">Where to change: </span>
+                    {fix.where}
+                  </p>
+                ) : null}
+                {fix.metric ? (
+                  <p className="ui mt-1 text-[0.9rem]">
+                    <span className="font-semibold">What to track: </span>
+                    {fix.metric}
+                  </p>
+                ) : null}
+                {fix.nextAuditCheck ? (
+                  <p className="ui mt-1 text-[0.9rem]">
+                    <span className="font-semibold">How the next audit checks it: </span>
+                    {fix.nextAuditCheck}
+                  </p>
+                ) : null}
+                <p className="ui mt-2 text-[0.9rem]">
                   <span className="font-semibold">Rests on: </span>
                   {restsOn(report, fix)}.
                 </p>
@@ -50,6 +74,27 @@ export function FixList({ report }: { report: Report }) {
         </ol>
       )}
       {report.fixesNote && report.fixes.length > 0 ? <p className="ui mt-4 text-[0.9rem] text-ink-soft">{report.fixesNote}</p> : null}
+      {reasons
+        ? reasons.map((r) => (
+            <div key={r.findings.join()} className="ui mt-4 max-w-3xl border-l-2 border-clay pl-4 text-[0.95rem]">
+              <p>{r.text}</p>
+              {r.hypotheses ? (
+                <ul className="mt-1 list-disc space-y-2 pl-5">
+                  {r.hypotheses.map((h) => (
+                    <li key={h.text}>
+                      {h.text}
+                      <EvidenceRefs ids={h.evidenceIds} report={report} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ))
+        : uncovered.length > 0 && report.fixes.length > 0 ? (
+            <p className="ui mt-4 max-w-3xl border-l-2 border-clay pl-4 text-[0.95rem]">
+              No evidence-backed fix yet for {listWords(uncovered.map(findingWord))}.
+            </p>
+          ) : null}
     </Section>
   );
 }

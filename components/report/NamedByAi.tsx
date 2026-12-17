@@ -12,7 +12,7 @@ export interface NamedRow {
 }
 
 /**
- * The approved prototype's "Named by AI" bars: one score at a time, never combined. A brand without the
+ * The approved prototype's "Named by Gemini" bars: one score at a time, never combined. A brand without the
  * chosen score is hatched with the reason, not drawn as zero or ranked.
  */
 export function NamedByAi({ rows }: { rows: NamedRow[] }) {
@@ -27,10 +27,10 @@ export function NamedByAi({ rows }: { rows: NamedRow[] }) {
   return (
     <div className="si-nba">
       <div className="si-bh">
-        <h3>{mode === 'vis' ? 'Named by AI' : 'Liked by people'}</h3>
+        <h3>{mode === 'vis' ? 'Named by Gemini' : 'Liked by people'}</h3>
         <span className="si-segtab" role="tablist" aria-label="Score shown">
           <button type="button" role="tab" aria-selected={mode === 'vis'} className={mode === 'vis' ? 'on' : ''} onClick={() => setMode('vis')}>
-            AI visibility
+            Gemini visibility
           </button>
           <button type="button" role="tab" aria-selected={mode === 'sent'} className={mode === 'sent' ? 'on' : ''} onClick={() => setMode('sent')}>
             Sentiment

@@ -5,7 +5,9 @@
 // never a cause, a sales effect or anything the audit did not measure. Citations are numbered in
 // the order they are first used and resolved in the evidence appendix.
 
-import type { BetweenLinesCheck, ChecklistItem, FixItem, Report, Theme } from '../types';
+import type { BetweenLinesCheck, CategoryQuestion, ChecklistItem, ClaimCheck, FixItem, Report, Theme } from '../types';
+import { visibilitySplit } from '../audit/brand-plan';
+import { MARKET_DISCLOSURE } from './disclosures';
 import { AUDIENCE_KINDS, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
 import { discoverability, opinionSplit, perceptualMap, shareOfVoice, type QuestionState } from './visuals';
 
@@ -197,7 +199,7 @@ export function owns(report: Report): Map<string, string[]> {
 
 /** Perception at or above this reads as "people like it" in the verdict; below it, people have doubts. */
 export const LIKED_FROM = 60;
-/** Gemini API recommendation visibility at or above this reads as "AI recommends it" (the map's midline). */
+/** Gemini API recommendation visibility at or above this reads as "Gemini recommends it" (the map's midline). */
 export const RECOMMENDED_FROM = 50;
 /** Fewer counted opinions than this: "few people talk about it". */
 export const FEW_OPINIONS = 15;
@@ -205,24 +207,23 @@ export const FEW_OPINIONS = 15;
 /**
  * The verdict, in plain words (Adyasha Chakra, 16 Dec 2026), on the cover and as the page 2 headline. It never says
  * more than the numbers: "doesn't bring it up" only when Gemini named the brand in none of the counted answers,
- * "few people talk about it" only when few opinions were counted.
+ * "few people talk about it" only when few opinions were counted. Until other AIs are added it names Gemini, never
+ * "AI" (her decision, 17 Dec 2026).
  */
 export function executiveHeadline(report: Report): string {
   const per = scoreOf(report.perception.metric);
   const vis = scoreOf(report.visibility.metric);
-  if (per === null || vis === null) return 'Not enough evidence yet to compare people and AI';
+  if (per === null || vis === null) return 'Not enough evidence yet to compare people and Gemini';
   const liked = per >= LIKED_FROM;
   const recommended = vis >= RECOMMENDED_FROM;
   const never = report.visibility.detail.appearances === 0;
-  const aiAbsent = never ? "AI doesn't bring it up" : 'AI rarely brings it up';
-  if (liked && recommended) return 'People like it. AI recommends it too.';
-  if (liked) return `People like it. ${aiAbsent}.`;
-  if (recommended) return 'AI recommends it. People have doubts.';
-  if (report.perception.detail.raw.counted < FEW_OPINIONS) return `Few people talk about it, and ${never ? "AI doesn't either" : 'AI rarely brings it up'}.`;
-  return `People have doubts, and ${lcFirst(aiAbsent)}.`;
+  const absent = never ? "doesn't bring it up" : 'rarely brings it up';
+  if (liked && recommended) return 'People like it. Gemini recommends it too.';
+  if (liked) return `People like it. Gemini ${absent}.`;
+  if (recommended) return 'Gemini recommends it. People have doubts.';
+  if (report.perception.detail.raw.counted < FEW_OPINIONS) return `Few people talk about it, and ${never ? "Gemini doesn't either" : 'Gemini rarely brings it up'}.`;
+  return `People have doubts, and Gemini ${absent}.`;
 }
-
-const lcFirst = (s: string) => (s.startsWith('AI') ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 export type ClaimKind = 'people' | 'ai' | 'site' | 'people+ai' | 'none';
 
@@ -251,8 +252,8 @@ export function diagnosis(report: Report): string[] {
   if (per !== null) out.push(`${report.brand} scores ${per} of 100 with the people who discuss it: ${o.positive} of ${o.counted} counted opinions are positive.`);
   if (vis !== null) out.push(`Gemini named it in ${v.appearances} of ${v.counted} counted shopper questions (visibility ${vis}).`);
   if (per !== null && vis !== null) {
-    if (per - vis >= 20) out.push('The evidence points to a visibility gap more than a reputation gap: the people who talk about the brand mostly like it, but AI answers rarely put it forward.');
-    else if (vis - per >= 20) out.push('The evidence points to a reputation risk: AI answers put the brand forward more readily than the people who discuss it rate it.');
+    if (per - vis >= 20) out.push("The evidence points to a visibility gap more than a reputation gap: the people who talk about the brand mostly like it, but Gemini's answers rarely put it forward.");
+    else if (vis - per >= 20) out.push("The evidence points to a reputation risk: Gemini's answers put the brand forward more readily than the people who discuss it rate it.");
     else out.push('Visibility and perception are within 20 points of each other, so neither stands out as the main constraint.');
   }
   if (d.rows.length > 0) {
@@ -346,32 +347,72 @@ export function audienceHeadline(report: Report): string {
   return `${lead}; no theme has yet met the two-source rule`;
 }
 
+/** Two scores this close (or closer) are called similar, never ranked (Adyasha Chakra, 17 Dec 2026). */
+export const SIMILAR_WITHIN = 5;
+
+/**
+ * Where the audited brand stands among the brands placed, on one score. Brands within SIMILAR_WITHIN points of it are
+ * level with it: the brand is ranked only against brands clearly above or below.
+ */
+function standing(me: number, others: number[]): 'all-similar' | 'top' | 'top-level' | 'bottom' | 'bottom-level' | 'middle' | 'middle-level' | number {
+  const above = others.filter((x) => x - me > SIMILAR_WITHIN).length;
+  const below = others.filter((x) => me - x > SIMILAR_WITHIN).length;
+  const level = others.length - above - below;
+  if (level === others.length) return 'all-similar';
+  if (above === 0) return level ? 'top-level' : 'top';
+  if (below === 0) return level ? 'bottom-level' : 'bottom';
+  return level ? 'middle-level' : above + 1;
+}
+
 export function competitiveHeadline(report: Report): string {
   const { points } = perceptualMap(report);
   const me = points.find((p) => p.audited);
   if (!me || points.length < 2) return 'Too few brands placed to compare';
   const n = points.length;
-  const likedRank = points.filter((p) => p.sentiment > me.sentiment).length + 1;
-  const seenRank = points.filter((p) => p.visibility > me.visibility).length + 1;
-  const rank = (r: number, word: string) => (r === 1 ? `${word === 'liked' ? 'Best' : 'Most'} ${word}` : r === n ? `Least ${word}` : `${ordinalWord(r)} most ${word}`);
-  const liked = rank(likedRank, 'liked');
-  const seen = rank(seenRank, 'seen').toLowerCase();
-  return `${liked}, ${seen}, of ${n} brands placed`;
+  const rivals = points.filter((p) => !p.audited);
+  const liked = standing(me.sentiment, rivals.map((p) => p.sentiment));
+  const named = standing(me.visibility, rivals.map((p) => p.visibility));
+  const likedText =
+    liked === 'all-similar' ? 'Liked about as much as rivals'
+    : liked === 'top' ? 'Best liked'
+    : liked === 'top-level' ? 'Among the best liked'
+    : liked === 'bottom' ? 'Least liked'
+    : liked === 'bottom-level' ? 'Among the least liked'
+    : liked === 'middle-level' ? 'In the middle for liking'
+    : `${ordinalWord(liked as number)} most liked`;
+  const namedText =
+    named === 'all-similar' ? 'named by Gemini about as often as rivals'
+    : named === 'top' ? 'named most by Gemini'
+    : named === 'top-level' ? 'among the most named by Gemini'
+    : named === 'bottom' ? 'named least by Gemini'
+    : named === 'bottom-level' ? 'among the least named by Gemini'
+    : named === 'middle-level' ? 'in the middle for Gemini mentions'
+    : `${ordinalWord(named as number).toLowerCase()} most named by Gemini`;
+  return `${likedText}, ${namedText}, of ${n} brands placed`;
 }
 
 function ordinalWord(n: number): string {
   return ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'][n] ?? `${n}th`;
 }
 
-/** One line per placed brand, from its two numbers and the labelled midlines. No causes. */
+/**
+ * One line per placed brand, from its two numbers and the labelled midlines. No causes. A score within
+ * SIMILAR_WITHIN points of its midline is read as close to the middle, never as liked or not, named or not.
+ */
 export function mapReading(v: number, s: number): string {
-  const seen = v >= 50;
-  const liked = s >= SENTIMENT_MID;
-  if (liked && seen) return 'Liked and recommended';
-  if (liked) return 'Liked, but rarely put forward by AI';
-  if (seen) return 'Put forward by AI more than it is liked';
-  return 'Neither often recommended nor strongly liked';
+  const sent = s - SENTIMENT_MID > SIMILAR_WITHIN ? 'liked' : SENTIMENT_MID - s > SIMILAR_WITHIN ? 'not' : 'mid';
+  const vis = v - RECOMMENDED_FROM > SIMILAR_WITHIN ? 'often' : RECOMMENDED_FROM - v > SIMILAR_WITHIN ? 'rarely' : 'mid';
+  if (sent === 'mid' && vis === 'mid') return 'Close to the middle on both scores';
+  if (sent === 'mid') return `Sentiment close to the middle; ${vis} named by Gemini`;
+  if (vis === 'mid') return `${sent === 'liked' ? 'Liked' : 'Not strongly liked'}; Gemini visibility close to the middle`;
+  if (sent === 'liked' && vis === 'often') return 'Liked and often named by Gemini';
+  if (sent === 'liked') return 'Liked, but rarely named by Gemini';
+  if (vis === 'often') return 'Often named by Gemini, not strongly liked';
+  return 'Neither often named by Gemini nor strongly liked';
 }
+
+/** Rival sentiment resting on fewer counted opinions than this is flagged "small sample". */
+export const SMALL_SAMPLE = 15;
 
 /** The prototype's map: sentiment runs 40 to 100, so the horizontal midline sits at about 72. */
 export const SENTIMENT_MIN = 40;
@@ -379,7 +420,7 @@ export const SENTIMENT_MID = 72;
 
 /**
  * Page 7: names the weakest measured step of the journey. It compares the audit's own measures at each stage
- * (share of AI answers naming the brand, share of buyer questions the site answers or touches on). It does not
+ * (share of Gemini answers naming the brand, share of buyer questions the site answers or touches on). It does not
  * claim where real shoppers leave: no shopper behaviour is measured.
  */
 export function journeyHeadline(report: Report): string {
@@ -497,11 +538,154 @@ export function restateCounts(text: string, report: Report | null, ids: readonly
     .replace(/\b(\d+) (?:unique|separate) sources?\b/g, (_m, n) => tally ?? tpv(n));
 }
 
+/**
+ * The headline findings a fix answers: the finding the fix states (format 12), or else the findings inferred from
+ * the evidence it shares with them.
+ */
+export function answersOf(report: Report, fix: FixItem): HeadlineFinding[] {
+  return fix.finding ? [fix.finding] : findingsOfFix(report, fix);
+}
+
 /** The headline findings with no evidence-backed fix in this audit. */
 export function findingsWithoutFix(report: Report): HeadlineFinding[] {
-  const covered = new Set(report.fixes.flatMap((f) => findingsOfFix(report, f)));
+  const covered = new Set(report.fixes.flatMap((f) => answersOf(report, f)));
   return HEADLINE_FINDINGS.filter((f) => !covered.has(f));
 }
+
+/** A headline finding in running text: "perception", but "AI visibility" keeps its capitals. */
+export const findingWord = (f: string) => (f.startsWith('AI') ? f : lc(f));
+
+export interface NoFixReason {
+  findings: HeadlineFinding[];
+  text: string;
+  /** For AI visibility: the hypotheses from the visibility diagnosis, each with its evidence. */
+  hypotheses?: { text: string; evidenceIds: string[] }[];
+}
+
+/**
+ * Format 12 and later (strict check, Part 2): every headline finding without a fix gets a specific reason from this
+ * audit. AI visibility gives the visibility diagnosis when there is one; the other findings say that no fix met the
+ * audit's rules, with the audit's own note on the fixes. Older reports return null and keep the earlier line.
+ */
+export function noFixReasons(report: Report): NoFixReason[] | null {
+  if (report.version < 12) return null;
+  const uncovered = findingsWithoutFix(report);
+  const out: NoFixReason[] = [];
+  const diag = report.visibilityDiagnosis?.reasons ?? [];
+  if (uncovered.includes('AI visibility') && diag.length > 0) {
+    out.push({ findings: ['AI visibility'], text: 'No fix for AI visibility met this audit\'s rules. Why Gemini may not name it, as hypotheses to test:', hypotheses: diag.map((r) => ({ text: r.text, evidenceIds: r.evidenceIds })) });
+  }
+  const rest = uncovered.filter((f) => !(f === 'AI visibility' && diag.length > 0));
+  if (rest.length > 0) {
+    const which = listWords(rest.map(findingWord));
+    out.push({
+      findings: rest,
+      text: report.fixesNote ? `No fix for ${which}. ${report.fixesNote}` : `No fix for ${which} met this audit's rules: a fix must rest on at least two independent sources from this audit.`,
+    });
+  }
+  return out;
+}
+
+export function listWords(xs: string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+}
+
+/* ---------------- format 12: question kinds, comparability, statements ---------------- */
+
+export type QuestionKind = 'generic' | 'brand_specific';
+
+/** The kind of each question, read from the answers (format 12). Empty for older reports. */
+export function questionKinds(report: Report): Map<string, QuestionKind> {
+  const out = new Map<string, QuestionKind>();
+  for (const a of report.answers) if (a.kind) out.set(a.questionId, a.kind);
+  return out;
+}
+
+export const KIND_LABEL: Record<QuestionKind, string> = { generic: 'Generic', brand_specific: 'Brand-specific' };
+
+/** "Named in X of G generic and Y of S brand-specific questions", or null when no brand-specific question was counted. */
+export function visibilitySplitOf(report: Report): { generic: { named: number; counted: number }; specific: { named: number; counted: number } } | null {
+  const questions: CategoryQuestion[] = report.answers.filter((a) => a.kind).map((a) => ({ id: a.questionId, intent: a.intent, text: a.question, kind: a.kind }));
+  const split = visibilitySplit(questions, report.visibility.detail.rows);
+  if (!split || split.specific.counted === 0) return null;
+  return split;
+}
+
+/**
+ * The market line beside the visibility score: format 12 states the market the audit assumes; older reports keep the
+ * earlier disclosure that no market was specified.
+ */
+export function marketLine(report: Report): string {
+  const market = report.questionPlan?.market;
+  return market ? `Market assumed: ${market}. Gemini is asked without a location, so it answers for its default market.` : MARKET_DISCLOSURE;
+}
+
+/** A stored reason shown as a sentence: first letter capitalised, one full stop. */
+export function sentenceCase(t: string): string {
+  const x = t.trim().replace(/[.]+$/, '');
+  return `${x.charAt(0).toUpperCase()}${x.slice(1)}.`;
+}
+
+/** The check a proposed question failed: the engine's reasons read on from "it" ("names the brand"). */
+export function rejectedReason(t: string): string {
+  const x = t.trim().replace(/[.]+$/, '');
+  return /^[a-z]/.test(x) ? `not used, because it ${x}.` : `not used. ${x}.`;
+}
+
+export const NOT_COMPARABLE = "Visibility from different brands' audits is not comparable, because each brand gets its own brand-specific questions.";
+
+/** The split as one sentence, shown beside the visibility score and never combined with it. */
+export function splitSentence(report: Report): string | null {
+  const s = visibilitySplitOf(report);
+  if (!s) return null;
+  return `Named in ${s.generic.named} of ${s.generic.counted} generic and ${s.specific.named} of ${s.specific.counted} brand-specific questions.`;
+}
+
+/**
+ * A checked statement as a short phrase for page 3: the subject ("The brand", "It", the brand's name) and a leading
+ * "is" or "was" are dropped, and a long statement keeps its first whole phrase. Never cut mid-phrase.
+ */
+export function statementPhrase(report: Report, claim: ClaimCheck): string {
+  const esc = report.brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let t = claim.text.trim().replace(/[.!]+$/, '');
+  t = t.replace(new RegExp(`^(?:the brand|the company|it|${esc})(?:'s)?\\s+(?:also\\s+)?`, 'i'), '');
+  t = t.replace(/^(?:is|was)\s+/i, '');
+  if (t.length > 64) {
+    for (const b of [', as well as ', ' with ', ', which ', ', and ', ', ']) {
+      const i = t.indexOf(b);
+      if (i >= 20) {
+        t = t.slice(0, i);
+        break;
+      }
+    }
+  }
+  return t.charAt(0).toLowerCase() + t.slice(1);
+}
+
+/** Page 3's proof line: which statements were checked, or the count with a pointer when the list is long. */
+export function proofLine(report: Report): string {
+  const claims = report.claims;
+  if (claims.length === 0) return 'No statements checked.';
+  const sup = claims.filter((c) => c.verdict === 'supported');
+  const con = claims.filter((c) => c.verdict === 'contradicted');
+  const unv = claims.length - sup.length - con.length;
+  const phrases = (xs: ClaimCheck[]) => xs.map((c) => statementPhrase(report, c)).join('; ');
+  const tail = unv ? ` ${unv} could not be checked.` : '';
+  const listed = `${sup.length} of ${claims.length} checked statements supported${sup.length ? `: ${phrases(sup)}` : ''}.${con.length ? ` ${con.length} contradicted: ${phrases(con)}.` : ''}${tail}`;
+  if (listed.length <= 220) return listed;
+  return `${sup.length} of ${claims.length} checked statements supported, ${con.length} contradicted.${tail} Each statement is listed in the evidence appendix.`;
+}
+
+/* ---------------- how each score is calculated (lib/scoring) ---------------- */
+
+export const HOW_CALCULATED = {
+  visibility:
+    'Credit per counted question for where Gemini places the brand (1st 1.00, 2nd 0.85, 3rd 0.70, 4th 0.55, 5th 0.45, lower 0.35, named but not recommended 0.20, absent 0), averaged over the counted questions, times 100.',
+  perception:
+    'Positive opinions plus half of mixed ones, divided by all counted opinions, times 100. Customers count in full; creators, publications and unclear voices count half.',
+  contentGap:
+    'Per buyer question: not found 1, touched on 0.5, answered 0. The total divided by the number of questions, times 100. Higher = worse.',
+} as const;
 
 /** A computed pattern, stated as a complete sentence from the measured values. */
 export function patternStatement(report: Report, check: BetweenLinesCheck): string {
