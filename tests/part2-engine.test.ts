@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planCompetitors, planQuestions, sameQuestion } from '../lib/audit/brand-plan';
 import { QUESTION_BANK } from '../lib/audit/questions';
+import { listText } from '../lib/audit/stages/competitors';
 import { listCoverageFix, restsOnTwoSources } from '../lib/audit/stages/synthesis';
 import { fewFixesNote, listNamesBrand, visibilityDiagnosis, type DiagnosisInput } from '../lib/report/diagnosis';
 import type { BrandProfile, CategoryQuestion, ChecklistItem, EvidenceItem, GeminiAnswer, Metric, VisibilityRow } from '../lib/types';
@@ -306,4 +307,32 @@ test('competitors: a brand listed but not in the answer text is never a rival; d
   assert.ok(names.includes('Diptyque'), 'a brand Gemini named for a brand-specific question is an indirect rival');
   for (const c of plan.chosen) assert.ok(c.reason.length > 0);
   assert.ok(plan.sisters.includes('CeraVe'));
+});
+
+// Engine review (17 Dec 2026).
+test('review: the list check reads the full page, and a mention past the clip is kept as an excerpt', () => {
+  const long = `${'Plain filler text about cleansers. '.repeat(200)}Our tenth pick is Glowwell, a gentle oat cleanser.`;
+  const text = listText(long, 'Glowwell');
+  assert.ok(text.length < long.length, 'still clipped');
+  assert.ok(listNamesBrand({ title: 'Best cleansers', text }, 'Glowwell'), 'the mention below the snippet still counts');
+  assert.equal(listText('short page, no brand', 'Glowwell'), 'short page, no brand');
+});
+
+test('review: the list fix needs the brand missing on 2 or more sites and from most pages', () => {
+  const data = input();
+  // Two of three pages name the brand: it is on most lists, so no "seek coverage" fix.
+  data.lists = { ...data.lists!, items: data.lists!.items.map((p, i) => (i === 0 ? { ...p, text: 'Glowwell leads.' } : p)) };
+  assert.equal(listCoverageFix('Glowwell', visibilityDiagnosis(data), data.lists), null);
+  // www. and the bare host are the same site.
+  const same = input();
+  same.lists = { ...same.lists!, items: [
+    listPage('L1', 'https://www.a.example.com/best', 'Alba Dermics leads.'),
+    listPage('L2', 'https://a.example.com/more', 'Mirelle leads.'),
+    listPage('L3', 'https://b.example.com/best', 'Glowwell is good.'),
+  ] };
+  assert.equal(listCoverageFix('Glowwell', visibilityDiagnosis(same), same.lists), null);
+});
+
+test('review: no diagnosis when visibility was not measured, because every reason assumes it is low', () => {
+  assert.equal(visibilityDiagnosis(input({ visibility: { status: 'insufficient', reason: 'x' } as Metric })), null);
 });

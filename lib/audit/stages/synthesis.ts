@@ -64,8 +64,11 @@ export function listCoverageFix(brand: string, diagnosis: VisibilityDiagnosis | 
   const check = diagnosis?.listCheck;
   if (!reason || !check || !lists) return null;
   const pages = lists.items.filter((item) => reason.evidenceIds.includes(item.id));
-  if (new Set(pages.map((p) => p.domain.toLowerCase())).size < 2) return null;
   const naming = pages.filter((p) => listNamesBrand(p, brand)).length;
+  // The brand must be missing from list pages on two or more different sites, and missing from most pages found.
+  const site = (d: string) => d.toLowerCase().replace(/^www\./, '');
+  const missingSites = new Set(pages.filter((p) => !listNamesBrand(p, brand)).map((p) => site(p.domain)));
+  if (missingSites.size < 2 || naming * 2 >= pages.length) return null;
   return {
     action: `Seek coverage in the third-party lists that show up for '${check.query}': ${brand} appears in ${naming} of the ${pages.length} pages found.`,
     why: `A search for '${check.query}' found ${pages.length} "best of" pages, and ${naming === 0 ? 'none of them names' : `only ${naming} of them ${naming === 1 ? 'names' : 'name'}`} ${brand}.`,

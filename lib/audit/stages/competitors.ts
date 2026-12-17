@@ -1,4 +1,5 @@
 import 'server-only';
+import { mentionsBrand } from '../../evidence/brand-match';
 import { brandNotRecognised } from '../../evidence/identity';
 import { canonicalUrl, clip, domainOf, isHttpUrl, isLowQualityDomain, isSocialDomain, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { rankCompetitors } from '../../scoring/competitors';
@@ -109,6 +110,18 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
  * Format 12: the "best of" list search (1 credit, full depth only). Runs even when no rival was named, because the
  * AI visibility diagnosis reads it whatever the competitor set is.
  */
+/**
+ * The stored text of a list page. The brand is checked on the full text before clipping: when it is named past the
+ * clip, a short excerpt around the first mention is kept so the stored page still shows it.
+ */
+export function listText(full: string, brand: string): string {
+  const head = clip(full, 4000);
+  if (!mentionsBrand(full, brand) || mentionsBrand(head, brand)) return head;
+  const at = full.toLowerCase().indexOf(brand.toLowerCase());
+  if (at < 0) return head;
+  return `${clip(full, 3400)} ... ${full.slice(Math.max(0, at - 250), at + 250).trim()}`;
+}
+
 async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
   // Format 12: the "best of" list search (1 credit, full depth only). Which pages show up when a shopper looks for the
   // brand's hero product, and does the brand appear in them? Read for the AI visibility diagnosis, as a hypothesis.
@@ -119,6 +132,8 @@ async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
     const outcome = await ctx.search('Third-party "best of" lists for the hero product', 'open web, excluding social platforms and the brand site', {
       query,
       maxResults: 8,
+      // The full page text, so the check sees a brand named below the snippet (same credit cost at basic depth).
+      rawContent: true,
       excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'youtube.com', ...(data.site?.domain ? [data.site.domain] : [])],
     });
     const items = (outcome?.results ?? [])
@@ -134,7 +149,7 @@ async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
         url: r.url,
         domain: domainOf(r.url),
         title: clip(r.title, 200),
-        text: clip(r.rawContent ?? r.content, 4000),
+        text: listText(r.rawContent ?? r.content, meta.brand),
         sourceUrl: r.url,
       }));
     if (outcome) outcome.entry.kept = items.length;

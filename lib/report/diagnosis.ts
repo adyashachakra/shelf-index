@@ -15,7 +15,11 @@ import { AUDIENCE_KINDS, independentSourceKey, tallyItems } from './sources';
 
 /** Pages the "best of" list search must have read before the list check is used. */
 export const MIN_LIST_PAGES = 3;
-/** Fewer independent customer or reviewer sources than this, and "few reviews" is offered as a possible reason. */
+/**
+ * Fewer independent customer or reviewer sources than this, and "few reviews" is offered as a possible reason.
+ * PROPOSED threshold (Part 2, 17 Dec 2026): the same 8 independent sources that perception needs for high confidence
+ * (lib/scoring/perception.ts), so "few" means "not enough for high confidence". Not tuned on real audits.
+ */
 export const FEW_INDEPENDENT_SOURCES = 8;
 /** Visibility at or above this (the brand named in most counted answers): no diagnosis. */
 export const DIAGNOSIS_VISIBILITY_LIMIT = 50;
@@ -75,7 +79,8 @@ function spreadIds(items: EvidenceItem[], cap: number): string[] {
 
 export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis | null {
   const { brand } = input;
-  if (input.visibility.status === 'scored' && input.visibility.score >= DIAGNOSIS_VISIBILITY_LIMIT) return null;
+  // Every reason starts from "Gemini names the brand less often", so it needs a measured visibility below the limit.
+  if (input.visibility.status !== 'scored' || input.visibility.score >= DIAGNOSIS_VISIBILITY_LIMIT) return null;
   const reasons: VisibilityDiagnosis['reasons'] = [];
   let listCheck: VisibilityDiagnosis['listCheck'];
 
