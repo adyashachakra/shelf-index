@@ -343,7 +343,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               <th>Brand</th>
               <th>Mentions</th>
               <th>Share</th>
-              <th>Answers naming it</th>
+              <th>Answers recommending it</th>
             </tr>
           </thead>
           <tbody>
@@ -673,7 +673,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               body: '',
               ns: [],
               hyp: true,
-              reasons: diag.reasons.map((r) => ({ text: r.text, ns: pc.many(r.evidenceIds, 2) })),
+              // At most 3 reasons fit the sheet; any further reason is listed in the appendix.
+              reasons: [
+                ...diag.reasons.slice(0, 3).map((r) => ({ text: r.text, ns: pc.many(r.evidenceIds, 2) })),
+                ...(diag.reasons.length > 3 ? [{ text: `${diag.reasons.length - 3} more possible reason${diag.reasons.length - 3 === 1 ? ' is' : 's are'} listed in the evidence appendix.`, ns: [] as number[] }] : []),
+              ],
             },
           ]
         : report.betweenTheLines
@@ -736,7 +740,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                 ))}
               </ul>
             ) : null}
-            {x.reasons && diag?.listCheck ? (
+            {/* Shown only when no reason already states the list check. */}
+            {x.reasons && diag?.listCheck && !diag.reasons.some((r) => r.id === 'best_of_lists') ? (
               <p className="g">
                 &ldquo;Best of&rdquo; list search ({diag.listCheck.query}): {diag.listCheck.naming} of {diag.listCheck.pages} list pages read name {report.brand}.
               </p>
@@ -763,7 +768,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         cites={c}
         pc={pc}
         key="p11"
-        note={`Suggested order from priority and effort, one fix a week; not a confirmed plan. Dependencies are not recorded in this audit.${fixes.length > main.length ? ` ${fixes.length - main.length} more fixes in the appendix.` : ''}`}
+        note={`Suggested order from priority and effort, one fix a week; not a confirmed plan. Dependencies are not recorded in this audit.${fixes.length > main.length ? ` ${fixes.length - main.length} more fix${fixes.length - main.length === 1 ? '' : 'es'} in the appendix.` : ''}`}
       >
         <p className="k">Recommendations and plan</p>
         <h2>{fixes.length ? `${fixes.length} fix${fixes.length === 1 ? '' : 'es'}, in the order to try them` : 'No recommendation could be tied to evidence'}</h2>
@@ -936,6 +941,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       ),
     });
   }
+  const moreReasons = report.visibilityDiagnosis?.reasons.slice(3) ?? [];
+  if (moreReasons.length > 0) {
+    appendix.push({ key: 'h-diag', heading: true, node: <p className="k">Why Gemini may not name it (hypothesis), continued from page 10</p> });
+    for (const r of moreReasons) appendix.push({ key: `diag-${r.id}`, node: <p className="apx-line">{r.text}</p> });
+  }
   if (gaps.length > 9) {
     appendix.push({ key: 'h-gaps', heading: true, node: <p className="k">Buyer questions not shown on page 8</p> });
     for (const g of gaps.slice(9)) {
@@ -1025,7 +1035,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <b>
               {a.id}. {a.question}
             </b>
-            {kind ? <p className="g">{KIND_LABEL[kind]} question</p> : null}
+            {kind ? <p className="g">{KIND_LABEL[kind]} question{a.reason ? `. Why asked: ${a.reason}` : ''}</p> : null}
             <p>{a.answer}</p>
           </div>
         ),

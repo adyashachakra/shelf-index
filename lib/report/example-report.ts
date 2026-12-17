@@ -17,10 +17,21 @@ const BRAND = 'Northmere Skin';
 const SITE = 'northmere-skin.example';
 
 const BRAND_SPECIFIC = new Set([3, 4, 6, 7, 8]);
+const REASONS: Record<number, string> = {
+  1: 'Broad visibility (discovery)',
+  2: 'Fits the masstige tier',
+  3: 'Its oat cleanser is the hero product',
+  4: 'A hero product for reactive skin',
+  5: 'A category need in the question bank',
+  6: 'Shoppers with sensitive skin often ask what experts recommend',
+  7: 'Known for a fragrance-free range',
+  8: 'Buying a gift (template, used because a proposed question failed a check)',
+};
 
 function answer(n: number, intent: string, question: string, text: string, brands: [string, string][]): GeminiAnswer {
   return {
     kind: BRAND_SPECIFIC.has(n) ? 'brand_specific' : 'generic',
+    reason: REASONS[n],
     id: `G${n}`,
     questionId: `q${n}`,
     question,
@@ -35,7 +46,7 @@ function answer(n: number, intent: string, question: string, text: string, brand
 }
 
 const ANSWERS: GeminiAnswer[] = [
-  answer(1, 'best overall', 'What are the best skincare brands right now?', 'For most people I would start with Ovalis Labs, Kindra & Co and Sollune. Ovalis Labs is the reliable all-rounder, Kindra & Co is strong on barrier repair, and Sollune is the one to pick for sun care.', [
+  answer(1, 'best overall', 'What are the best skincare brands right now?', 'For most people I would start with Ovalis Labs, Kindra & Co and Sollune. Ovalis Labs is the reliable all-rounder, Kindra & Co is strong on barrier repair, and Sollune is the one to pick for sun care. If budget is no object, Veloria Paris is a luxury option.', [
     ['Ovalis Labs', 'A reliable all-rounder with a wide range.'],
     ['Kindra & Co', 'Strong on barrier repair.'],
     ['Sollune', 'The pick for sun care.'],
@@ -96,6 +107,9 @@ const EVIDENCE: EvidenceItem[] = [
   item('S2', 'site_page', SITE, 'Shipping and returns', 'Orders ship fast, straight from our studio.'),
   item('S3', 'site_page', SITE, 'Oat Cleanser', 'Our oat cleanser is made for sensitive and reactive skin.'),
   item('L1', 'list_source', 'cleanserguide.example', 'The best gentle cleansers for sensitive skin', 'Our picks this year: Kindra & Co Barrier Cleanser, Ovalis Labs Gentle Wash and Sollune Milk Cleanser.'),
+  item('L2', 'list_source', 'skinjournal.example', 'Gentle cleansers our editors rate', 'We tested ten cleansers. Kindra & Co came first, with Ovalis Labs close behind.'),
+  item('L3', 'list_source', 'beautydesk.example', 'Best cleansers for reactive skin', 'Ovalis Labs Gentle Wash is our pick, with Sollune for a milkier texture.'),
+  item('L4', 'list_source', 'skinjournal.example', 'Fragrance-free cleansers worth buying', 'Kindra & Co and Sollune both make fragrance-free cleansers we like.'),
   item('K1', 'claim_source', 'skinjournal.example', 'Northmere Skin discontinues its vitamin C serum', 'Northmere Skin confirmed it discontinued the Bright C serum in March and has no plans to replace it.'),
 ];
 
@@ -224,13 +238,13 @@ export const EXAMPLE_REPORT: Report = {
       sections: ['home', 'pages', 'products'],
       points: 6.5,
       checklist: [
-        { id: 'q1', source: 'category_question', text: ANSWERS[0].question, level: 'none', geminiNamedBrand: false },
-        { id: 'q2', source: 'category_question', text: ANSWERS[1].question, level: 'partial', url: `https://${SITE}/illustrative/s3`, quote: 'Our oat cleanser is made for sensitive and reactive skin.', geminiNamedBrand: true, brandClaim: true, relevanceNote: "This is the brand's own statement on its website. It shows what the brand claims; it does not independently establish that it is effective." },
-        { id: 'q3', source: 'category_question', text: ANSWERS[2].question, level: 'partial', url: `https://${SITE}/illustrative/s3`, quote: 'Our oat cleanser is made for sensitive and reactive skin.', geminiNamedBrand: true, relevance: 'brand_wide', brandClaim: true, relevanceNote: "This is the brand's own statement on its website. It shows what the brand claims; it does not independently establish that it is the best or a suitable choice. It counts as touched on, not as a clear answer." },
-        { id: 'q4', source: 'category_question', text: ANSWERS[3].question, level: 'none', geminiNamedBrand: false },
-        { id: 'q6', source: 'category_question', text: ANSWERS[5].question, level: 'none', geminiNamedBrand: true },
-        { id: 'q7', source: 'category_question', text: ANSWERS[6].question, level: 'partial', url: `https://${SITE}/illustrative/s1`, quote: 'Every Northmere product is fragrance-free.', geminiNamedBrand: true, relevance: 'brand_wide', brandClaim: true, relevanceNote: "This is the brand's own statement on its website. It shows what the brand claims; it does not independently establish that it is the best or a suitable choice. It counts as touched on, not as a clear answer." },
-        { id: 'q8', source: 'category_question', text: ANSWERS[7].question, level: 'partial', downgraded: true, geminiNamedBrand: false },
+        { id: 's1', source: 'site_question', text: 'What ingredients are in the products, and what does each do?', level: 'partial', url: `https://${SITE}/illustrative/s1`, quote: 'Every Northmere product is fragrance-free.' },
+        { id: 's2', source: 'site_question', text: 'Are the products suitable for sensitive skin?', level: 'partial', url: `https://${SITE}/illustrative/s3`, quote: 'Our oat cleanser is made for sensitive and reactive skin.', brandClaim: true },
+        { id: 's3', source: 'site_question', text: 'How should each product be used, and in what order?', level: 'none' },
+        { id: 's4', source: 'site_question', text: 'Which product should I choose for my skin type or need?', level: 'partial', url: `https://${SITE}/illustrative/s3`, quote: 'Our oat cleanser is made for sensitive and reactive skin.' },
+        { id: 's5', source: 'site_question', text: 'What sizes are available, and are there refills?', level: 'none' },
+        { id: 's8', source: 'site_question', text: 'Where can I buy the products?', level: 'partial', url: `https://${SITE}/illustrative/s2`, quote: 'Orders ship fast, straight from our studio.' },
+        { id: 's9', source: 'site_question', text: 'Which products or sets make a good gift?', level: 'none' },
         { id: 'c1', source: 'customer_concern', text: 'How long does delivery take?', level: 'partial', url: `https://${SITE}/illustrative/s2`, quote: 'Orders ship fast, straight from our studio.' },
         { id: 'c2', source: 'customer_concern', text: 'What happens if the pump breaks?', level: 'none', relevance: 'different_product', evidenceAbout: 'the mineral sunscreen' },
       ],
@@ -294,9 +308,9 @@ export const EXAMPLE_REPORT: Report = {
   ],
   fixes: [
     { action: 'Publish real delivery times on the shipping page, and check whether "ships fast" matches current delivery.', why: 'Three sources report slow delivery, and the site says orders ship fast.', priority: 1, effort: 'Low', expectedImpact: 'If delivery times are stated plainly, a later audit could show fewer sources reporting surprise at slow delivery.', evidenceIds: ['S2', 'R1', 'D3', 'C1', 'GP'], evidenceBase: "3 customer or reviewer sources, 1 Gemini answer, 1 page of the brand's own site", finding: 'Perception', where: 'The shipping and returns page', metric: 'How many counted opinions complain about delivery', nextAuditCheck: 'Count delivery complaints among the counted opinions, and check that the shipping page states delivery times.' },
-    { action: 'State on the site that Bright C is discontinued and say what replaced it, if anything.', why: 'Gemini still describes the brand as selling it, and a retrieved source says it was discontinued.', priority: 2, effort: 'Low', expectedImpact: 'If the site states this, a later audit could show whether Gemini still describes the product as available.', evidenceIds: ['GP', 'K1'], evidenceBase: '1 Gemini answer, 1 other web source', finding: 'Content gap', where: 'The product pages and the FAQ', metric: 'Whether Gemini still describes Bright C as on sale', nextAuditCheck: "Ask the brand profile question again and check Gemini's statement against a source." },
-    { action: 'Create a page answering "best skincare for sensitive skin" that uses the oat cleanser evidence.', why: 'Two customers with sensitive skin praise the cleanser, one calling it a repeat purchase, and Gemini named a competitor first for the same need.', priority: 3, effort: 'Medium', expectedImpact: 'If the claim is stated plainly on more pages, a later audit could show whether Gemini names the brand earlier for this question.', evidenceIds: ['D1', 'C1', 'G3', 'GS'], evidenceBase: '2 customer or reviewer sources, 2 Gemini answers', finding: 'AI visibility', where: 'A new guide on the brand site, linked from the oat cleanser page', metric: 'Where Gemini places the brand for the sensitive-skin cleanser question', nextAuditCheck: 'Ask the same brand-specific question and compare the placement with this audit.' },
-    { action: 'Add a page on what to do if a pump fails, and look into the two reports.', why: 'Two customers report pumps failing, and the site does not address it.', priority: 4, effort: 'Medium', expectedImpact: 'If the page exists, a later audit could show this concern as answered on the site.', evidenceIds: ['D2', 'C2'], evidenceBase: '2 customer or reviewer sources', finding: 'Content gap', where: 'The help centre or FAQ', metric: 'Whether the site answers the pump question', nextAuditCheck: 'Check the buyer question "What happens if the pump breaks?" against the site pages read.' },
+    { action: 'Create a page answering "best skincare for sensitive skin" that uses the oat cleanser evidence.', why: 'Two customers with sensitive skin praise the cleanser, one calling it a repeat purchase, and Gemini named a competitor first for the same need.', priority: 2, effort: 'Medium', expectedImpact: 'If the claim is stated plainly on more pages, a later audit could show whether Gemini names the brand earlier for this question.', evidenceIds: ['D1', 'C1', 'G3', 'GS'], evidenceBase: '2 customer or reviewer sources, 2 Gemini answers', finding: 'AI visibility', where: 'A new guide on the brand site, linked from the oat cleanser page', metric: 'Where Gemini places the brand for the sensitive-skin cleanser question', nextAuditCheck: 'Ask the same brand-specific question and compare the placement with this audit.' },
+    { action: 'Add a page on what to do if a pump fails, and look into the two reports.', why: 'Two customers report pumps failing, and the site does not address it.', priority: 3, effort: 'Medium', expectedImpact: 'If the page exists, a later audit could show this concern as answered on the site.', evidenceIds: ['D2', 'C2'], evidenceBase: '2 customer or reviewer sources', finding: 'Content gap', where: 'The help centre or FAQ', metric: 'Whether the site answers the pump question', nextAuditCheck: 'Check the buyer question "What happens if the pump breaks?" against the site pages read.' },
+    { action: "Seek coverage in the third-party lists that show up for 'best gentle cleanser for sensitive skin': Northmere Skin appears in 0 of the 4 pages found.", why: `A search for 'best gentle cleanser for sensitive skin' found 4 "best of" pages, and none of them names ${BRAND}.`, priority: 4, effort: 'Medium', expectedImpact: 'If more of these lists name the brand, Gemini may name it more often in a later audit.', evidenceIds: ['L1', 'L2', 'L3', 'L4'], evidenceBase: '3 other web sources', finding: 'AI visibility', where: 'Third-party publications and retailers that publish "best of" lists', metric: 'How many of the "best of" pages found name the brand', nextAuditCheck: 'The next audit repeats the same list search and counts the pages that name the brand.' },
   ],
   fixesNote: "Only 4 recommendations passed this audit's rules, so only those are shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.",
   questionPlan: {
@@ -312,11 +326,11 @@ export const EXAMPLE_REPORT: Report = {
   },
   visibilityDiagnosis: {
     reasons: [
-      { id: 'best_of_lists', text: 'Northmere Skin is not named in the "best of" list found for gentle cleansers, which names three of its rivals.', evidenceIds: ['L1'] },
-      { id: 'few_reviews', text: 'Only two independent review sites discuss the brand in this sample.', evidenceIds: ['R1', 'R2'] },
-      { id: 'site_answers', text: "The brand's own pages read do not answer the best-overall or moisturiser questions, where Gemini names rivals.", evidenceIds: ['S1', 'S3'] },
+      { id: 'best_of_lists', text: `${BRAND} appears in 0 of the 4 "best of" pages found for 'best gentle cleanser for sensitive skin'. AI models learn from public pages like these, so few mentions there may be one reason Gemini names the brand less often; this audit cannot show whether it drew on them.`, evidenceIds: ['L1', 'L2', 'L3', 'L4'] },
+      { id: 'site_answers', text: "The brand's own pages answer or touch on 4 of 7 questions a shopper may ask. One possible reason Gemini names the brand less often is that its site leaves the other 3 unanswered.", evidenceIds: ['S1', 'S2', 'S3'] },
+      { id: 'few_reviews', text: `This audit found 8 independent customer or reviewer sources and 3 customer discussion threads about ${BRAND}. With little independent coverage, Gemini may have less to go on when it decides which brands to name.`, evidenceIds: ['D1', 'D2', 'D3', 'R1', 'C1'] },
     ],
-    listCheck: { query: 'best gentle cleanser for sensitive skin', pages: 1, naming: 0 },
+    listCheck: { query: 'best gentle cleanser for sensitive skin', pages: 4, naming: 0 },
   },
   evidence: EVIDENCE,
   methodology: {
@@ -335,7 +349,7 @@ export const EXAMPLE_REPORT: Report = {
       { purpose: 'Checking a statement Gemini made', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 5, kept: 1, credits: 1, ok: true },
       { purpose: 'Competitor sentiment: Ovalis Labs', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 9, credits: 1, ok: true },
       { purpose: 'Competitor sentiment: Kindra & Co', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 8, credits: 1, ok: true },
-      { purpose: '"Best of" lists for the hero product', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 5, kept: 1, credits: 1, ok: true },
+      { purpose: '"Best of" lists for the hero product', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 5, kept: 4, credits: 1, ok: true },
       { purpose: 'Competitor sentiment: Sollune', query: '(illustrative)', scope: 'open web, excluding social platforms and document-sharing sites', results: 10, kept: 5, credits: 1, ok: true },
     ],
     tavilyCreditsUsed: 9,

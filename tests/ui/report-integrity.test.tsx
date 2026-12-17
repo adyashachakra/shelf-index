@@ -151,7 +151,7 @@ for (const [name, report] of REPORTS) {
     const n = h11.match(/^(\d+) fix/);
     if (n) {
       const shown = (pageHtml(html, 11).match(/<td style="width:27%"><b>/g) ?? []).length;
-      const more = prose(pageHtml(html, 11)).match(/(\d+) more fixes in the appendix/);
+      const more = prose(pageHtml(html, 11)).match(/(\d+) more fix(?:es)? in the appendix/);
       assert.equal(Number(n[1]), shown + (more ? Number(more[1]) : 0), `"${h11}" matches the fixes shown plus those in the appendix`);
     }
   });
@@ -405,4 +405,15 @@ test('report components never cut text with short() or clip()', () => {
     const src = readFileSync(new URL(file, dir), 'utf8');
     assert.doesNotMatch(src, /\b(short|clip)\(/, `${file} cuts text`);
   }
+});
+
+// Page fit (17 Dec 2026): page 10 shows at most 3 diagnosis reasons; a 4th goes to the appendix.
+test('a diagnosis with 4 reasons shows 3 on page 10 and the 4th in the appendix', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  r.visibilityDiagnosis!.reasons.push({ id: 'question_fit', text: 'Gemini named it in 1 of 2 generic questions and 3 of 5 brand-specific questions; a fourth possible reason.', evidenceIds: ['G1'] });
+  const html = pdfHtml(r);
+  const p10 = pageHtml(html, 10);
+  assert.ok(!p10.includes('a fourth possible reason'), 'the 4th reason is not on page 10');
+  assert.match(p10, /1 more possible reason is listed in the evidence appendix/);
+  assert.ok(html.includes('a fourth possible reason'), 'the 4th reason is in the appendix');
 });

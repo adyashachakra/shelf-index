@@ -81,6 +81,8 @@ export interface GeminiAnswer {
   askedAt?: string;
   /** Format 12. Copied from the question. */
   kind?: 'generic' | 'brand_specific';
+  /** Format 12. Why the question was asked, copied from the question plan. */
+  reason?: string;
 }
 
 export type Placement =

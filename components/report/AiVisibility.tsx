@@ -214,7 +214,7 @@ export function AiVisibility({ report }: { report: Report }) {
           {[...report.answers, ...(report.signatureAnswer ? [report.signatureAnswer] : [])].map((answer) => (
             <div key={answer.id} id={answer.id === 'GS' ? 'signature-answer' : `answer-${answer.id}`} className="scroll-mt-6 bg-surface p-4">
               <p className="ui font-semibold">{answer.question}</p>
-              {answer.kind ? <p className="ui text-[0.85rem] text-ink-soft">{KIND_LABEL[answer.kind]} question</p> : null}
+              {answer.kind ? <p className="ui text-[0.85rem] text-ink-soft">{KIND_LABEL[answer.kind]} question{answer.reason ? `. Why asked: ${answer.reason}` : ''}</p> : null}
               {answer.status === 'answered' ? (
                 <p className="mt-2 text-[0.98rem]">{answer.answer}</p>
               ) : (

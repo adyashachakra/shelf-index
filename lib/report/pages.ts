@@ -427,12 +427,12 @@ export function journeyHeadline(report: Report): string {
   const discover = v.counted > 0 ? v.appearances / v.counted : null;
   const consider = d.rows.length > 0 ? (d.answered + d.partial) / d.rows.length : null;
   const discoverText = `Gemini names ${report.brand} in ${v.appearances} of ${v.counted} answers`;
-  const considerText = `the site answers or touches on ${d.answered + d.partial} of ${d.rows.length} buyer questions`;
+  const considerText = `the site answers ${d.answered} and touches on ${d.partial} of ${d.rows.length} buyer questions`;
   if (discover === null && consider === null) return 'The decision journey could not be measured in this audit';
   if (consider === null || (discover !== null && discover <= consider)) {
-    return discover! >= 0.5 ? `No step stands out as weak: ${discoverText}` : `Discovery is the weakest step: ${discoverText}`;
+    return discover! >= 0.5 ? `Neither step is clearly weaker: ${discoverText}` : `Discovery is the weakest step: ${discoverText}`;
   }
-  return consider >= 0.5 ? `No step stands out as weak: ${considerText}` : `The site is the weakest step: ${considerText}`;
+  return consider >= 0.5 ? `Neither step is clearly weaker: ${considerText}` : `The site is the weakest step: ${considerText}`;
 }
 
 export const HEADLINE_FINDINGS = ['AI visibility', 'Perception', 'Content gap', 'Competitors'] as const;

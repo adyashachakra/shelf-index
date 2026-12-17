@@ -92,7 +92,7 @@ export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis 
     if (naming.length < lists.items.length) {
       reasons.push({
         id: 'best_of_lists',
-        text: `${brand} appears in ${naming.length} of the ${lists.items.length} "best of" pages found for '${lists.query}'. Gemini may draw on pages like these, so one possible reason it names the brand less often is that few of them mention it.`,
+        text: `${brand} appears in ${naming.length} of the ${lists.items.length} "best of" pages found for '${lists.query}'. AI models learn from public pages like these, so few mentions there may be one reason Gemini names the brand less often; this audit cannot show whether it drew on them.`,
         evidenceIds: lists.items.map((item) => item.id),
       });
     }
