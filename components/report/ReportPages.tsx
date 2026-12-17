@@ -627,7 +627,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                 <td>
                   {p.sentiment}
                   {sampleOf(p.name) !== null ? ` (${sampleOf(p.name)})` : ''}
-                  {!p.audited && (sampleOf(p.name) ?? 0) < SMALL_SAMPLE ? <span className="g fixfor">small sample</span> : null}
+                  {!p.audited && sampleOf(p.name) === null ? <span className="g fixfor">sample not stored</span> : !p.audited && (sampleOf(p.name) as number) < SMALL_SAMPLE ? <span className="g fixfor">small sample</span> : null}
                 </td>
                 <td>{(ownsMap.get(lc(p.name)) ?? []).join(', ') || '–'}</td>
                 <td>{mapReading(p.visibility, p.sentiment)}</td>

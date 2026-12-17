@@ -185,16 +185,16 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
           Sentiment {SENTIMENT_MID} (scale {SENTIMENT_MIN} to 100)
         </span>
         <span className="qz" style={{ left: 14, top: 12 }}>
-          Liked, rarely named by Gemini
+          Higher sentiment, lower visibility
         </span>
         <span className="qz" style={{ right: 14, top: 12, textAlign: 'right' }}>
-          Liked and named by Gemini
+          Higher on both
         </span>
         <span className="qz" style={{ left: 14, bottom: 34 }}>
-          Less liked, rarely named
+          Lower on both
         </span>
         <span className="qz" style={{ right: 14, bottom: 34, textAlign: 'right' }}>
-          Named by Gemini, less liked
+          Higher visibility, lower sentiment
         </span>
         <span className="ax" style={{ left: 14, bottom: 10 }}>
           Named by Gemini →
@@ -226,7 +226,7 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
       {page ? null : (
         // Phones: the labels inside the map are hidden so they never sit on a bubble, and are given here instead.
         <p className="key pmap-legend">
-          Across: named by Gemini, 0 to 100, midline at 50. Up: sentiment, scale {SENTIMENT_MIN} to 100, midline at {SENTIMENT_MID}. Top left: liked, rarely named by Gemini. Top right: liked and named by Gemini. Bottom left: less liked, rarely named. Bottom right: named by Gemini, less liked.
+          Across: named by Gemini, 0 to 100, midline at 50. Up: sentiment, scale {SENTIMENT_MIN} to 100, midline at {SENTIMENT_MID}. Top left: higher sentiment, lower visibility. Top right: higher on both. Bottom left: lower on both. Bottom right: higher visibility, lower sentiment. A brand within 5 points of a midline is close to it, not on either side.
         </p>
       )}
       <p className="key">

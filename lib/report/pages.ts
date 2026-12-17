@@ -252,9 +252,10 @@ export function diagnosis(report: Report): string[] {
   if (per !== null) out.push(`${report.brand} scores ${per} of 100 with the people who discuss it: ${o.positive} of ${o.counted} counted opinions are positive.`);
   if (vis !== null) out.push(`Gemini named it in ${v.appearances} of ${v.counted} counted shopper questions (visibility ${vis}).`);
   if (per !== null && vis !== null) {
-    if (per - vis >= 20) out.push("The evidence points to a visibility gap more than a reputation gap: the people who talk about the brand mostly like it, but Gemini's answers rarely put it forward.");
-    else if (vis - per >= 20) out.push("The evidence points to a reputation risk: Gemini's answers put the brand forward more readily than the people who discuss it rate it.");
-    else out.push('Visibility and perception are within 20 points of each other, so neither stands out as the main constraint.');
+    // The measured gap only, with no cause word (skeptical review, Part 2).
+    if (per - vis >= 20) out.push(`Perception is ${per - vis} points higher than visibility: the people who talk about the brand mostly like it, but Gemini's answers rarely put it forward.`);
+    else if (vis - per >= 20) out.push(`Visibility is ${vis - per} points higher than perception: Gemini's answers put the brand forward more readily than the people who discuss it rate it.`);
+    else out.push('Visibility and perception are within 20 points of each other.');
   }
   if (d.rows.length > 0) {
     // Counted among the unanswered questions only, so the second number can never exceed the first.
@@ -396,19 +397,16 @@ function ordinalWord(n: number): string {
 }
 
 /**
- * One line per placed brand, from its two numbers and the labelled midlines. No causes. A score within
- * SIMILAR_WITHIN points of its midline is read as close to the middle, never as liked or not, named or not.
+ * One line per placed brand, from its two numbers and the map's labelled midlines. It states position only
+ * (above, below or close to each midline), never "liked" or "not liked": the cover verdict has its own thresholds,
+ * and a position word cannot contradict it. A score within SIMILAR_WITHIN points of its midline is "close to".
  */
 export function mapReading(v: number, s: number): string {
-  const sent = s - SENTIMENT_MID > SIMILAR_WITHIN ? 'liked' : SENTIMENT_MID - s > SIMILAR_WITHIN ? 'not' : 'mid';
-  const vis = v - RECOMMENDED_FROM > SIMILAR_WITHIN ? 'often' : RECOMMENDED_FROM - v > SIMILAR_WITHIN ? 'rarely' : 'mid';
-  if (sent === 'mid' && vis === 'mid') return 'Close to the middle on both scores';
-  if (sent === 'mid') return `Sentiment close to the middle; ${vis} named by Gemini`;
-  if (vis === 'mid') return `${sent === 'liked' ? 'Liked' : 'Not strongly liked'}; Gemini visibility close to the middle`;
-  if (sent === 'liked' && vis === 'often') return 'Liked and often named by Gemini';
-  if (sent === 'liked') return 'Liked, but rarely named by Gemini';
-  if (vis === 'often') return 'Often named by Gemini, not strongly liked';
-  return 'Neither often named by Gemini nor strongly liked';
+  const pos = (x: number, mid: number) => (x - mid > SIMILAR_WITHIN ? 'above' : mid - x > SIMILAR_WITHIN ? 'below' : 'close to');
+  const sent = pos(s, SENTIMENT_MID);
+  const vis = pos(v, RECOMMENDED_FROM);
+  if (sent === vis) return sent === 'close to' ? 'Close to both midlines' : `${sent === 'above' ? 'Above' : 'Below'} both midlines`;
+  return `Sentiment ${sent} its midline; Gemini visibility ${vis} its midline`;
 }
 
 /** Rival sentiment resting on fewer counted opinions than this is flagged "small sample". */
@@ -643,22 +641,13 @@ export function splitSentence(report: Report): string | null {
 
 /**
  * A checked statement as a short phrase for page 3: the subject ("The brand", "It", the brand's name) and a leading
- * "is" or "was" are dropped, and a long statement keeps its first whole phrase. Never cut mid-phrase.
+ * "is" or "was" are dropped. The statement itself is never shortened.
  */
 export function statementPhrase(report: Report, claim: ClaimCheck): string {
   const esc = report.brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let t = claim.text.trim().replace(/[.!]+$/, '');
   t = t.replace(new RegExp(`^(?:the brand|the company|it|${esc})(?:'s)?\\s+(?:also\\s+)?`, 'i'), '');
   t = t.replace(/^(?:is|was)\s+/i, '');
-  if (t.length > 64) {
-    for (const b of [', as well as ', ' with ', ', which ', ', and ', ', ']) {
-      const i = t.indexOf(b);
-      if (i >= 20) {
-        t = t.slice(0, i);
-        break;
-      }
-    }
-  }
   return t.charAt(0).toLowerCase() + t.slice(1);
 }
 
@@ -669,20 +658,38 @@ export function proofLine(report: Report): string {
   const sup = claims.filter((c) => c.verdict === 'supported');
   const con = claims.filter((c) => c.verdict === 'contradicted');
   const unv = claims.length - sup.length - con.length;
-  const phrases = (xs: ClaimCheck[]) => xs.map((c) => statementPhrase(report, c)).join('; ');
   const tail = unv ? ` ${unv} could not be checked.` : '';
-  const listed = `${sup.length} of ${claims.length} checked statements supported${sup.length ? `: ${phrases(sup)}` : ''}.${con.length ? ` ${con.length} contradicted: ${phrases(con)}.` : ''}${tail}`;
-  if (listed.length <= 220) return listed;
-  return `${sup.length} of ${claims.length} checked statements supported, ${con.length} contradicted.${tail} Each statement is listed in the evidence appendix.`;
+  // Each statement is named whole (never shortened, so its verdict cannot attach to a shorter claim). As many as fit
+  // in about 220 characters are named; the rest are counted and pointed to the appendix.
+  const named: string[] = [];
+  let shown = 0;
+  const parts = (xs: ClaimCheck[]) => {
+    const out: string[] = [];
+    for (const c of xs) {
+      const p = statementPhrase(report, c);
+      if (named.join('; ').length + p.length > 220 && shown > 0) break;
+      out.push(p);
+      named.push(p);
+      shown++;
+    }
+    return out;
+  };
+  const supNamed = parts(sup);
+  const conNamed = parts(con);
+  const more = sup.length + con.length - shown;
+  const supText = supNamed.length ? `: ${supNamed.join('; ')}` : '';
+  const conText = con.length ? ` ${con.length} contradicted${conNamed.length ? `: ${conNamed.join('; ')}` : ''}.` : '';
+  const moreText = more > 0 ? ` ${more} more ${more === 1 ? 'is' : 'are'} listed in the evidence appendix.` : '';
+  return `${sup.length} of ${claims.length} checked statements supported${supText}.${conText}${tail}${moreText}`;
 }
 
 /* ---------------- how each score is calculated (lib/scoring) ---------------- */
 
 export const HOW_CALCULATED = {
   visibility:
-    'Credit per counted question for where Gemini places the brand (1st 1.00, 2nd 0.85, 3rd 0.70, 4th 0.55, 5th 0.45, lower 0.35, named but not recommended 0.20, absent 0), averaged over the counted questions, times 100.',
+    'Credit per counted question for where Gemini places the brand (1st 1.00, 2nd 0.85, 3rd 0.70, 4th 0.55, 5th 0.45, lower 0.35, named but not recommended 0.20, absent or cautioned against 0), averaged over the counted questions, times 100.',
   perception:
-    'Positive opinions plus half of mixed ones, divided by all counted opinions, times 100. Customers count in full; creators, publications and unclear voices count half.',
+    'Each counted opinion has a weight: customers 1; creators, publications and unclear voices 0.5. Positive weight plus half the mixed weight, divided by the total weight of positive, mixed and negative opinions, times 100. Neutral opinions are read but not counted.',
   contentGap:
     'Per buyer question: not found 1, touched on 0.5, answered 0. The total divided by the number of questions, times 100. Higher = worse.',
 } as const;

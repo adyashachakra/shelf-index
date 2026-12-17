@@ -298,8 +298,10 @@ for (const [name, report] of REPORTS) {
     for (const p of points) {
       const reading = mapReading(p.visibility, p.sentiment);
       assert.ok(p9.includes(reading), `page 9 reads ${p.name} as "${reading}"`);
-      if (Math.abs(p.sentiment - SENTIMENT_MID) <= SIMILAR_WITHIN) assert.match(reading, /close to the middle/i, `${p.name}: sentiment ${p.sentiment} is near the midline`);
-      else assert.doesNotMatch(reading, /^Sentiment close|both scores/);
+      // Position words only: never "liked", which could contradict the cover verdict's own thresholds.
+      assert.doesNotMatch(reading, /liked/i, `${p.name}: "${reading}"`);
+      if (Math.abs(p.sentiment - SENTIMENT_MID) <= SIMILAR_WITHIN) assert.match(reading, /^Close to both|^Sentiment close to/, `${p.name}: sentiment ${p.sentiment} is near the midline`);
+      else assert.doesNotMatch(reading, /^Sentiment close to|^Close to both/);
     }
   });
 
@@ -347,13 +349,35 @@ for (const [name, report] of REPORTS) {
     if (report.claims.length > 0) {
       const named = report.claims.filter((c) => c.verdict !== 'unverified').every((c) => p3.includes(statementPhrase(report, c).replace(/'/g, '&#x27;')) || p3.includes(statementPhrase(report, c)));
       assert.ok(named || /listed in the evidence appendix/.test(p3), 'page 3 names each checked statement or points to the appendix');
+      // A statement is never shortened: each phrase is the whole statement less its subject.
+      for (const c of report.claims) {
+        const words = statementPhrase(report, c).split(/\s+/).length;
+        assert.ok(words >= c.text.trim().split(/\s+/).length - 3, `"${c.text}" is shortened`);
+      }
     }
+  });
+
+  // Display review (17 Dec 2026): the format 12 fields are shown where they exist.
+  test(`${name}: format 12 fix fields, hypothesis labels and rival notes are shown`, () => {
+    const all = prose(html) + prose(web);
+    for (const f of report.fixes) {
+      if (f.where) assert.ok(all.includes('Where:'), 'fix "where"');
+      if (f.metric) assert.ok(all.includes('Track:') || all.includes(f.metric), 'fix metric');
+      if (f.nextAuditCheck) assert.ok(all.includes('Next audit') || all.includes(f.nextAuditCheck), 'fix next-audit check');
+    }
+    const p10 = pageHtml(html, 10);
+    for (const d of report.disconnect.disagreements ?? []) if (d) assert.match(p10, /a hypothesis to test/, 'page 10 disagreement is a hypothesis');
+    if (report.visibilityDiagnosis) assert.match(prose(p10), /Why Gemini may not name it \(hypothesis\)/);
+    const p9 = prose(pageHtml(html, 9));
+    for (const r of report.competitors.rows.filter((x) => x.reason)) assert.ok((p9.includes(r.name) || p9.includes(r.name.replace(/&/g, '&amp;'))) && (p9.includes(r.reason!) || p9.includes(r.reason!.replace(/'/g, '&#x27;'))), `page 9 shows why ${r.name} was chosen`);
+    if (report.competitors.sisterBrands?.length) assert.match(p9, /Sister brands/);
+    if (report.version >= 12 && report.fixes.length < 3 && report.fixesNote) assert.ok(all.includes(report.fixesNote) || all.includes(report.fixesNote.replace(/'/g, '&#x27;')), 'the honest fewer-fixes line is shown');
   });
 
   test(`${name}: score explanations are shown with each score`, () => {
     assert.equal((web.match(/data-testid="how-calculated"/g) ?? []).length, 3, 'three score cards, each with how it is calculated');
     const p12 = prose(pageHtml(html, 12));
-    for (const w of ['1st 1.00', 'half of mixed', 'touched on 0.5']) assert.ok(p12.includes(w), `page 12: "${w}"`);
+    for (const w of ['1st 1.00', 'half the mixed weight', 'touched on 0.5']) assert.ok(p12.includes(w), `page 12: "${w}"`);
   });
 }
 
