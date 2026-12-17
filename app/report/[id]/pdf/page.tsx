@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ReportDocument } from '@/components/report/ReportDocument';
 import { loadReport } from '@/lib/cache/reports';
@@ -29,7 +30,27 @@ export default async function ReportPdfPage({ params, searchParams }: { params: 
     report = null;
   }
   if (!report) notFound();
+  const origin = await siteOrigin();
   return (
-    <ReportDocument report={report} backHref={`/report/${id}`} auto={print === '1'} />
+    <ReportDocument
+      report={report}
+      backHref={`/report/${id}`}
+      auto={print === '1'}
+      reportUrl={origin ? `${origin}/report/${id}` : undefined}
+    />
   );
+}
+
+/**
+ * This site's own address, from the request, for the link printed in the PDF. No site address is configured, and
+ * the request's own host is right on every deployment (Preview prints its Preview link). A host that does not look
+ * like a plain host name is ignored, and the PDF then falls back to the short report number.
+ */
+async function siteOrigin(): Promise<string | null> {
+  const h = await headers();
+  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(',')[0].trim();
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return null;
+  const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim();
+  const scheme = proto === 'http' || proto === 'https' ? proto : host.startsWith('localhost') ? 'http' : 'https';
+  return `${scheme}://${host}`;
 }

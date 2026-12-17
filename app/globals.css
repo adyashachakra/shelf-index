@@ -886,6 +886,12 @@ h3 {
   @media (max-width: 760px) { .cr { grid-template-columns: 96px 1fr 40px; font-size: 14px; } }
 
   .si-report-link { font-size: 15px; color: var(--color-ink); text-decoration: none; border-bottom: 1px solid currentColor; padding: 2px 0; margin-right: 16px; white-space: nowrap; }
+
+  /* Copy link: how a visitor gets a report back without an account. */
+  .si-copylink { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 20px 0 32px; }
+  .si-copylink .btn-sm { flex: none; }
+  .si-copylink-note { margin: 0; font-size: 15px; color: var(--color-ink-soft); max-width: 60ch; }
+  .si-copylink-box { flex: 1 1 100%; font: inherit; font-size: 14px; padding: 8px 10px; color: var(--color-ink); background: transparent; border: 1px solid currentColor; }
 }
 
 /* ---------- The 12-page report (prototype report view) ---------- */

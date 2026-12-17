@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { audienceHeadline, competitiveHeadline, shareHeadline } from '@/lib/report/pages';
+import { audienceHeadline, competitiveHeadline, keptUntil, shareHeadline } from '@/lib/report/pages';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
+import { CopyLink } from '../site/CopyLink';
 import { Status } from '../site/Status';
 import { AiVisibility } from './AiVisibility';
 import { AudiencePerception } from './AudiencePerception';
@@ -231,7 +232,7 @@ function Planned({ title, text, rows }: { title: string; text: string; rows: str
   );
 }
 
-export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: string }) {
+export function ReportView({ report, pdfHref, linkPath }: { report: Report; pdfHref?: string; linkPath?: string }) {
   const readerHref = pdfHref?.replace(/\?print=1$/, '');
   const pdf = pdfHref ? (
     <>
@@ -384,7 +385,18 @@ export function ReportView({ report, pdfHref }: { report: Report; pdfHref?: stri
 
   return (
     <article className="si-report">
-      <ModuleTabs tabs={tabs} actions={pdf} before={<Banners report={report} />} />
+      <ModuleTabs
+        tabs={tabs}
+        actions={pdf}
+        before={
+          <>
+            {linkPath && !report.illustrative ? (
+              <CopyLink path={linkPath} note={`Save this link to reopen your report until ${keptUntil(report)}.`} />
+            ) : null}
+            <Banners report={report} />
+          </>
+        }
+      />
     </article>
   );
 }

@@ -3,7 +3,11 @@ import type { Report } from '@/lib/types';
 import { ReportReader } from './ReportReader';
 import { buildReportPages } from './ReportPages';
 
-export function ReportDocument({ report, backHref, auto }: { report: Report; backHref: string; auto: boolean }) {
+/**
+ * reportUrl is the report's full address, printed in the footer of every sheet so the PDF leads back to the live
+ * report while it is kept. It is left out for the illustrative example, which has no real report behind it.
+ */
+export function ReportDocument({ report, backHref, auto, reportUrl }: { report: Report; backHref: string; auto: boolean; reportUrl?: string }) {
   const { pages, appendix } = buildReportPages(report);
   return (
     <div className="si-print">
@@ -12,7 +16,11 @@ export function ReportDocument({ report, backHref, auto }: { report: Report; bac
         pages={pages}
         appendix={appendix}
         brand={report.brand}
-        footer={`Report ${report.id.slice(0, 8)}, kept until ${keptUntil(report)}${report.illustrative ? '. Illustrative example' : ''}`}
+        footer={
+          reportUrl && !report.illustrative
+            ? `Report kept until ${keptUntil(report)} at ${reportUrl}`
+            : `Report ${report.id.slice(0, 8)}, kept until ${keptUntil(report)}${report.illustrative ? '. Illustrative example' : ''}`
+        }
         backHref={backHref}
         auto={auto}
       />

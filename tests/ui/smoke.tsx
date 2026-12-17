@@ -224,7 +224,19 @@ const checks: [string, string, string[]][] = [
   ['report-pages', page('report-pages', <ReportDocument report={EXAMPLE_REPORT} backHref="/example" auto={false} />), ['Executive summary', 'Where the brand stands today', 'The buying situations, and who owns them', 'Evidence appendix', '/ 12', 'Designed and directed by Adyasha Chakra']],
   ['report-pages-empty', page('report-pages-empty', <ReportDocument report={empty} backHref="/" auto={false} />), ['Evidence appendix', 'Executive summary']],
   ['report-pages-stress', page('report-pages-stress', <ReportDocument report={stress} backHref="/" auto={false} />), ['Evidence appendix', 'Recommendations in full']],
+  // Getting a report back without an account: a copy link on the report and the full link in the PDF footer.
+  ['copy-link', page('copy-link', <ReportView report={current} pdfHref="/report/abc/pdf?print=1" linkPath="/report/abc" />), ['Copy link', 'Save this link to reopen your report until ']],
+  ['pdf-link', page('pdf-link', <ReportDocument report={current} backHref="/report/abc" auto={false} reportUrl="https://shelf.example/report/abc" />), ['Report kept until ', ' at https://shelf.example/report/abc']],
 ];
+// The illustrative example never offers a link to a report that does not exist.
+{
+  const exampleView = renderToStaticMarkup(<ReportView report={EXAMPLE_REPORT} linkPath="/report/abc" />);
+  const examplePdf = renderToStaticMarkup(<ReportDocument report={EXAMPLE_REPORT} backHref="/example" auto={false} reportUrl="https://shelf.example/report/abc" />);
+  if (exampleView.includes('Copy link') || examplePdf.includes('shelf.example')) {
+    console.error('The illustrative example must not show a report link');
+    process.exitCode = 1;
+  }
+}
 
 // Optional: a report produced by the engine in tests/pipeline.test.ts (run with SI_DUMP_REPORT set),
 // so the pages are also rendered from real engine output and not only from the hand-written example.

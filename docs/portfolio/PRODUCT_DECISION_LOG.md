@@ -226,6 +226,20 @@ project records made at the time. Options are listed only where they were docume
   exercised live and rely on automated tests.
 - **Status:** Approved and carried out, 13 Dec 2026: criterion 8 passed (see `RELEASE_HISTORY.md`).
 
+### PD-23. Let visitors get a report back for 7 days without an account
+- **Context:** a report stays at its own link for 7 days, but "My audits" lives only in the visitor's browser and the
+  PDF printed only a short report number. A visitor who lost the tab, cleared browser data or changed device had no
+  way back to a report that was still stored.
+- **Decision:** a "Copy link" button with "Save this link to reopen your report until [date]." on the report and
+  progress pages (A), and the full report link in the PDF footer (B). The illustrative example shows neither. The
+  privacy page says anyone with a report's link can open it until it is deleted. Emailing the link was ruled out
+  ($0 and no sign-up).
+- **Who:** Adyasha Chakra chose A plus B on 16 Dec 2026, approving the change to the locked PDF's footer text. The
+  four locked report files are unchanged; the footer text comes from `ReportDocument.tsx`.
+- **Trade-offs:** the PDF link is plain text, so some PDF viewers may not make it clickable. A visitor who loses both
+  the link and the PDF still cannot get the report back.
+- **Status:** Implemented on branch `report-link-recovery`, awaiting review. Not in Production.
+
 ---
 
 ## Deferred or rejected, on record

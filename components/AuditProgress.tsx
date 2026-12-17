@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { rememberAudit } from '@/lib/history';
+import { CopyLink } from './site/CopyLink';
 import type { JobSnapshot } from '@/lib/types';
 
 function sleep(ms: number): Promise<void> {
@@ -125,6 +126,9 @@ export function AuditProgress({ id }: { id: string }) {
         Each step is saved as it finishes. You can leave this page open; if you close it, the audit pauses and
         continues when this link is opened again.
       </p>
+      {stopped ? null : (
+        <CopyLink path={`/report/${id}`} note="Save this link to reopen your report. It is kept for 7 days after it is ready." />
+      )}
 
       <div className="ui mt-6" aria-live="polite">
         <p className="font-semibold">

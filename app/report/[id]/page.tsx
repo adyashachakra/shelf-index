@@ -59,7 +59,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <RememberReport id={r.id} brand={r.brand} category={r.category.label} createdAt={r.createdAt} />
-      <ReportView report={r} pdfHref={`/report/${r.id}/pdf?print=1`} />
+      <ReportView report={r} pdfHref={`/report/${r.id}/pdf?print=1`} linkPath={`/report/${r.id}`} />
     </>
   );
 }
