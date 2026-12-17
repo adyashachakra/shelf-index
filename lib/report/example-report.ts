@@ -143,7 +143,8 @@ export const EXAMPLE_REPORT: Report = {
     description: 'Northmere Skin is a small fragrance-free skincare brand best known for its oat cleanser. It also sells a vitamin C serum called Bright C. Customers often mention slow shipping.',
     knownFor: ['Oat cleanser', 'Fragrance-free formulas'],
     products: ['Cleansers', 'Vitamin C serum'],
-    pricePositioning: 'mid',
+    pricePositioning: 'masstige',
+    tier: 'masstige',
     officialDomain: SITE,
     strengths: ['Gentle formulas', 'Fair prices'],
     criticisms: ['Slow shipping'],
@@ -171,7 +172,7 @@ export const EXAMPLE_REPORT: Report = {
       status: 'scored',
       score: 72,
       confidence: 'medium',
-      confidenceReason: '23 counted opinions, drawn from 9 unique sources (threads, pages or videos) on 4 websites. Voices heard: customer, creator, publication.',
+      confidenceReason: '23 counted opinions from 9 independent sources, 6 from customer discussions. Voices heard: customer, creator, publication. Not high: fewer than 25 counted opinions.',
     },
     detail: {
       itemsRetrieved: 31,
@@ -195,11 +196,11 @@ export const EXAMPLE_REPORT: Report = {
       },
     },
     praise: [
-      { label: 'Gentle on reactive skin', summary: 'Three sources with sensitive or reactive skin say the oat cleanser does not sting or cause flare-ups for them.', evidenceIds: ['D1', 'C1', 'R2'], quote: { evidenceId: 'D1', text: 'Finally a cleanser that does not sting.' }, itemCount: 3, sourceCount: 3, scope: 'product', product: 'Oat Cleanser' },
+      { label: 'Gentle on reactive skin', summary: 'Two customers with sensitive or reactive skin and one commission-earning review say the oat cleanser does not sting.', evidenceIds: ['D1', 'C1', 'R2'], quote: { evidenceId: 'D1', text: 'Finally a cleanser that does not sting.' }, itemCount: 3, sourceCount: 3, scope: 'product', product: 'Oat Cleanser' },
       { label: 'Truly fragrance-free', summary: 'Two sources value that the whole range is fragrance-free, which they describe as rare.', evidenceIds: ['D3', 'R2'], itemCount: 2, sourceCount: 2, scope: 'brand' },
     ],
     complaints: [
-      { label: 'Slow shipping', summary: 'Three sources report their orders taking two to three weeks to arrive, with poor tracking.', evidenceIds: ['D3', 'R1', 'C1'], quote: { evidenceId: 'R1', text: 'Our order took 18 days to arrive' }, itemCount: 3, sourceCount: 3, scope: 'brand' },
+      { label: 'Slow shipping', summary: 'Three sources report slow delivery; two give 18 days and almost three weeks.', evidenceIds: ['D3', 'R1', 'C1'], quote: { evidenceId: 'R1', text: 'Our order took 18 days to arrive' }, itemCount: 3, sourceCount: 3, scope: 'brand' },
       { label: 'Pumps break', summary: 'Two buyers report the pump on the moisturiser failing within weeks of use.', evidenceIds: ['D2', 'C2'], quote: { evidenceId: 'C2', text: 'Their pumps always break.' }, itemCount: 2, sourceCount: 2, scope: 'product', product: 'moisturiser' },
     ],
     concerns: [
@@ -214,8 +215,8 @@ export const EXAMPLE_REPORT: Report = {
     metric: {
       status: 'scored',
       score: 72,
-      confidence: 'high',
-      confidenceReason: '9 pages read across 3 site sections; 9 checklist items. Based on pages a search surfaced, not a full crawl.',
+      confidence: 'medium',
+      confidenceReason: '9 pages read across 3 site sections; 9 checklist items. Based on pages a search surfaced, not a full crawl. Not high: fewer than 12 pages, fewer than 4 sections and no help or FAQ page read.',
     },
     detail: {
       domain: SITE,
@@ -294,7 +295,7 @@ export const EXAMPLE_REPORT: Report = {
   fixes: [
     { action: 'Publish real delivery times on the shipping page, and check whether "ships fast" matches current delivery.', why: 'Three sources report slow delivery, and the site says orders ship fast.', priority: 1, effort: 'Low', expectedImpact: 'If delivery times are stated plainly, a later audit could show fewer sources reporting surprise at slow delivery.', evidenceIds: ['S2', 'R1', 'D3', 'C1', 'GP'], evidenceBase: "3 customer or reviewer sources, 1 Gemini answer, 1 page of the brand's own site", finding: 'Perception', where: 'The shipping and returns page', metric: 'How many counted opinions complain about delivery', nextAuditCheck: 'Count delivery complaints among the counted opinions, and check that the shipping page states delivery times.' },
     { action: 'State on the site that Bright C is discontinued and say what replaced it, if anything.', why: 'Gemini still describes the brand as selling it, and a retrieved source says it was discontinued.', priority: 2, effort: 'Low', expectedImpact: 'If the site states this, a later audit could show whether Gemini still describes the product as available.', evidenceIds: ['GP', 'K1'], evidenceBase: '1 Gemini answer, 1 other web source', finding: 'Content gap', where: 'The product pages and the FAQ', metric: 'Whether Gemini still describes Bright C as on sale', nextAuditCheck: "Ask the brand profile question again and check Gemini's statement against a source." },
-    { action: 'Create a page answering "best skincare for sensitive skin" that uses the oat cleanser evidence.', why: 'One customer calls the cleanser their repeat purchase, and Gemini named a competitor first for the same need.', priority: 3, effort: 'Medium', expectedImpact: 'If the claim is stated plainly on more pages, a later audit could show whether Gemini names the brand earlier for this question.', evidenceIds: ['D1', 'G3', 'GS'], evidenceBase: '1 customer or reviewer source, 2 Gemini answers', finding: 'AI visibility', where: 'A new guide on the brand site, linked from the oat cleanser page', metric: 'Where Gemini places the brand for the sensitive-skin cleanser question', nextAuditCheck: 'Ask the same brand-specific question and compare the placement with this audit.' },
+    { action: 'Create a page answering "best skincare for sensitive skin" that uses the oat cleanser evidence.', why: 'Two customers with sensitive skin praise the cleanser, one calling it a repeat purchase, and Gemini named a competitor first for the same need.', priority: 3, effort: 'Medium', expectedImpact: 'If the claim is stated plainly on more pages, a later audit could show whether Gemini names the brand earlier for this question.', evidenceIds: ['D1', 'C1', 'G3', 'GS'], evidenceBase: '2 customer or reviewer sources, 2 Gemini answers', finding: 'AI visibility', where: 'A new guide on the brand site, linked from the oat cleanser page', metric: 'Where Gemini places the brand for the sensitive-skin cleanser question', nextAuditCheck: 'Ask the same brand-specific question and compare the placement with this audit.' },
     { action: 'Add a page on what to do if a pump fails, and look into the two reports.', why: 'Two customers report pumps failing, and the site does not address it.', priority: 4, effort: 'Medium', expectedImpact: 'If the page exists, a later audit could show this concern as answered on the site.', evidenceIds: ['D2', 'C2'], evidenceBase: '2 customer or reviewer sources', finding: 'Content gap', where: 'The help centre or FAQ', metric: 'Whether the site answers the pump question', nextAuditCheck: 'Check the buyer question "What happens if the pump breaks?" against the site pages read.' },
   ],
   fixesNote: "Only 4 recommendations passed this audit's rules, so only those are shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.",

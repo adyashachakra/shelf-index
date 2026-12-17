@@ -870,7 +870,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       ['Model', `${m.model} through the Gemini API, one run per question`],
       ...(market ? ([['Market', `Market assumed: ${market}; Gemini is asked without a location`]] as [string, string][]) : []),
       ['Questions', `${m.questions.planned} unbranded${specific ? ` (${kinds.length - specific} generic, ${specific} brand-specific)` : ''}, ${m.questions.counted} counted, ${m.questions.excluded} excluded`],
-      ['Opinions', `Reddit ${s.discussions} excerpts; ${s.reviews} reviews; YouTube ${s.videos} videos, ${s.comments} comments. A theme needs 2 or more independent sources`],
+      ['Opinions', `Reddit ${s.discussions} excerpt${s.discussions === 1 ? '' : 's'}; ${s.reviews} review${s.reviews === 1 ? '' : 's'}; YouTube ${s.videos} video${s.videos === 1 ? '' : 's'}, ${s.comments} comment${s.comments === 1 ? '' : 's'}. A theme needs 2 or more independent sources`],
       ['Site', `${m.sitePages} pages found through search, not a full crawl`],
       ['Requests', `${m.geminiRequests} Gemini requests, ${m.tavilyCreditsUsed} search credits`],
       // How each score is calculated, in plain words (lib/scoring). Three separate scores, never combined.
@@ -894,7 +894,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         </table>
         <p className="k">Limits</p>
         <ul className="cl">
-          {m.limitations.slice(0, 4).map((l) => (
+          {/* The market has its own row above, so its limitation line is not repeated here. */}
+          {m.limitations.filter((l) => !(report.questionPlan?.market && /^(Market assumed|The market is assumed)/.test(l))).slice(0, report.questionPlan?.market ? 3 : 4).map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>

@@ -687,9 +687,9 @@ export function proofLine(report: Report): string {
 
 export const HOW_CALCULATED = {
   visibility:
-    'Credit per counted question for where Gemini places the brand (1st 1.00, 2nd 0.85, 3rd 0.70, 4th 0.55, 5th 0.45, lower 0.35, named but not recommended 0.20, absent or cautioned against 0), averaged over the counted questions, times 100.',
+    'Credit per counted question for where Gemini places the brand (1st 1.00, 2nd 0.85, 3rd 0.70, 4th 0.55, 5th 0.45, lower 0.35, named only 0.20, absent or cautioned against 0), averaged, times 100.',
   perception:
-    'Each counted opinion has a weight: customers 1; creators, publications and unclear voices 0.5. Positive weight plus half the mixed weight, divided by the total weight of positive, mixed and negative opinions, times 100. Neutral opinions are read but not counted.',
+    'Positive plus half of mixed, divided by all positive, mixed and negative opinions, times 100, with customers weighted 1 and creators, publications or unclear voices 0.5. Neutral is read, not counted.',
   contentGap:
     'Per buyer question: not found 1, touched on 0.5, answered 0. The total divided by the number of questions, times 100. Higher = worse.',
 } as const;

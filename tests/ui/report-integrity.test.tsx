@@ -377,7 +377,7 @@ for (const [name, report] of REPORTS) {
   test(`${name}: score explanations are shown with each score`, () => {
     assert.equal((web.match(/data-testid="how-calculated"/g) ?? []).length, 3, 'three score cards, each with how it is calculated');
     const p12 = prose(pageHtml(html, 12));
-    for (const w of ['1st 1.00', 'half the mixed weight', 'touched on 0.5']) assert.ok(p12.includes(w), `page 12: "${w}"`);
+    for (const w of ['1st 1.00', 'half of mixed', 'touched on 0.5']) assert.ok(p12.includes(w), `page 12: "${w}"`);
   });
 }
 
