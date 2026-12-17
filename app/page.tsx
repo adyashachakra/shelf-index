@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AuditForm } from '@/components/AuditForm';
+import { AuditCounter } from '@/components/site/AuditCounter';
 import { CardSwap, ShareBar } from '@/components/site/CardSwap';
 import { ImageTrail } from '@/components/site/ImageTrail';
 import { EXAMPLE } from '@/components/site/landing-data';
@@ -185,6 +186,7 @@ export default function HomePage() {
           <h2 id="start-h" className="si-h1">
             Which brand?
           </h2>
+          <AuditCounter />
           <AuditForm />
           <p className="g small">
             Not ready to run one? <Link href="/example">Read the example report</Link> first.

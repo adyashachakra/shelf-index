@@ -242,6 +242,20 @@ project records made at the time. Options are listed only where they were docume
   the link and the PDF still cannot get the report back.
 - **Status:** Implemented on branch `report-link-recovery`, awaiting review. Not in Production.
 
+### PD-24. Show the daily audit limits above the audit form
+- **Context:** visitors learned that an audit could not start only after filling in the form.
+- **Decision:** a counter above the audit form: audits left today for the whole site, whether this visitor has
+  used their audit, and when the limits reset (midnight in QUOTA_TIMEZONE, Pacific by default, also shown in the
+  visitor's own time). When none are left it says so and links to the sample report and My audits. It reads the
+  existing limit counters only; the limits are unchanged and the start route remains the real check.
+- **Who:** Adyasha Chakra reviewed the mockup in three states on 16 Dec 2026 and approved building it with that
+  wording. Claude recommendations included in the build, for her review: the form stays visible when none are
+  left (a brand audited in the last 7 days still opens); when Gemini's daily quota or the monthly research budget
+  blocks audits, the counter shows the start route's existing message; when the counters cannot be read, the
+  counter is not shown, so nothing is displayed as 0.
+- **Trade-offs:** each home page view reads a few counters from Redis's free allowance (throttled per visitor).
+- **Status:** Built, in review. Not in Production.
+
 ---
 
 ## Deferred or rejected, on record
