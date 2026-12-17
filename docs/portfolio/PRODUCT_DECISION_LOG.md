@@ -280,6 +280,31 @@ project records made at the time. Options are listed only where they were docume
 
 ---
 
+## PD-25: Part 2, a brand-specific audit (17 Dec 2026)
+- **Decided by Adyasha Chakra, 17 Dec 2026 (DOCUMENTED, in `docs/specs/2026-12-17-part2-brand-specific-plan.md`):**
+  - Comparability: one visibility score, shown with "named in X of 3 generic, Y of 5 brand-specific", and a line
+    saying visibility from different brands' audits is not comparable.
+  - Questions: the existing profile request also proposes the 5 brand-specific questions (no extra request). Code
+    checks each one (unbranded, in the brand's tier and range, shopper words, no repeats); templates fill only the
+    ones that fail.
+  - The "best of" list search is added (+1 Tavily credit, full depth now reserves 10).
+  - Market: the report states "US English". The market picker (M4) stays deferred.
+  - The skeptical review items from Part 1 are part of Part 2. Her approval of Part 2 covers the diagnosis and the
+    per-fix next-audit check, which were otherwise paused with Phase 2.
+- **Context:** PD-24 (Part 1) was merged into `v1.2-development` in PR #23 on 17 Dec 2026.
+- **Claude's implementation choices (PROPOSED, open to her review):**
+  - "Direct" rival means the same price tier; a profile rival one tier away is listed as indirect. A rival whose
+    tier Gemini did not give needs two brand-specific answers to be chosen and says "tier not checked".
+  - The visibility diagnosis is worked out in code (no Gemini request) and is shown only when visibility is measured
+    and below 50. "Few reviews" uses fewer than 8 independent sources, the same bar as high perception confidence.
+  - A fix needs 2 or more independent sources; Gemini answers do not count and the brand's own site counts once.
+  - Page 9 states position against the map midlines ("above", "below", "close to"), not "liked", so it cannot
+    contradict the cover verdict's thresholds. Scores within 5 points are "similar".
+- **Status:** Implemented on branch `part2-brand-specific`, awaiting her review. Report format 12; formats 2 to 11
+  stay readable. Not in Production.
+
+---
+
 ## Deferred or rejected, on record
 - **Deferred beyond V1.2:**
   - the optional market selector and Tavily country boost (M4) and transliteration (M5), by Adyasha Chakra on
