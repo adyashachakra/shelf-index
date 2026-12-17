@@ -227,7 +227,8 @@ export function templateCandidates(ctx: QuestionContext, tier: PriceTierName): {
   const word = tierWord(tier);
   const giftable = !['agencies', 'other'].includes(ctx.categoryId);
   const out: { text: string; moment: QuestionMoment; reason: string }[] = [];
-  if (hero[0]) out.push({ text: `What are the best ${word} ${hero[0]}?`, moment: 'discovery', reason: `Hero product: ${hero[0]}` });
+  // A product name that is not plural ("knitwear") takes "is": "What is the best high-end knitwear?"
+  if (hero[0]) out.push({ text: `What ${/s$/i.test(hero[0]) ? 'are' : 'is'} the best ${word} ${hero[0]}?`, moment: 'discovery', reason: `Hero product: ${hero[0]}` });
   if (known[0]) out.push({ text: `Which ${known[0]} brands are worth trying?`, moment: 'discovery', reason: `What it is known for: ${known[0]}` });
   if (hero[1]) {
     out.push(
@@ -393,6 +394,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
     }
   }
   const chosen: RivalChoice[] = [];
+  const nearTier: RivalChoice[] = [];
   const notChosen: { name: string; reason: string }[] = [];
   const has = (name: string) => chosen.some((c) => norm(c.name) === norm(name));
   const answersText = (name: string) => {
@@ -413,6 +415,11 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
     }
     if (has(r.name)) continue;
     const products = r.heroProducts?.length ? r.heroProducts.slice(0, 2).join(' and ').toLowerCase() : 'the same hero products';
+    // Direct means the same tier (the plan). A rival one tier away is kept, as an indirect rival.
+    if (d === 1) {
+      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, one tier away (${tierOf(r.tier)}): ${products}; ${answersText(r.name)}` });
+      continue;
+    }
     chosen.push({ name: r.name, relation: 'direct', reason: `Direct rival in Gemini's profile: ${tierOf(r.tier) === 'unknown' ? 'similar tier' : tierOf(r.tier)}, ${products}; ${answersText(r.name)}` });
   }
   const directChosen = chosen.slice(0, Math.max(MIN_DIRECT_RIVALS, Math.min(3, chosen.length)));
@@ -431,7 +438,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
     if (d !== null && d > 1) continue;
     chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} answers in all)` });
   }
-  for (const r of spareDirect) if (chosen.length < MAX_RIVALS) chosen.push(r);
+  for (const r of [...spareDirect, ...nearTier]) if (chosen.length < MAX_RIVALS && !has(r.name)) chosen.push(r);
 
   for (const e of named.values()) {
     if (isSelf(e.display) || has(e.display) || notChosen.some((n) => norm(n.name) === norm(e.display))) continue;

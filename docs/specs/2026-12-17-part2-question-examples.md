@@ -87,7 +87,7 @@ Hero products: Knitwear, Shirts, Tailoring, Outerwear. Known for: Minimalist des
 | q4 | Where can I find minimalist clothes that still feel well made? | Brand-specific | Proposed in profile | Proposed from the profile: Known for minimalist design |
 | q5 | Which wool coats hold their shape after a few winters? | Brand-specific | Proposed in profile | Proposed from the profile: Buying a winter coat that lasts |
 | q6 | What should I wear to a smart-casual office? | Brand-specific | Proposed in profile | Proposed from the profile: Dressing for a smart-casual office |
-| q7 | What are the best high-end knitwear? | Brand-specific | Template | Hero product: knitwear (template, used because a proposed question failed a check) |
+| q7 | What is the best high-end knitwear? | Brand-specific | Template | Hero product: knitwear (template, used because a proposed question failed a check) |
 | q8 | Which minimalist design brands are worth trying? | Brand-specific | Template | What it is known for: minimalist design (template, used because a proposed question failed a check) |
 
 ### Proposed questions that failed a check
@@ -113,7 +113,7 @@ Hero products: Knitwear, Shirts, Tailoring, Outerwear. Known for: Minimalist des
 |---|---|---|
 | Massimo Dutti | Direct | Direct rival in Gemini's profile: premium, tailoring and knitwear; named in 5 of 8 Gemini answers |
 | Everlane | Direct | Direct rival in Gemini's profile: premium, basics and knitwear; named in 5 of 8 Gemini answers |
-| Toteme | Direct | Direct rival in Gemini's profile: luxury, outerwear and tailoring; named in 4 of 8 Gemini answers |
+| Toteme | Indirect | Named by Gemini in 3 of the brand-specific answers (4 answers in all) |
 | Theory | Indirect | Named by Gemini in 3 of the brand-specific answers (3 answers in all) |
 
 **Flagged as sister brands (same parent, H&M Group), never chosen as rivals:** Arket, & Other Stories, Weekday, Monki, H&M.
@@ -187,5 +187,3 @@ Hero products: Gentle cleansers, Moisturizing creams, Body lotions, Baby lotions
 ## Open points seen in these examples (PROPOSED, for review)
 
 - A brand Gemini names in a brand-specific answer but the profile does not list has an unknown tier, so the "one tier away" rule cannot check it. La Mer and Augustinus Bader are chosen for Aesop this way, as the plan expected. A drugstore brand named in a brand-specific answer would pass the same way. The tests only cover the case where drugstore brands appear in the generic answers.
-- A profile rival one tier away is labelled direct (Toteme, luxury, for COS). The plan describes direct rivals as the same tier.
-- Templates assume plural hero products. "Knitwear" gives "What are the best high-end knitwear?", which reads awkwardly.

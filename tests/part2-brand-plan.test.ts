@@ -298,8 +298,8 @@ for (const t of TEST_BRANDS) {
       assert.ok(!mentionsBrand(r.name, t.brand), 'never the brand itself');
       const d = tierDistance(tier, known.get(r.name) ?? 'unknown');
       assert.ok(d === null || d <= 1, `${r.name} is ${d} tiers away`);
-      // A rival the profile lists as direct is always labelled direct.
-      if (known.has(r.name)) assert.equal(r.relation, 'direct', `${r.name} is a direct rival in the profile`);
+      // Direct means the same tier (the plan): a profile rival in the same tier is direct; one tier away is indirect.
+      if (known.has(r.name) && d !== null) assert.equal(r.relation, d === 0 ? 'direct' : 'indirect', `${r.name}: ${d} tier(s) away`);
     }
     for (const far of (t.profile.directRivals ?? []).filter((r) => (tierDistance(tier, r.tier) ?? 0) > 1)) {
       assert.ok(!c.chosen.some((r) => r.name === far.name), `${far.name} not chosen`);

@@ -93,6 +93,4 @@ say();
 say('## Open points seen in these examples (PROPOSED, for review)');
 say();
 say('- A brand Gemini names in a brand-specific answer but the profile does not list has an unknown tier, so the "one tier away" rule cannot check it. La Mer and Augustinus Bader are chosen for Aesop this way, as the plan expected. A drugstore brand named in a brand-specific answer would pass the same way. The tests only cover the case where drugstore brands appear in the generic answers.');
-say('- A profile rival one tier away is labelled direct (Toteme, luxury, for COS). The plan describes direct rivals as the same tier.');
-say('- Templates assume plural hero products. "Knitwear" gives "What are the best high-end knitwear?", which reads awkwardly.');
 process.stdout.write(out.join('\n') + '\n');
