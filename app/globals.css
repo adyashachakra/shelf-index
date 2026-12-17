@@ -798,8 +798,9 @@ h3 {
   .si-hist .si-meta { margin-bottom: 14px; }
   .si-hist h1 { margin: 0; }
   .si-hist-lead { margin: 18px 0 36px; max-width: 60ch; color: var(--color-ink-soft); font-size: 18px; }
-  .si-hist-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .si-hist-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(220px, auto); gap: 16px 28px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--color-rule); }
+  /* One set of columns for the whole list (each row is a subgrid), so every status lines up whatever the actions are. */
+  .si-hist-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(220px, auto); column-gap: 28px; }
+  .si-hist-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 16px 28px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--color-rule); }
   .si-hist-row.is-expired .si-hist-brand { color: var(--color-ink-faint); }
   .si-hist-brand { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
   .si-hist-main .g, .si-hist-state { margin: 4px 0 0; }
@@ -810,7 +811,7 @@ h3 {
   .si-hist-note { margin-top: 40px; max-width: 62ch; font-size: 14px; color: var(--color-ink-faint); }
   .si-hist-empty { padding: 40px; background: var(--color-surface); }
   .si-hist-empty h2 { margin: 0 0 8px; }
-  @media (max-width: 760px) { .si-hist-row { grid-template-columns: 1fr; } .si-hist-act { justify-content: flex-start; } }
+  @media (max-width: 760px) { .si-hist-list { grid-template-columns: minmax(0, 1fr); } .si-hist-act { justify-content: flex-start; } }
 
   /* PDF document (screen preview and print) */
 }
