@@ -166,7 +166,10 @@ export function sameQuestion(a: string, b: string): boolean {
   const y = contentWords(b);
   if (x.size === 0 || y.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase();
   const shared = [...x].filter((w) => y.has(w)).length;
-  return shared / Math.min(x.size, y.size) >= 0.75;
+  // Compare against the shorter question, unless it has fewer than 3 content words: "best skincare brands right now"
+  // is only {skin, care}, and must not make every question that mentions skincare a repeat.
+  const smaller = Math.min(x.size, y.size);
+  return shared / (smaller >= 3 ? smaller : Math.max(x.size, y.size)) >= 0.75;
 }
 
 // ---------- names that must not appear in a question ----------
@@ -419,7 +422,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
 
   const rivalTier = new Map((profile.directRivals ?? []).map((r) => [norm(r.name), tierOf(r.tier)]));
   const indirect = [...named.values()]
-    .filter((e) => e.specific > 0 && !isSelf(e.display) && !has(e.display))
+    .filter((e) => e.specific > 0 && !isSelf(e.display) && !has(e.display) && !spareDirect.some((r) => norm(r.name) === norm(e.display)))
     .sort((a, b) => b.specific - a.specific || b.all - a.all);
   for (const e of indirect) {
     if (chosen.length >= MAX_RIVALS) break;
@@ -443,7 +446,8 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
 
 /** Subreddits that fit the category and tier, named in the Reddit search so it reaches the right communities. */
 export function subredditsFor(category: CategoryId, tier: PriceTierName, profile: BrandProfile | null): string[] {
-  const text = profile ? profileText(profile).toLowerCase() : '';
+  // "Fragrance-free" is the opposite of a scent-led brand, so it must not send the search to r/fragrance.
+  const text = profile ? profileText(profile).toLowerCase().replace(/fragrance[- ]free|perfume[- ]free|unscented/g, ' ') : '';
   const out: string[] = [];
   if (category === 'skincare') {
     out.push(tier === 'premium' || tier === 'luxury' ? 'SkincareAddictionLux' : 'SkincareAddiction');
