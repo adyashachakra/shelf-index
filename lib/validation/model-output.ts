@@ -252,6 +252,11 @@ export const FixesSchema = z.object({
       effort: z.enum(['Low', 'Medium', 'High']).catch('Medium'),
       expected_impact: text(260),
       evidence_ids: idList,
+      // Format 12. A missing or unknown value is left empty and never guessed.
+      finding: z.enum(['AI visibility', 'Perception', 'Content gap', 'Competitors']).optional().catch(undefined),
+      where: text(160).catch(''),
+      metric: text(200).catch(''),
+      next_audit_check: text(240).catch(''),
     }),
     7,
   ),

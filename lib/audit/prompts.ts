@@ -426,7 +426,8 @@ export function synthesisPrompt(brand: string, categoryLabel: string, digest: Re
     system: [
       'You are a brand strategist comparing what an AI model says about a brand with what its audience says and what its own website says.',
       UNTRUSTED,
-      'Every item you return must cite ids that appear in the digest. Ids starting with G are things the AI model said (GP is its description of the brand). Ids starting with D, R, V or C are audience evidence. Ids starting with S are pages of the brand\'s own site.',
+      'Every item you return must cite ids that appear in the digest. Ids starting with G are things the AI model said (GP is its description of the brand). Ids starting with D, R, V or C are audience evidence. Ids starting with S are pages of the brand\'s own site. Ids starting with L are third-party "best of" list pages.',
+      'Each AI answer says whether its question was "generic" (a broad category question) or "brand-specific" (built from what the brand sells); weigh what Gemini says with that in mind. "ai_visibility_diagnosis" lists possible reasons, worked out in code, why Gemini may not name the brand: hypotheses, not facts.',
       '"disagreements": up to 5 places where the audience and the AI model differ about this brand: a disagreement, an opportunity (the audience praises something the model does not credit) or a risk. Each needs at least one audience id AND at least one G id. "implication" is a possibility to consider, not a prediction.',
       '"insights": only where the digest supports it:',
       ' - "complaint_as_fact": the AI model states a negative point about the brand as fact, while the evidence shows it only as customer complaints. Cite the G id and the audience ids.',
@@ -451,11 +452,21 @@ const FIXES_SCHEMA = obj({
       effort: oneOf(['Low', 'Medium', 'High']),
       expected_impact: str('A hypothesis in at most 30 words, beginning "If". No numbers. Nothing about sales, conversion, trust or loyalty.'),
       evidence_ids: list(str()),
+      finding: oneOf(['AI visibility', 'Perception', 'Content gap', 'Competitors']),
+      where: str('The page or channel to change, at most 12 words'),
+      metric: str('What to track, observable in a later audit, at most 20 words'),
+      next_audit_check: str('How the next audit checks it, at most 25 words'),
     }),
   ),
 });
 
-export function fixesPrompt(brand: string, categoryLabel: string, digest: Record<string, unknown>): GenerateRequest<FixesOutput> {
+/** Format 12: the four headline findings a fix can answer, and the AI visibility diagnosis (hypotheses with evidence ids). */
+export interface FixesContext {
+  headlineFindings: { finding: 'AI visibility' | 'Perception' | 'Content gap' | 'Competitors'; summary: string }[];
+  diagnosis: { reason: string; hypothesis: string; evidence_ids: string[] }[];
+}
+
+export function fixesPrompt(brand: string, categoryLabel: string, digest: Record<string, unknown>, context?: FixesContext): GenerateRequest<FixesOutput> {
   return {
     label: 'fixes',
     system: [
@@ -467,9 +478,17 @@ export function fixesPrompt(brand: string, categoryLabel: string, digest: Record
       '"expected_impact" is a hypothesis, not a result: one sentence beginning "If", naming what could be observed in a later audit (for example a complaint appearing in fewer sources, or the brand being named in an answer). Never mention sales, conversion, trust, loyalty or revenue, and never use numbers.',
       'A recommendation that rests on a complaint with a low "reported_by_sources" number in the digest must be modest: suggest checking or clarifying, not fixing a problem the evidence does not establish.',
       NO_OVERCLAIM,
+      '"finding" names the headline finding the recommendation answers, exactly one of the four in HEADLINE_FINDINGS. "where" is the page or channel to change (for example a product page, the FAQ, a retailer listing, third-party reviews). "metric" is what to track, something the next audit can observe, never sales, revenue, conversion, trust or loyalty. "next_audit_check" says how the next audit would check it (for example which question to ask again or which search to repeat).',
+      'DIAGNOSIS lists possible reasons, worked out from this audit\'s evidence, why Gemini may not name the brand. They are hypotheses, not facts. A recommendation for "AI visibility" should follow from one of them and cite its evidence ids.',
+      'A recommendation is shown only if its evidence comes from two or more independent sources (separate sites or authors; Gemini answers do not count, and pages of the brand\'s own site count as one). Cite every id that supports it.',
       'If the digest supports fewer than 5 specific recommendations, return fewer.',
     ].join('\n'),
-    user: [`Brand: ${JSON.stringify(brand)}`, `Category: ${JSON.stringify(categoryLabel)}`, block('DIGEST', digest)].join('\n\n'),
+    user: [
+      `Brand: ${JSON.stringify(brand)}`,
+      `Category: ${JSON.stringify(categoryLabel)}`,
+      block('DIGEST', digest),
+      ...(context ? [block('HEADLINE_FINDINGS', context.headlineFindings), block('DIAGNOSIS', context.diagnosis)] : []),
+    ].join('\n\n'),
     schema: FIXES_SCHEMA,
     parse: (value) => FixesSchema.parse(value),
   };

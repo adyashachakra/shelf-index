@@ -215,6 +215,9 @@ export function outOfRangeQuestions(brand: string, data: JobData): Map<string, R
     for (const question of questions) {
       if (out.size >= MAX_RANGE_EXCLUSIONS) break;
       if (out.has(question.id)) continue;
+      // Format 12: a brand-specific comparison question ("Are cheaper X as good as expensive ones?") weighs both price
+      // levels on purpose, so it is not a question about one tier and the price rule does not leave it out.
+      if (question.kind === 'brand_specific' && question.moment === 'comparison') continue;
       const asked = questionPriceTier(question);
       if (!asked || !tiersConflict(asked, tier)) continue;
       out.set(question.id, {

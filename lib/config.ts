@@ -75,17 +75,26 @@ export const INFLIGHT_TTL_SECONDS = 26 * 60 * 60;
  * used" marks and the audit notice (failed stages, skipped optional sources, reduced depth, informational notes).
  * A cached format 10 report is therefore not handed to a repeat audit (it stays openable by its link until it
  * expires).
+ *
+ * 12 (Part 2, approved by Adyasha Chakra on 17 Dec 2026; added 17 Dec 2026): the strategy is brand-specific. The
+ * brand profile runs first and the 8 questions are 3 generic and 5 brand-specific (each with its kind and reason, and
+ * the questions not asked listed with theirs); rivals come from the brand's competitive set, with sister brands
+ * flagged; the site check uses questions a brand's own site should answer; one "best of" list search feeds an AI
+ * visibility diagnosis worked out in code (hypotheses, each citing evidence); fixes state the finding, where, the
+ * metric and the next audit's check, and rest on two or more independent sources; confidence rules are stricter for
+ * thin samples. Every new field is optional, so formats 2 to 11 stay readable. A cached format 11 report is not handed
+ * to a repeat audit (it stays openable by its link until it expires).
  */
-export const REPORT_FORMAT_VERSION = 11;
+export const REPORT_FORMAT_VERSION = 12;
 /**
- * Saved-report versions that can still be OPENED, newest first. Versions 3 to 11 only differ by
+ * Saved-report versions that can still be OPENED, newest first. Versions 3 to 12 only differ by
  * optional fields and by the rules that produced the verdicts, and the report pages treat every
  * newer field as optional, so older links keep working until they expire. Version 2 (the first
  * V1.1 preview) has the same overall shape and is opened as it was saved: nothing missing is filled
  * in. Version 1 (V1.0) has a different shape and cannot be rendered by these pages: V1.0 reports
  * stay on the original deployment.
  */
-export const READABLE_REPORT_VERSIONS: readonly number[] = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
+export const READABLE_REPORT_VERSIONS: readonly number[] = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
 /** Share of the configured per-minute limit the app allows itself to use. */
 export const GEMINI_RPM_HEADROOM = 0.8;
 

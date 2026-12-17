@@ -11,6 +11,7 @@
 //  - Sources, site questions and the "best of" list search are chosen from the profile and the category.
 
 import { mentionsBrand } from '../evidence/brand-match';
+import { verifiedRecommendations } from '../scoring/visibility';
 import type { BrandProfile, CategoryId, CategoryQuestion, GeminiAnswer, PriceTierName, QuestionMoment } from '../types';
 
 export const GENERIC_QUESTIONS = 3;
@@ -160,13 +161,19 @@ function contentWords(text: string): Set<string> {
   );
 }
 
-/** True when two questions ask much the same thing (most of their content words are shared). */
-export function sameQuestion(a: string, b: string): boolean {
-  const x = contentWords(a);
-  const y = contentWords(b);
+/**
+ * True when two questions ask much the same thing: most of the shorter one's content words are in the longer one, and
+ * the two share most of their words overall. `ignore` holds words every question in the category contains (the
+ * category noun, such as "skincare"): without it, "What are the best skincare brands right now?" (whose only content
+ * words are "skin care") made every skincare question, a gift question for example, look like a repeat of it.
+ */
+export function sameQuestion(a: string, b: string, ignore = ''): boolean {
+  const skip = contentWords(ignore);
+  const x = new Set([...contentWords(a)].filter((w) => !skip.has(w)));
+  const y = new Set([...contentWords(b)].filter((w) => !skip.has(w)));
   if (x.size === 0 || y.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase();
   const shared = [...x].filter((w) => y.has(w)).length;
-  return shared / Math.min(x.size, y.size) >= 0.75;
+  return shared / Math.min(x.size, y.size) >= 0.75 && shared / Math.max(x.size, y.size) >= 0.6;
 }
 
 // ---------- names that must not appear in a question ----------
@@ -208,7 +215,7 @@ export function questionProblem(text: string, ctx: QuestionContext, tier: PriceT
   if (tierIssue) return tierIssue;
   const range = ctx.profile ? rangeConflict(text, ctx.profile, ctx.categoryId) : null;
   if (range) return range;
-  if (accepted.some((a) => sameQuestion(a, text))) return 'repeats another question';
+  if (accepted.some((a) => sameQuestion(a, text, ctx.categoryNoun))) return 'repeats another question';
   return null;
 }
 
@@ -381,7 +388,8 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
   const named = new Map<string, { display: string; all: number; specific: number }>();
   for (const a of answers) {
     if (a.status !== 'answered') continue;
-    for (const r of a.recommendations ?? []) {
+    // Only brands the answer text really names: a listed brand missing from the text is not a rival (nothing invented).
+    for (const r of verifiedRecommendations(a)) {
       const key = norm(r.brand);
       const e = named.get(key) ?? { display: r.brand, all: 0, specific: 0 };
       e.all += 1;

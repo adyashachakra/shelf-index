@@ -3,11 +3,107 @@ import { brandNotRecognised } from '../../evidence/identity';
 import { asHypothesis, overclaims, stripSourceCounts, withoutOverclaim, withoutSourceCounts } from '../../evidence/overclaim';
 import { normalizeForMatch } from '../../evidence/quotes';
 import { computeCore } from '../../report/core';
-import { buildDigest, buildEvidenceIndex, describeEvidenceBase, siteStatements } from '../../report/digest';
+import { buildDigest, buildEvidenceIndex, describeEvidenceBase, diagnosisFor, siteStatements } from '../../report/digest';
+import { listNamesBrand } from '../../report/diagnosis';
+import { sourceTally } from '../../report/sources';
+import type { Core } from '../../report/core';
+import type { EvidenceItem, FixItem, Metric, VisibilityDiagnosis } from '../../types';
 import type { StageContext } from '../context';
 import { readablePages } from '../evidence-builders';
-import type { SynthesisData } from '../job';
-import { fixesPrompt, synthesisPrompt } from '../prompts';
+import type { JobData, JobMeta, SynthesisData } from '../job';
+import { fixesPrompt, synthesisPrompt, type FixesContext } from '../prompts';
+
+/** A fix must rest on at least this many independent sources (lib/report/sources.ts). Gemini answers do not count. */
+export const MIN_FIX_SOURCES = 2;
+
+const FINDINGS = ['AI visibility', 'Perception', 'Content gap', 'Competitors'] as const;
+
+/**
+ * Every item a fix may cite that counts as a source, under the one source rule. Gemini answers (G ids) and its brand
+ * description (GP) are not evidence items, so they never count. All pages of the brand's own site share one address
+ * here, so together they count as one source.
+ */
+export function fixSourceItems(data: JobData, core: Core): EvidenceItem[] {
+  const siteHost = data.site?.domain ? `https://${data.site.domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/` : 'https://brand-site.invalid/';
+  return [
+    ...core.items,
+    ...(data.claims?.sources ?? []),
+    ...(data.lists?.items ?? []),
+    ...readablePages(data.site?.pages ?? []).map((p) => ({ id: p.id, kind: 'site_page' as const, url: siteHost, domain: data.site?.domain ?? '', title: p.title, text: '', sourceUrl: siteHost })),
+  ];
+}
+
+/** True when the evidence behind a fix comes from two or more independent sources. */
+export function restsOnTwoSources(ids: string[], items: EvidenceItem[]): boolean {
+  return sourceTally(ids, items).sources >= MIN_FIX_SOURCES;
+}
+
+function metricLine(metric: Metric): string {
+  if (metric.status === 'scored') return `scored ${metric.score} of 100 (${metric.confidence} confidence)`;
+  if (metric.status === 'not_recognised') return 'not shown: the brand was not recognised in this category';
+  return `insufficient data: ${metric.reason}`;
+}
+
+/** The four headline findings a fix can answer, in words, for the fixes request. */
+function headlineFindings(data: JobData, core: Core): FixesContext['headlineFindings'] {
+  const names = data.competitors?.names ?? [];
+  return [
+    { finding: 'AI visibility', summary: `Gemini API recommendation visibility ${metricLine(core.visibility.metric)}` },
+    { finding: 'Perception', summary: `Audience perception ${metricLine(core.perception.metric)}` },
+    { finding: 'Content gap', summary: `Content gap severity (higher is worse) ${metricLine(core.contentGap.metric)}` },
+    { finding: 'Competitors', summary: names.length ? `Rivals compared: ${names.join(', ')}` : 'No rivals were named often enough to compare' },
+  ];
+}
+
+/**
+ * Format 12: when no fix answers AI visibility and the "best of" list check found the brand missing from list pages on
+ * two or more different sites, one fix is written in code from that check (no Gemini request).
+ */
+export function listCoverageFix(brand: string, diagnosis: VisibilityDiagnosis | null, lists: JobData['lists']): Omit<FixItem, 'priority' | 'evidenceBase'> | null {
+  const reason = diagnosis?.reasons.find((r) => r.id === 'best_of_lists');
+  const check = diagnosis?.listCheck;
+  if (!reason || !check || !lists) return null;
+  const pages = lists.items.filter((item) => reason.evidenceIds.includes(item.id));
+  if (new Set(pages.map((p) => p.domain.toLowerCase())).size < 2) return null;
+  const naming = pages.filter((p) => listNamesBrand(p, brand)).length;
+  return {
+    action: `Seek coverage in the third-party lists that show up for '${check.query}': ${brand} appears in ${naming} of the ${pages.length} pages found.`,
+    why: `A search for '${check.query}' found ${pages.length} "best of" pages, and ${naming === 0 ? 'none of them names' : `only ${naming} of them ${naming === 1 ? 'names' : 'name'}`} ${brand}.`,
+    effort: 'Medium',
+    expectedImpact: asHypothesis('If more of these lists name the brand, Gemini may name it more often in a later audit.'),
+    evidenceIds: pages.map((p) => p.id),
+    finding: 'AI visibility',
+    where: 'Third-party publications and retailers that publish "best of" lists',
+    metric: 'How many of the "best of" pages found name the brand',
+    nextAuditCheck: 'The next audit repeats the same list search and counts the pages that name the brand.',
+  };
+}
+
+/** The checked fields of one model-written fix that a format 12 report shows; anything that overclaims is dropped. */
+function strategistFields(fix: { finding?: (typeof FINDINGS)[number]; where: string; metric: string; next_audit_check: string }): Partial<FixItem> {
+  const clean = (text: string) => withoutOverclaim(withoutSourceCounts(text), '').trim();
+  const where = clean(fix.where);
+  const metric = clean(fix.metric);
+  const nextAuditCheck = clean(fix.next_audit_check);
+  return {
+    ...(fix.finding && FINDINGS.includes(fix.finding) ? { finding: fix.finding } : {}),
+    ...(where ? { where } : {}),
+    ...(metric ? { metric } : {}),
+    ...(nextAuditCheck ? { nextAuditCheck } : {}),
+  };
+}
+
+/** Exported for tests: the inputs the fixes request receives besides the digest. */
+export function fixesContext(meta: JobMeta, data: JobData, core: Core): { context: FixesContext; diagnosis: VisibilityDiagnosis | null } {
+  const diagnosis = diagnosisFor(meta, data, core);
+  return {
+    diagnosis,
+    context: {
+      headlineFindings: headlineFindings(data, core),
+      diagnosis: (diagnosis?.reasons ?? []).map((r) => ({ reason: r.id, hypothesis: r.text, evidence_ids: r.evidenceIds })),
+    },
+  };
+}
 
 function unique(ids: string[]): string[] {
   return [...new Set(ids)];
@@ -105,23 +201,34 @@ export async function runSynthesis(ctx: StageContext): Promise<'done' | 'continu
   }
 
   if (ctx.timeLeft() < 22_000) return 'continue';
+  // Format 12: the diagnosis and the four headline findings go to the same fixes request (no extra request).
+  const { context, diagnosis } = fixesContext(meta, data, core);
   const result = await ctx.gemini(
-    fixesPrompt(meta.brand, meta.categoryLabel, {
-      ...digest,
-      findings: {
-        disagreements: state.disagreements.map((d) => ({ title: d.title, kind: d.kind, implication: d.implication, evidence_ids: [...d.audienceEvidenceIds, ...d.geminiEvidenceIds] })),
-        observed_patterns: state.insights.map((i) => ({ pattern: i.pattern, observed: i.observed, evidence_ids: i.evidenceIds })),
+    fixesPrompt(
+      meta.brand,
+      meta.categoryLabel,
+      {
+        ...digest,
+        findings: {
+          disagreements: state.disagreements.map((d) => ({ title: d.title, kind: d.kind, implication: d.implication, evidence_ids: [...d.audienceEvidenceIds, ...d.geminiEvidenceIds] })),
+          observed_patterns: state.insights.map((i) => ({ pattern: i.pattern, observed: i.observed, evidence_ids: i.evidenceIds })),
+        },
       },
-    }),
+      context,
+    ),
     'fixes',
   );
   if (result === null) {
     ctx.warn('The fix list could not be generated for this audit.', 'fixes_unavailable');
   } else {
     state.fixesAvailable = true;
+    const sourceItems = fixSourceItems(data, core);
     for (const fix of result.data.fixes) {
+      if (state.fixes.length >= 5) break;
       const ids = unique(fix.evidence_ids).filter((id) => index.has(id));
       if (ids.length === 0) continue; // no traceable evidence, no recommendation
+      // Format 12: a fix must rest on two or more independent sources, counted in code under the one source rule.
+      if (!restsOnTwoSources(ids, sourceItems)) continue;
       // An action that itself asserts a cause, a brand-wide problem or a business result cannot
       // be reworded safely by code, so the whole recommendation is left out.
       if (overclaims(fix.action)) continue;
@@ -137,7 +244,19 @@ export async function runSynthesis(ctx: StageContext): Promise<'done' | 'continu
         expectedImpact: asHypothesis(withoutSourceCounts(fix.expected_impact)),
         evidenceIds: ids,
         evidenceBase: base,
+        ...strategistFields(fix),
       });
+    }
+    // Format 12: AI visibility needs a fix or an evidence-based reason. When no model fix answers it and the list check
+    // supports one, it is written in code, after the model's fixes.
+    if (!state.fixes.some((f) => f.finding === 'AI visibility')) {
+      const listFix = listCoverageFix(meta.brand, diagnosis, data.lists);
+      if (listFix) {
+        // At most 5 fixes are shown: the list fix takes the place of the lowest-priority model fix if needed.
+        if (state.fixes.length >= 5) state.fixes = [...state.fixes].sort((a, b) => a.priority - b.priority).slice(0, 4);
+        const priority = Math.min(5, Math.max(0, ...state.fixes.map((f) => f.priority)) + 1);
+        state.fixes.push({ ...listFix, priority, evidenceBase: describeEvidenceBase(listFix.evidenceIds, index) });
+      }
     }
   }
   state.phase = 'done';

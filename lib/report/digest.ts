@@ -1,5 +1,5 @@
-import { isLeftOut } from '../evidence/relevance';
 import 'server-only';
+import { isLeftOut } from '../evidence/relevance';
 import { readablePages, sourceLabel } from '../audit/evidence-builders';
 import type { JobData, JobMeta } from '../audit/job';
 import { sameBrand } from '../evidence/brand-match';
@@ -7,8 +7,9 @@ import { brandNotRecognised } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
 import { normalizeForMatch } from '../evidence/quotes';
 import { placementOf, verifiedRecommendations } from '../scoring/visibility';
-import type { EvidenceItem, GeminiAnswer, InsightEvidence, Metric, Placement, PositioningStatement, SitePage } from '../types';
+import type { EvidenceItem, GeminiAnswer, InsightEvidence, Metric, Placement, PositioningStatement, SitePage, VisibilityDiagnosis } from '../types';
 import type { Core } from './core';
+import { visibilityDiagnosis } from './diagnosis';
 import { tallyItems, tallyText } from './sources';
 import { youtubeVideoLabel } from './labels';
 
@@ -28,6 +29,8 @@ export interface EvidenceIndex {
   toInsight(id: string, verifiedPassage?: string): InsightEvidence | null;
   /** How many independent sources (separate authors or sites) these audience ids come from. */
   audienceSources(ids: string[]): number;
+  /** How many independent sources (separate sites) these other-web ids (claim sources, list pages) come from. */
+  otherSources(ids: string[]): number;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -43,7 +46,8 @@ export function describeEvidenceBase(ids: string[], index: EvidenceIndex): strin
   const audience = index.audienceSources(unique.filter((id) => index.family(id) === 'audience'));
   const gemini = unique.filter((id) => index.family(id) === 'gemini').length;
   const site = unique.filter((id) => index.family(id) === 'site').length;
-  const other = unique.filter((id) => index.family(id) === 'source').length;
+  const otherIds = unique.filter((id) => index.family(id) === 'source');
+  const other = index.otherSources(otherIds);
   const audienceExcerpts = unique.filter((id) => index.family(id) === 'audience').length;
   const parts: string[] = [];
   // Sources are counted by thread, page or video, not by excerpt: two comments under one video are one source.
@@ -51,7 +55,8 @@ export function describeEvidenceBase(ids: string[], index: EvidenceIndex): strin
   if (audience > 0) parts.push(`${tallyText({ excerpts: audienceExcerpts, sources: audience })} (customers or reviewers)`);
   if (gemini > 0) parts.push(plural(gemini, 'Gemini answer', 'Gemini answers'));
   if (site > 0) parts.push(plural(site, "page of the brand's own site", "pages of the brand's own site"));
-  if (other > 0) parts.push(plural(other, 'other web source', 'other web sources'));
+  // Counted by site under the one source rule: two pages of one site are one source.
+  if (other > 0) parts.push(otherIds.length > other ? `${otherIds.length} pages from ${plural(other, 'other web source', 'other web sources')}` : plural(other, 'other web source', 'other web sources'));
   return parts.length > 0 ? parts.join(', ') : 'no evidence';
 }
 
@@ -85,7 +90,8 @@ export function buildEvidenceIndex(data: JobData, core: Core): EvidenceIndex {
 
   const audience = new Map<string, EvidenceItem>(core.items.map((item) => [item.id, item]));
   const pages = new Map<string, SitePage>(readablePages(data.site?.pages ?? []).map((p) => [p.id, p]));
-  const sources = new Map<string, EvidenceItem>((data.claims?.sources ?? []).map((s) => [s.id, s]));
+  // Claim sources and (format 12) the "best of" list pages: other web sources, cited by the diagnosis and the fixes.
+  const sources = new Map<string, EvidenceItem>([...(data.claims?.sources ?? []), ...(data.lists?.items ?? [])].map((s) => [s.id, s]));
 
   const family = (id: string): EvidenceFamily | null => {
     if (answers.has(id) || (id === 'GP' && profile !== null)) return 'gemini';
@@ -101,6 +107,9 @@ export function buildEvidenceIndex(data: JobData, core: Core): EvidenceIndex {
     // Independent sources under the one counting rule (lib/report/sources.ts): a separate author or site.
     audienceSources(ids) {
       return tallyItems(ids.map((id) => audience.get(id)).filter((item) => item !== undefined), core.items).sources;
+    },
+    otherSources(ids) {
+      return tallyItems(ids.map((id) => sources.get(id)).filter((item) => item !== undefined)).sources;
     },
     toInsight(id, verifiedPassage) {
       const answer = answers.get(id);
@@ -141,6 +150,26 @@ export function siteStatements(core: Core): SiteStatement[] {
   return out;
 }
 
+/**
+ * Format 12: the AI visibility diagnosis for this audit, worked out in code (no Gemini request). The report and the
+ * fixes request read the same result. Null when it does not apply (see lib/report/diagnosis.ts).
+ */
+export function diagnosisFor(meta: JobMeta, data: JobData, core: Core): VisibilityDiagnosis | null {
+  // Gemini's answers are not evidence about a brand it did not recognise, so nothing is diagnosed from them.
+  if (brandNotRecognised(data.identity)) return null;
+  return visibilityDiagnosis({
+    brand: meta.brand,
+    visibility: core.visibility.metric,
+    questions: data.questions ?? [],
+    rows: core.visibility.detail.rows,
+    ...(data.lists ? { lists: data.lists } : {}),
+    contentGap: core.contentGap.metric,
+    checklist: core.contentGap.detail.checklist,
+    sitePages: readablePages(data.site?.pages ?? []).map((p) => ({ id: p.id, url: p.url })),
+    items: core.items,
+  });
+}
+
 /** A compact, id-tagged summary of everything gathered, for the synthesis prompts. */
 export function buildDigest(meta: JobMeta, data: JobData, core: Core): Record<string, unknown> {
   const labelById = new Map((data.labels?.labels ?? []).map((l) => [l.id, l]));
@@ -151,13 +180,19 @@ export function buildDigest(meta: JobMeta, data: JobData, core: Core): Record<st
   const relevantItems = core.items.filter((item) => labelById.get(item.id)?.relevant === true);
   const ordered = [...relevantItems.filter((i) => cited.has(i.id)), ...relevantItems.filter((i) => !cited.has(i.id))].slice(0, 26);
 
+  const kindOf = (questionId: string): string => {
+    const kind = (data.questions ?? []).find((q) => q.id === questionId)?.kind;
+    return kind === 'brand_specific' ? 'brand-specific' : 'generic';
+  };
   const answers = (data.answers ?? []).map((answer) => {
-    if (answer.status !== 'answered') return { id: answer.id, question: answer.question, result: 'no answer from the AI model (missing data)' };
+    if (answer.status !== 'answered') return { id: answer.id, question: answer.question, question_kind: kindOf(answer.questionId), result: 'no answer from the AI model (missing data)' };
     const placement = placementOf(answer, meta.brand);
     const own = verifiedRecommendations(answer).find((r) => sameBrand(r.brand, meta.brand));
     return {
       id: answer.id,
       question: answer.question,
+      // Format 12: generic (from the category bank) or brand-specific (built from the brand's profile).
+      question_kind: kindOf(answer.questionId),
       audited_brand: describePlacement(placement),
       recommended_brands: verifiedRecommendations(answer)
         .slice(0, 5)
@@ -169,6 +204,7 @@ export function buildDigest(meta: JobMeta, data: JobData, core: Core): Record<st
   const profile = data.profile;
   const signature = data.signature;
   const notRecognised = brandNotRecognised(data.identity);
+  const diagnosis = diagnosisFor(meta, data, core);
   return {
     scores: {
       gemini_api_recommendation_visibility: metricForDigest(core.visibility.metric),
@@ -237,5 +273,9 @@ export function buildDigest(meta: JobMeta, data: JobData, core: Core): Record<st
       checklist: core.contentGap.detail.checklist.map((c) => ({ question_or_concern: c.text, site_coverage: isLeftOut(c) ? 'could not be assessed' : c.level })),
       questions_outside_brand_range: core.contentGap.detail.excluded.map((e) => e.question),
     },
+    // Format 12: why Gemini may not name the brand, worked out in code. Hypotheses, each with the evidence it rests on.
+    ai_visibility_diagnosis: diagnosis
+      ? diagnosis.reasons.map((r) => ({ reason: r.id, hypothesis: r.text, evidence_ids: r.evidenceIds }))
+      : 'none: the brand is named in most counted answers, or no reason rests on evidence from this audit',
   };
 }
