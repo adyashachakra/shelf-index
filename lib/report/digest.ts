@@ -9,6 +9,7 @@ import { normalizeForMatch } from '../evidence/quotes';
 import { placementOf, verifiedRecommendations } from '../scoring/visibility';
 import type { EvidenceItem, GeminiAnswer, InsightEvidence, Metric, Placement, PositioningStatement, SitePage } from '../types';
 import type { Core } from './core';
+import { tallyItems, tallyText } from './sources';
 import { youtubeVideoLabel } from './labels';
 
 // The evidence index is the single list of things an insight is allowed to cite.
@@ -25,7 +26,7 @@ export interface EvidenceIndex {
    * and link alone, never with an arbitrary excerpt that may not support (or may contradict) the finding.
    */
   toInsight(id: string, verifiedPassage?: string): InsightEvidence | null;
-  /** How many separate threads, pages or videos these audience ids come from. */
+  /** How many independent sources (separate authors or sites) these audience ids come from. */
   audienceSources(ids: string[]): number;
 }
 
@@ -47,10 +48,7 @@ export function describeEvidenceBase(ids: string[], index: EvidenceIndex): strin
   const parts: string[] = [];
   // Sources are counted by thread, page or video, not by excerpt: two comments under one video are one source.
   // When there are more excerpts than sources, both numbers are shown so the two can never look like a conflict.
-  if (audience > 0) {
-    const excerpts = audienceExcerpts > audience ? ` (${audienceExcerpts} excerpts in total)` : '';
-    parts.push(`${plural(audience, 'customer or reviewer source', 'customer or reviewer sources')}${excerpts}`);
-  }
+  if (audience > 0) parts.push(`${tallyText({ excerpts: audienceExcerpts, sources: audience })} (customers or reviewers)`);
   if (gemini > 0) parts.push(plural(gemini, 'Gemini answer', 'Gemini answers'));
   if (site > 0) parts.push(plural(site, "page of the brand's own site", "pages of the brand's own site"));
   if (other > 0) parts.push(plural(other, 'other web source', 'other web sources'));
@@ -100,13 +98,9 @@ export function buildEvidenceIndex(data: JobData, core: Core): EvidenceIndex {
   return {
     has: (id) => family(id) !== null,
     family,
+    // Independent sources under the one counting rule (lib/report/sources.ts): a separate author or site.
     audienceSources(ids) {
-      const seen = new Set<string>();
-      for (const id of ids) {
-        const item = audience.get(id);
-        if (item) seen.add(item.sourceUrl || item.url);
-      }
-      return seen.size;
+      return tallyItems(ids.map((id) => audience.get(id)).filter((item) => item !== undefined), core.items).sources;
     },
     toInsight(id, verifiedPassage) {
       const answer = answers.get(id);

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { AppendixItem } from './ReportPages';
 
@@ -20,7 +21,7 @@ export function AppendixPages({
 }: {
   items: AppendixItem[];
   brand: string;
-  footer: string;
+  footer: ReactNode;
   show: boolean;
 }) {
   const [sheets, setSheets] = useState<{ idx: number[]; grow: boolean }[] | null>(null);

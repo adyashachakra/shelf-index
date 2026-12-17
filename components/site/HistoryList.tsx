@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { formatLocal } from '@/lib/report/dates';
 import { checkAudit, clearHistory, expectedExpiry, forgetAudit, pastRetention, readHistory, type HistoryEntry, type HistoryState } from '@/lib/history';
 
+// The list is read from this browser's storage after mount, so dates are always in the visitor's own zone.
 function fmt(d: Date): string {
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return formatLocal(d.toISOString());
 }
 
 const STATE_TEXT: Record<HistoryState | 'checking', string> = {

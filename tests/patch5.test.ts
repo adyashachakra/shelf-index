@@ -154,11 +154,12 @@ function index(): EvidenceIndex {
 }
 
 test('the recommendation case: two comments under one video are one source, and both numbers are shown', () => {
-  assert.equal(describeEvidenceBase(['C4', 'C7'], index()), '1 customer or reviewer source (2 excerpts in total)');
-  assert.equal(describeEvidenceBase(['C4', 'D1'], index()), '2 customer or reviewer sources');
-  assert.equal(describeEvidenceBase(['C4', 'C7', 'D1'], index()), '2 customer or reviewer sources (3 excerpts in total)');
-  assert.equal(describeEvidenceBase(['C4', 'S1'], index()), "1 customer or reviewer source, 1 page of the brand's own site");
-  assert.equal(describeEvidenceBase(['C4', 'C4'], index()), '1 customer or reviewer source', 'the same id twice is still one excerpt');
+  // Wording since the Aesop fix brief (16 Dec 2026): "X excerpts from Y independent sources" everywhere.
+  assert.equal(describeEvidenceBase(['C4', 'C7'], index()), '2 excerpts from 1 independent source (customers or reviewers)');
+  assert.equal(describeEvidenceBase(['C4', 'D1'], index()), '2 independent sources (customers or reviewers)');
+  assert.equal(describeEvidenceBase(['C4', 'C7', 'D1'], index()), '3 excerpts from 2 independent sources (customers or reviewers)');
+  assert.equal(describeEvidenceBase(['C4', 'S1'], index()), "1 independent source (customers or reviewers), 1 page of the brand's own site");
+  assert.equal(describeEvidenceBase(['C4', 'C4'], index()), '1 independent source (customers or reviewers)', 'the same id twice is still one excerpt');
 });
 
 test("the model's own counts of sources are removed, whatever it counts", () => {

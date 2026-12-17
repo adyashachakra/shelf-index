@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { audienceHeadline, competitiveHeadline, keptUntil, shareHeadline } from '@/lib/report/pages';
+import { keptUntilIso } from '@/lib/report/dates';
+import { audienceHeadline, competitiveHeadline, shareHeadline } from '@/lib/report/pages';
+import { LocalTime } from '../site/LocalTime';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
 import { CopyLink } from '../site/CopyLink';
@@ -16,7 +18,6 @@ import { Disconnect } from './Disconnect';
 import { FixList } from './FixList';
 import { ModuleTabs } from './ModuleTabs';
 import { NamedByAi, type NamedRow } from './NamedByAi';
-import { formatDateTime } from './parts';
 import { ScoreCards } from './ScoreCards';
 import { SourcesAndMethod } from './SourcesAndMethod';
 import { Box, DataTag, OpinionUnits, PerceptualMap, ShareOfVoice } from './visuals';
@@ -114,7 +115,7 @@ function Overview({ report }: { report: Report }) {
     <>
       <header className="si-mh">
         <p className="si-meta">
-          Brand audit, {report.category.label}. {formatDateTime(report.createdAt)}
+          Brand audit, {report.category.label}. <LocalTime iso={report.createdAt} />
         </p>
         <h1 className="si-h1">
           {report.brand}{' '}
@@ -196,7 +197,7 @@ function Overview({ report }: { report: Report }) {
                   <div>
                     <p>{f.action}</p>
                     <p className="g small">
-                      Priority {f.priority} of 5, {f.effort.toLowerCase()} effort
+                      Order {i + 1} of {report.fixes.length}, {f.effort.toLowerCase()} effort
                     </p>
                   </div>
                 </li>
@@ -391,7 +392,7 @@ export function ReportView({ report, pdfHref, linkPath }: { report: Report; pdfH
         before={
           <>
             {linkPath && !report.illustrative ? (
-              <CopyLink path={linkPath} note={`Save this link to reopen your report until ${keptUntil(report)}.`} />
+              <CopyLink path={linkPath} note={<>Save this link to reopen your report until <LocalTime iso={keptUntilIso(report.createdAt)} />.</>} />
             ) : null}
             <Banners report={report} />
           </>

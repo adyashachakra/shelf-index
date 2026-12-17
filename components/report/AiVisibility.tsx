@@ -1,3 +1,4 @@
+import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
 import { MARKET_DISCLOSURE } from '@/lib/report/disclosures';
 import { Section, SourceLink } from './parts';
@@ -137,7 +138,7 @@ export function AiVisibility({ report }: { report: Report }) {
                 </p>
                 {claim.quote ? (
                   <p className="mt-1 text-[0.95rem]">
-                    <span className="mark">&ldquo;{claim.quote}&rdquo;</span>
+                    <span className="mark">&ldquo;{wholeOrNothing(claim.quote)}&rdquo;</span>
                   </p>
                 ) : null}
               </li>

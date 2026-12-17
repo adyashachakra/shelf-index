@@ -1,3 +1,4 @@
+import { restateCounts, wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import type { BetweenLinesCheck, Report } from '@/lib/types';
 import { Section, SourceLink } from './parts';
 
@@ -21,8 +22,8 @@ function Check({ check, report }: { check: BetweenLinesCheck; report: Report }) 
         </span>
       </p>
       <h3 className={`mt-1 text-xl font-semibold ${observed ? 'text-ink' : ''}`}>{check.title}</h3>
-      {check.observed ? <p className="mt-2 max-w-3xl">{check.observed}</p> : null}
-      {check.reason ? <p className="mt-2 max-w-3xl">{check.reason}</p> : null}
+      {check.observed ? <p className="mt-2 max-w-3xl">{restateCounts(check.observed, report, check.evidence.map((e) => e.id))}</p> : null}
+      {check.reason ? <p className="mt-2 max-w-3xl">{restateCounts(check.reason, report, check.evidence.map((e) => e.id))}</p> : null}
 
       {check.evidence.length > 0 ? (
         <div className="mt-3 max-w-3xl">
@@ -32,12 +33,12 @@ function Check({ check, report }: { check: BetweenLinesCheck; report: Report }) 
               <li key={`${entry.id}-${index}`}>
                 {entry.url ? (
                   <SourceLink url={entry.url} illustrative={report.illustrative}>
-                    {entry.label}
+                    {restateCounts(entry.label, report)}
                   </SourceLink>
                 ) : (
-                  entry.label
+                  wholeTitle(restateCounts(entry.label, report))
                 )}
-                {entry.quote ? <span className="block">&ldquo;{entry.quote}&rdquo;</span> : null}
+                {entry.quote && wholeOrNothing(entry.quote) ? <span className="block">&ldquo;{wholeOrNothing(entry.quote)}&rdquo;</span> : null}
               </li>
             ))}
           </ul>

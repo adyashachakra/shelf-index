@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { youtubeVideoLabel } from '@/lib/report/labels';
+import { restateCounts, wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import type { ConfidenceLevel, EvidenceItem, Metric, MetricOrSkipped, Report } from '@/lib/types';
 
 // Small building blocks shared by the report sections.
@@ -51,7 +52,7 @@ export function MetricValue({ metric, size = 'md' }: { metric: MetricOrSkipped; 
 }
 
 export function metricReason(metric: MetricOrSkipped): string {
-  return metric.status === 'scored' ? metric.confidenceReason : metric.reason;
+  return restateCounts(metric.status === 'scored' ? metric.confidenceReason : metric.reason, null);
 }
 
 export function isScored(metric: Metric | MetricOrSkipped): metric is Extract<Metric, { status: 'scored' }> {
@@ -64,8 +65,10 @@ function safeHref(url: string | undefined): string | null {
 }
 
 /** An outbound source link. In the illustrative example, sources are shown as plain text. */
-export function SourceLink({ url, children, illustrative }: { url?: string; children: ReactNode; illustrative?: boolean }) {
+export function SourceLink({ url, children: given, illustrative }: { url?: string; children: ReactNode; illustrative?: boolean }) {
   const href = safeHref(url);
+  // A title cut short before it was saved is shown up to a complete phrase, never ending in "…".
+  const children = typeof given === 'string' ? wholeTitle(given) : given;
   if (!href || illustrative) return <span className="text-ink-soft">{children}</span>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer nofollow">
@@ -76,7 +79,7 @@ export function SourceLink({ url, children, illustrative }: { url?: string; chil
 
 export function refLabel(item: EvidenceItem): string {
   if (item.kind === 'youtube_comment') return 'YouTube comment';
-  if (item.kind === 'youtube_video') return youtubeVideoLabel(item.title, item.channel);
+  if (item.kind === 'youtube_video') return wholeTitle(youtubeVideoLabel(item.title, item.channel));
   return item.domain;
 }
 
@@ -118,7 +121,10 @@ export function EvidenceRefs({ ids, report, label = 'Evidence' }: { ids: string[
   );
 }
 
-export function Quote({ text }: { text: string }) {
+export function Quote({ text: given }: { text: string }) {
+  // Only whole sentences: a quote an earlier step cut short loses its unfinished ending, or is not shown.
+  const text = wholeOrNothing(given);
+  if (!text) return null;
   return (
     <blockquote className="si-quote mt-2">
       <span className="mark">&ldquo;{text}&rdquo;</span>
@@ -129,5 +135,7 @@ export function Quote({ text }: { text: string }) {
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return `${date.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+  // The exact time in UTC, to the second. Used only in the method section; everywhere else a visitor sees
+  // dates in their own time zone (components/site/LocalTime.tsx).
+  return `${date.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'medium', timeZone: 'UTC' })} UTC`;
 }

@@ -213,16 +213,17 @@ export function SourcesAndMethod({ report }: { report: Report }) {
           the brand, take a side and were not written by the brand are counted as opinions: customers at full weight,
           creators, publications and unclear voices at half. The score is 100 times (positive plus half of mixed)
           divided by all counted opinions, using the weighted counts. Fewer than 8 counted opinions or fewer than 3
-          unique sources gives no score. A theme of praise or complaint is listed when two or more items show it, and
-          the report states how many sources the analysis cited for it. That number is a count of this sample. It is
+          different threads, pages or videos gives no score. A theme of praise or complaint is listed when it rests on two or more
+          independent sources (a separate author or site; a video and its comments, or a thread and its replies, are
+          one source), and the report states it as &ldquo;X excerpts from Y independent sources&rdquo;. That number is a count of this sample. It is
           not a measure of how common the experience is among all customers.
         </p>
         <p>
           <span className="font-semibold">Content gap severity. </span>
           The checklist is the category questions that fit the brand&apos;s range plus customer concerns raised in the evidence. Each
           is labeled clear, partial or none against the brand&apos;s own pages, and a clear or partial label must quote a
-          page that was retrieved. The score is 100 times (none plus half of partial) divided by the checklist size, so
-          higher is worse. An unidentified site, fewer than 3 readable pages or fewer than 4 checklist items gives no
+          page that was retrieved. The score is 100 times (none plus half of partial) divided by the checklist size:
+          higher = worse. An unidentified site, fewer than 3 readable pages or fewer than 4 checklist items gives no
           score.
         </p>
         <p>

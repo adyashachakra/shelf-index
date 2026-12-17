@@ -5,7 +5,8 @@
 // never a cause, a sales effect or anything the audit did not measure. Citations are numbered in
 // the order they are first used and resolved in the evidence appendix.
 
-import type { ChecklistItem, Report } from '../types';
+import type { BetweenLinesCheck, ChecklistItem, FixItem, Report, Theme } from '../types';
+import { AUDIENCE_KINDS, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
 import { discoverability, opinionSplit, perceptualMap, shareOfVoice, type QuestionState } from './visuals';
 
 export const PAGE_TITLES = [
@@ -23,16 +24,25 @@ export const PAGE_TITLES = [
   'Method, limits and what is next',
 ] as const;
 
-const RETENTION_DAYS = 7;
-
 /* ---------------- citations ---------------- */
 
 export interface Citation {
   n: number;
   label: string;
+  /** A short, complete name for the page's cite line ("Gemini answer 1", a domain). Never a clipped label. */
+  brief: string;
+  /** When a Gemini answer was given (ISO). Shown in the visitor's own time zone. */
+  askedAt?: string;
+  /** What the cited item is, so a citation can be checked against the claim it sits on. */
+  kind: CiteKind;
+  /** The evidence id or page address this citation stands for. */
+  key: string;
   url?: string;
   detail?: string;
 }
+
+/** gemini: a Gemini answer or description; audience: what people say; site: the brand's own pages; other: anything else. */
+export type CiteKind = 'gemini' | 'audience' | 'site' | 'other';
 
 export class Cites {
   private byKey = new Map<string, Citation>();
@@ -44,15 +54,16 @@ export class Cites {
     if (this.byKey.has(id)) return this.byKey.get(id)!.n;
     const r = this.report;
     const item = r.evidence.find((e) => e.id === id);
-    let c: Omit<Citation, 'n'> | null = null;
+    let c: Omit<Citation, 'n' | 'key'> | null = null;
     if (item) {
       const kind = item.kind.replace(/_/g, ' ');
-      c = { label: `${item.domain}${item.title ? `, ${item.title}` : ''}`, url: item.url, detail: kind };
+      const ck: CiteKind = item.kind === 'site_page' ? 'site' : AUDIENCE_KINDS.has(item.kind) ? 'audience' : 'other';
+      c = { label: `${item.domain}${item.title ? `, ${wholeTitle(item.title)}` : ''}`, brief: hostOf(item.url) || item.domain, url: item.url, detail: kind, kind: ck };
     } else {
       const ans = r.answers.find((a) => a.id === id);
-      if (ans) c = { label: `Gemini answer ${id.replace('G', '')}: "${ans.question}"`, detail: ans.askedAt ? `asked ${ans.askedAt.slice(0, 10)}` : undefined };
-      else if (id === 'GP') c = { label: `Gemini's description of ${r.brand}` };
-      else if (id === 'GS') c = { label: "Gemini's answer to the signature-claim question" };
+      if (ans) c = { label: `Gemini answer ${id.replace('G', '')}: "${ans.question}"`, brief: `Gemini answer ${id.replace('G', '')}`, askedAt: ans.askedAt || undefined, kind: 'gemini' };
+      else if (id === 'GP') c = { label: `Gemini's description of ${r.brand}, its answer to the brand profile question ("What do you know about ${r.brand}?")`, brief: `Gemini's description of ${r.brand}`, kind: 'gemini' };
+      else if (id === 'GS') c = { label: "Gemini's answer to the signature-claim question", brief: 'Gemini signature-claim answer', kind: 'gemini' };
     }
     if (!c) return null;
     return this.add(id, c);
@@ -60,7 +71,10 @@ export class Cites {
 
   /** Number for a quoted page on the brand's site (or another page) that has no evidence id. */
   page(url: string, label: string, quote?: string): number {
-    return this.byKey.get(`url:${url}`)?.n ?? this.add(`url:${url}`, { label, url, detail: quote ? `"${quote}"` : undefined });
+    const whole = quote ? wholeOrNothing(quote) : '';
+    const domain = (this.report.contentGap.detail.domain ?? '').replace(/^www\./, '');
+    const onSite = domain !== '' && (hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`));
+    return this.byKey.get(`url:${url}`)?.n ?? this.add(`url:${url}`, { label, brief: hostOf(url) || label, url, detail: whole ? `"${whole}"` : undefined, kind: onSite ? 'site' : 'other' });
   }
 
   many(ids: string[], max = 3): number[] {
@@ -73,8 +87,8 @@ export class Cites {
     return out;
   }
 
-  private add(key: string, c: Omit<Citation, 'n'>): number {
-    const cite = { ...c, n: this.list.length + 1 };
+  private add(key: string, c: Omit<Citation, 'n' | 'key'>): number {
+    const cite = { ...c, key, n: this.list.length + 1 };
     this.byKey.set(key, cite);
     this.list.push(cite);
     return cite.n;
@@ -83,19 +97,66 @@ export class Cites {
 
 /* ---------------- helpers ---------------- */
 
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
+/** "Two moves", "One move": a heading that states a count always states the number of items shown. */
+export function countWord(n: number, noun: string, plural = `${noun}s`): string {
+  return `${NUMBER_WORDS[n] ?? String(n)} ${n === 1 ? noun : plural}`;
+}
+
+/**
+ * Whole sentences only, up to about `max` characters. The first sentence is always kept whole, however long:
+ * the report never shows a sentence cut short. A stored text that an earlier step already cut ("…") loses its
+ * unfinished last sentence.
+ */
+export function wholeSentences(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const sentences = clean.match(/[^.!?]+[.!?]+(?:["'”’)]+)?(?=\s|$)/g)?.map((x) => x.trim()) ?? [];
+  if (sentences.length === 0) return /…$|\.\.\.$/.test(clean) ? '' : clean;
+  let out = '';
+  for (const s of sentences) {
+    if (out && out.length + 1 + s.length > max) break;
+    out = out ? `${out} ${s}` : s;
+  }
+  return out;
+}
+
+/** A stored quote shown whole, or not at all if an earlier step cut it short and no whole sentence remains. */
+export function wholeOrNothing(text: string): string {
+  const t = text.trim();
+  if (!/…$|\.\.\.$/.test(t)) return t;
+  return wholeSentences(t, Infinity);
+}
+
+/**
+ * A title (or short label) an earlier step cut with "…" is shown up to its last natural break (a dash, colon,
+ * comma, or a joining word such as "and" or "due to"), so it ends on a complete phrase. With no usable break it
+ * keeps its whole words and drops the cut-off ending. Uncut text is returned unchanged.
+ */
+export function wholeTitle(text: string): string {
+  const t = text.trim();
+  if (!/(…|\.\.\.)$/.test(t)) return t;
+  const body = t.replace(/\s*(…|\.\.\.)$/, '');
+  const breaks = [' - ', ' – ', ' | ', ': ', ', ', '; ', ' and ', ' due to '];
+  let cut = -1;
+  for (const b of breaks) {
+    const i = body.toLowerCase().lastIndexOf(b);
+    if (i > cut) cut = i;
+  }
+  if (cut >= body.length * 0.4) return body.slice(0, cut).replace(/[\s,;:–|-]+$/, '');
+  return body.replace(/\s+\S*$/, '');
+}
+
 const lc = (s: string) => s.toLowerCase();
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
-
-export function keptUntil(report: Report): string {
-  const t = Date.parse(report.createdAt);
-  if (Number.isNaN(t)) return '';
-  return new Date(t + RETENTION_DAYS * 86_400_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
-
-export function auditDate(report: Report): string {
-  const t = Date.parse(report.createdAt);
-  return Number.isNaN(t) ? report.createdAt : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
 
 export function scoreOf(m: { status: string; score?: number }): number | null {
   return m.status === 'scored' && typeof m.score === 'number' ? m.score : null;
@@ -134,12 +195,49 @@ export function owns(report: Report): Map<string, string[]> {
 
 /* ---------------- page-level reasoning ---------------- */
 
+/** Perception at or above this reads as "people like it" in the verdict; below it, people have doubts. */
+export const LIKED_FROM = 60;
+/** Gemini API recommendation visibility at or above this reads as "AI recommends it" (the map's midline). */
+export const RECOMMENDED_FROM = 50;
+/** Fewer counted opinions than this: "few people talk about it". */
+export const FEW_OPINIONS = 15;
+
+/**
+ * The verdict, in plain words (Adyasha Chakra, 16 Dec 2026), on the cover and as the page 2 headline. It never says
+ * more than the numbers: "doesn't bring it up" only when Gemini named the brand in none of the counted answers,
+ * "few people talk about it" only when few opinions were counted.
+ */
 export function executiveHeadline(report: Report): string {
-  const d = report.disconnect;
-  if (d.status !== 'assessed') return 'The scores cannot yet be compared';
-  if (d.direction === 'ai_under') return 'Liked by people, under-recommended by AI';
-  if (d.direction === 'ai_over') return 'Recommended by AI more than people rate it';
-  return 'People and AI broadly agree';
+  const per = scoreOf(report.perception.metric);
+  const vis = scoreOf(report.visibility.metric);
+  if (per === null || vis === null) return 'Not enough evidence yet to compare people and AI';
+  const liked = per >= LIKED_FROM;
+  const recommended = vis >= RECOMMENDED_FROM;
+  const never = report.visibility.detail.appearances === 0;
+  const aiAbsent = never ? "AI doesn't bring it up" : 'AI rarely brings it up';
+  if (liked && recommended) return 'People like it. AI recommends it too.';
+  if (liked) return `People like it. ${aiAbsent}.`;
+  if (recommended) return 'AI recommends it. People have doubts.';
+  if (report.perception.detail.raw.counted < FEW_OPINIONS) return `Few people talk about it, and ${never ? "AI doesn't either" : 'AI rarely brings it up'}.`;
+  return `People have doubts, and ${lcFirst(aiAbsent)}.`;
+}
+
+const lcFirst = (s: string) => (s.startsWith('AI') ? s : s.charAt(0).toLowerCase() + s.slice(1));
+
+export type ClaimKind = 'people' | 'ai' | 'site' | 'people+ai' | 'none';
+
+/** The diagnosis as sentences, each with the evidence for that sentence only (never another sentence's sources). */
+export function diagnosisParts(report: Report): { text: string; claim: ClaimKind; ids: string[] }[] {
+  const texts = diagnosis(report);
+  const people = [...new Set([...report.perception.praise, ...report.perception.complaints].flatMap((t) => t.evidenceIds))];
+  const answers = report.visibility.detail.rows.filter((r) => r.state === 'counted').map((r) => r.answerId);
+  const sitePages = report.evidence.filter((e) => e.kind === 'site_page').map((e) => e.id);
+  return texts.map((text) => {
+    if (/counted opinions are positive/.test(text)) return { text, claim: 'people' as const, ids: people };
+    if (/^Gemini named it in/.test(text)) return { text, claim: 'ai' as const, ids: answers };
+    if (/^The brand's own pages/.test(text)) return { text, claim: 'site' as const, ids: sitePages };
+    return { text, claim: 'none' as const, ids: [] };
+  });
 }
 
 /** The diagnosis: what the measured values show together, with the limits stated. Never a cause. */
@@ -158,10 +256,10 @@ export function diagnosis(report: Report): string[] {
     else out.push('Visibility and perception are within 20 points of each other, so neither stands out as the main constraint.');
   }
   if (d.rows.length > 0) {
-    const rivalFirst = rankedGaps(report).filter((g) => g.rival).length;
-    out.push(
-      `The brand's own pages leave ${d.missing} of ${d.rows.length} buyer questions unanswered${rivalFirst ? `, ${rivalFirst} of them questions where Gemini names a rival first` : ''}.`,
-    );
+    // Counted among the unanswered questions only, so the second number can never exceed the first.
+    const rivalFirst = rankedGaps(report).filter((g) => g.state === 'missing' && g.rival).length;
+    const rivalPart = rivalFirst === 0 ? '' : rivalFirst === d.missing ? `; on ${d.missing === 1 ? 'it' : `all ${d.missing}`}, Gemini names a rival first` : `; on ${rivalFirst} of them, Gemini names a rival first`;
+    out.push(d.missing === 0 ? `The brand's own pages answer or touch on all ${d.rows.length} buyer questions checked.` : `The brand's own pages leave ${d.missing} of ${d.rows.length} buyer questions unanswered${rivalPart}.`);
   }
   out.push('These are single-audit estimates from public samples; nothing here measures sales or conversion.');
   return out;
@@ -203,13 +301,46 @@ export function shareHeadline(report: Report): string {
   return `${top.brand} takes ${top.pct}% of mentions, ${report.brand} ${own.pct}%`;
 }
 
+/**
+ * The themes shown in the report: those resting on at least two independent sources (lib/report/sources.ts),
+ * which is the rule the report states. A theme whose excerpts all come from one source is not shown.
+ */
+export function shownThemes(report: Report): { praise: Theme[]; complaints: Theme[] } {
+  const ok = (t: Theme) => sourceTally(t.evidenceIds, report.evidence).sources >= 2;
+  return { praise: report.perception.praise.filter(ok), complaints: report.perception.complaints.filter(ok) };
+}
+
+export function themeTally(report: Report, ids: string[]): SourceTally {
+  return sourceTally(ids, report.evidence);
+}
+
+/** "2 excerpts from 1 independent source" for any list of evidence ids, under the one counting rule. */
+export function tallyFor(report: Report, ids: string[]): string {
+  return tallyText(sourceTally(ids, report.evidence));
+}
+
+/** Independent sources across the saved opinions read about the brand (customer, creator and publication material). */
+export function opinionSources(report: Report): SourceTally {
+  return tallyItems(report.evidence.filter((e) => AUDIENCE_KINDS.has(e.kind) && !e.competitor));
+}
+
+/**
+ * True when complaints are shown but no counted opinion is negative. A complaint theme may only rest on items
+ * labelled negative or mixed (lib/evidence/themes.ts), so here every complaint comes from mixed opinions.
+ */
+export function complaintsFromMixedOnly(report: Report): boolean {
+  return opinionSplit(report).negative === 0 && shownThemes(report).complaints.length > 0;
+}
+
 export function audienceHeadline(report: Report): string {
   const o = opinionSplit(report);
   if (o.counted === 0) return 'Too few opinions to read';
   const share = pct(o.positive, o.counted);
-  const praise = report.perception.praise[0]?.label;
-  const complaint = report.perception.complaints[0]?.label;
+  const { praise: p, complaints: c } = shownThemes(report);
+  const praise = p[0]?.label;
+  const complaint = c[0]?.label;
   const lead = share >= 60 ? 'Mostly positive' : share >= 40 ? 'Divided' : 'Mostly critical';
+  if (praise && complaint && complaintsFromMixedOnly(report)) return `${lead}: praise for ${lc(praise)}; the complaint about ${lc(complaint)} comes from mixed opinions`;
   if (praise && complaint) return `${lead}: praise for ${lc(praise)}, complaints about ${lc(complaint)}`;
   if (praise) return `${lead}: praise centres on ${lc(praise)}`;
   return `${lead}; no theme has yet met the two-source rule`;
@@ -245,6 +376,143 @@ export function mapReading(v: number, s: number): string {
 /** The prototype's map: sentiment runs 40 to 100, so the horizontal midline sits at about 72. */
 export const SENTIMENT_MIN = 40;
 export const SENTIMENT_MID = 72;
+
+/**
+ * Page 7: names the weakest measured step of the journey. It compares the audit's own measures at each stage
+ * (share of AI answers naming the brand, share of buyer questions the site answers or touches on). It does not
+ * claim where real shoppers leave: no shopper behaviour is measured.
+ */
+export function journeyHeadline(report: Report): string {
+  const v = report.visibility.detail;
+  const d = discoverability(report);
+  const discover = v.counted > 0 ? v.appearances / v.counted : null;
+  const consider = d.rows.length > 0 ? (d.answered + d.partial) / d.rows.length : null;
+  const discoverText = `Gemini names ${report.brand} in ${v.appearances} of ${v.counted} answers`;
+  const considerText = `the site answers or touches on ${d.answered + d.partial} of ${d.rows.length} buyer questions`;
+  if (discover === null && consider === null) return 'The decision journey could not be measured in this audit';
+  if (consider === null || (discover !== null && discover <= consider)) {
+    return discover! >= 0.5 ? `No step stands out as weak: ${discoverText}` : `Discovery is the weakest step: ${discoverText}`;
+  }
+  return consider >= 0.5 ? `No step stands out as weak: ${considerText}` : `The site is the weakest step: ${considerText}`;
+}
+
+export const HEADLINE_FINDINGS = ['AI visibility', 'Perception', 'Content gap', 'Competitors'] as const;
+export type HeadlineFinding = (typeof HEADLINE_FINDINGS)[number];
+
+/**
+ * Which headline findings each fix answers, read from shared evidence ids, never from the fix's wording:
+ *  - AI visibility: the counted Gemini answers;
+ *  - Perception: the praise, complaint and concern evidence;
+ *  - Content gap: the concern evidence and the brand's own pages;
+ *  - Competitors: evidence about a rival, and the answers in which a rival is named first.
+ */
+export function findingsOfFix(report: Report, fix: FixItem): HeadlineFinding[] {
+  const ids = new Set(fixEvidence(report, fix));
+  const hit = (xs: Iterable<string>) => [...xs].some((x) => ids.has(x));
+  const counted = report.visibility.detail.rows.filter((r) => r.state === 'counted');
+  const p = report.perception;
+  const concernIds = p.concerns.flatMap((c) => c.evidenceIds);
+  const out: HeadlineFinding[] = [];
+  if (hit(counted.map((r) => r.answerId))) out.push('AI visibility');
+  if (hit([...p.praise, ...p.complaints].flatMap((t) => t.evidenceIds)) || hit(concernIds)) out.push('Perception');
+  if (hit(concernIds) || hit(report.evidence.filter((e) => e.kind === 'site_page').map((e) => e.id))) out.push('Content gap');
+  const rivalFirst = counted.filter((r) => r.topBrands[0] && lc(r.topBrands[0]) !== lc(report.brand)).map((r) => r.answerId);
+  if (hit(report.evidence.filter((e) => e.competitor).map((e) => e.id)) || hit(rivalFirst)) out.push('Competitors');
+  return out;
+}
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'about', 'are', 'its', 'their', 'that', 'this', 'from', 'into', 'on', 'of', 'to', 'in', 'a', 'an', 'or', 'is', 'be', 'by', 'at', 'as', 'it', 'like', 'items', 'better']);
+const words = (s: string) => new Set(lc(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.replace(/s$/, '')));
+
+/**
+ * The theme a fix is about: of the praise, complaint and concern themes that share evidence with the fix, the one
+ * whose words match the fix's action best (then the most shared evidence). Null when no theme shares evidence.
+ */
+export function themeOfFix(report: Report, fix: FixItem): { label: string; evidenceIds: string[] } | null {
+  const p = report.perception;
+  const ids = new Set(fix.evidenceIds);
+  const action = words(`${fix.action} ${fix.why}`);
+  let best: { label: string; evidenceIds: string[] } | null = null;
+  let bestScore = [-1, -1];
+  for (const t of [...shownThemes(report).complaints, ...shownThemes(report).praise, ...p.concerns.map((c) => ({ label: c.label, evidenceIds: c.evidenceIds }))]) {
+    const shared = t.evidenceIds.filter((id) => ids.has(id)).length;
+    if (shared === 0) continue;
+    const match = [...words(t.label)].filter((w) => action.has(w)).length;
+    if (match > bestScore[0] || (match === bestScore[0] && shared > bestScore[1])) {
+      best = { label: t.label, evidenceIds: t.evidenceIds };
+      bestScore = [match, shared];
+    }
+  }
+  return best;
+}
+
+/**
+ * The evidence a fix is shown with: its own ids plus every source behind the theme it answers, so a fix always
+ * cites the strongest evidence for its theme and shows the same count as the theme does on page 6.
+ */
+export function fixEvidence(report: Report, fix: FixItem): string[] {
+  const theme = themeOfFix(report, fix);
+  return [...new Set([...fix.evidenceIds, ...(theme?.evidenceIds ?? [])])];
+}
+
+/**
+ * What a fix rests on, counted under the one rule: customer and reviewer excerpts and their independent
+ * sources, then Gemini answers and the brand's own pages. Recomputed from the evidence ids, so it always
+ * agrees with every other count in the report (the stored "evidence base" line used an older rule).
+ */
+export function restsOn(report: Report, fix: FixItem): string {
+  const byId = new Map(report.evidence.map((e) => [e.id, e]));
+  const ids = fixEvidence(report, fix);
+  const audience = ids.filter((id) => AUDIENCE_KINDS.has(byId.get(id)?.kind as never));
+  const answers = ids.filter((id) => !byId.has(id) && report.answers.some((a) => a.id === id)).length;
+  const pages = ids.filter((id) => byId.get(id)?.kind === 'site_page').length;
+  const other = ids.length - audience.length - answers - pages - ids.filter((id) => !byId.has(id) && !report.answers.some((a) => a.id === id)).length;
+  const parts: string[] = [];
+  if (audience.length) parts.push(`${tallyText(sourceTally(audience, report.evidence))} (customers or reviewers)`);
+  if (answers) parts.push(`${answers} Gemini answer${answers === 1 ? '' : 's'}`);
+  if (pages) parts.push(`${pages} page${pages === 1 ? '' : 's'} of the brand's own site`);
+  if (other > 0) parts.push(`${other} other web source${other === 1 ? '' : 's'}`);
+  return parts.join(', ') || 'no evidence';
+}
+
+/**
+ * Older saved reports carry sentences with source counts made under the earlier rule (one per thread, page or
+ * video). Shown as they were, they would contradict the counts made under the one rule. Each known wording is
+ * restated: with the evidence ids behind it, as "X excerpts from Y independent sources"; without them, the old
+ * number is called what it counted ("threads, pages or videos"), never "sources". New audits write the new
+ * wording directly, so this only changes reports saved before 16 Dec 2026.
+ */
+export function restateCounts(text: string, report: Report | null, ids: readonly string[] = []): string {
+  const evidence = report?.evidence ?? [];
+  const audience = ids.filter((id) => AUDIENCE_KINDS.has(evidence.find((e) => e.id === id)?.kind as never));
+  const tally = audience.length > 0 ? tallyText(sourceTally(audience, evidence)) : null;
+  const tpv = (n: string) => `${n} thread${n === '1' ? '' : 's'}, page${n === '1' ? '' : 's'} or video${n === '1' ? '' : 's'}`;
+  return text
+    .replace(/\b(\d+) separate sources? reports? this in their own words\./g, (_m, n) => `Reported in ${tally ?? tpv(n)}, in their own words.`)
+    .replace(/\b(\d+) customer or reviewer sources? of the (\d+) read( report it)?/g, (_m, n, _r, rep) =>
+      tally ? `${rep ? 'Reported in ' : ''}${tally} (customers or reviewers)` : `${tpv(n)} by customers or reviewers${rep ? ' report it' : ''}`,
+    )
+    .replace(/\b(\d+) customer or reviewer sources?(?: \((\d+) excerpts in total\))?/g, (_m, n) => (tally ? `${tally} (customers or reviewers)` : `${tpv(n)} by customers or reviewers`))
+    .replace(/\b(\d+) unique sources? \(threads, pages or videos\)/g, (_m, n) => tpv(n))
+    .replace(/\b(\d+) (?:unique|separate) sources?\b/g, (_m, n) => tally ?? tpv(n));
+}
+
+/** The headline findings with no evidence-backed fix in this audit. */
+export function findingsWithoutFix(report: Report): HeadlineFinding[] {
+  const covered = new Set(report.fixes.flatMap((f) => findingsOfFix(report, f)));
+  return HEADLINE_FINDINGS.filter((f) => !covered.has(f));
+}
+
+/** A computed pattern, stated as a complete sentence from the measured values. */
+export function patternStatement(report: Report, check: BetweenLinesCheck): string {
+  const v = report.visibility.detail;
+  const vis = scoreOf(report.visibility.metric);
+  if (check.id === 'volume_vs_visibility' && vis !== null) {
+    const customers = report.perception.detail.byVoice.customer;
+    return `This audit found ${customers} customer opinions about ${report.brand}, yet Gemini named it in ${v.appearances} of ${v.counted} answers (visibility ${vis}).`;
+  }
+  return wholeSentences(check.observed ?? '', Infinity);
+}
 
 export function trustSignals(report: Report) {
   const claims = report.claims;

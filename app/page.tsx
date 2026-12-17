@@ -87,7 +87,7 @@ const METHOD: [string, string, string][] = [
     '70% 30%',
   ],
   [
-    'Content gap severity',
+    'Content gap severity (higher = worse)',
     'The brand’s own pages are checked against the questions shoppers ask. A higher score means more of those questions go unanswered.',
     '90% 90%',
   ],

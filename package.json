@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --tsconfig tests/tsconfig.json --test tests/*.test.ts"
+    "test": "tsx --tsconfig tests/tsconfig.json --test tests/*.test.ts && tsx --tsconfig tests/ui/tsconfig.json --test tests/ui/*.test.tsx"
   },
   "dependencies": {
     "next": "^16.4.0",

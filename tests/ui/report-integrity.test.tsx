@@ -1,0 +1,249 @@
+// Report integrity checks (Aesop report fix brief, 16 Dec 2026, Part 1 C). They run on every saved report fixture,
+// so the mistakes found in the Aesop report (ac678f7a) cannot come back in any report:
+//  1. every "A of B" in the text is possible (A <= B), and the key sentences match the data behind them;
+//  2. a heading that states a count matches the items shown;
+//  3. source counts use the one independent-source rule, and no other source wording is used;
+//  4. no text is cut short ("…" or "...") in the 12 pages, the appendix or the web report;
+//  5. every headline finding has a linked fix, or the report says plainly that it has none yet;
+//  6. "higher = worse" appears with every content gap score.
+// Added after the mockup review (Adyasha Chakra, 16 Dec 2026):
+//  7. every citation is of a kind that can support the claim it sits on (the brand's site for site claims, and so on);
+//  8. the plan never ties the next audit to this report's expiry;
+//  9. a fix shows the same independent-source count as the theme it answers;
+// 10. fix order is counted out of the fixes shown, never out of a fixed scale;
+// 11. the verdict is one plain line, the same on the cover and page 2, and never overstates.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ReportDocument } from '@/components/report/ReportDocument';
+import { ReportView } from '@/components/report/ReportView';
+import { EXAMPLE_REPORT } from '@/lib/report/example-report';
+import { CLAIM_ACCEPTS } from '@/components/report/ReportPages';
+import { discoverability, executiveHeadline, findingsOfFix, HEADLINE_FINDINGS, opinionSplit, rankedGaps, suggestedOrder, tallyFor, themeOfFix } from '@/lib/report/pages';
+import type { Report } from '@/lib/types';
+
+const fixtureDir = new URL('../fixtures/', import.meta.url);
+
+function load(name: string): Report {
+  const raw = JSON.parse(readFileSync(new URL(name, fixtureDir), 'utf8'));
+  return (raw.report ?? raw) as Report;
+}
+
+const REPORTS: [string, Report][] = [
+  ['example', EXAMPLE_REPORT],
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => [`format ${v}`, load(`report-format-${v}.json`)] as [string, Report]),
+  // The report that prompted these checks. Real audit output; see aesop-ac678f7a.README.md.
+  ...(existsSync(new URL('aesop-ac678f7a.json', fixtureDir)) ? [['aesop', load('aesop-ac678f7a.json')] as [string, Report]] : []),
+];
+
+const decode = (s: string) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&ldquo;|&rdquo;/g, '"')
+    .replace(/&nbsp;/g, ' ');
+
+/** The text of a fragment, with element boundaries kept as line breaks. */
+const text = (html: string) => decode(html.replace(/<[^>]+>/g, '\n')).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+/** The same text as running prose (inline markup joined). */
+const prose = (html: string) => decode(html.replace(/<(?:b|span|a|i)(?: [^>]*)?>|<\/(?:b|span|a|i)>/g, '').replace(/<[^>]+>/g, '\n')).replace(/[ \t]+/g, ' ');
+
+function pdfHtml(report: Report): string {
+  return renderToStaticMarkup(<ReportDocument report={report} backHref="/" auto={false} reportUrl="https://shelf.example/report/x" />);
+}
+
+/** One page of the 12, by number. */
+function pageHtml(html: string, n: number): string {
+  const start = html.indexOf(`id="page-${n}"`);
+  assert.ok(start >= 0, `page ${n} is rendered`);
+  const next = html.indexOf('id="page-', start + 10);
+  return html.slice(start, next < 0 ? undefined : next);
+}
+
+for (const [name, report] of REPORTS) {
+  const html = pdfHtml(report);
+  const web = renderToStaticMarkup(<ReportView report={report} />);
+
+  test(`${name}: every "A of B" is possible`, () => {
+    for (const [where, t] of [['report pages', prose(html)], ['web report', prose(web)]] as const) {
+      for (const m of t.matchAll(/\b(\d+) of (?:the |all |these )?(\d+)\b/g)) {
+        assert.ok(Number(m[1]) <= Number(m[2]), `${where}: "${m[0]}" states more than the whole`);
+      }
+    }
+  });
+
+  test(`${name}: the page 2 and page 8 numbers match the data`, () => {
+    const d = discoverability(report);
+    const p2 = prose(pageHtml(html, 2));
+    if (d.rows.length > 0 && d.missing > 0) {
+      assert.match(p2, new RegExp(`leave ${d.missing} of ${d.rows.length} buyer questions unanswered`));
+      const rivalFirst = rankedGaps(report).filter((g) => g.state === 'missing' && g.rival).length;
+      assert.ok(rivalFirst <= d.missing);
+      if (rivalFirst > 0 && rivalFirst < d.missing) assert.match(p2, new RegExp(`on ${rivalFirst} of them, Gemini names a rival first`));
+      if (rivalFirst > 0 && rivalFirst === d.missing) assert.match(p2, /Gemini names a rival first/);
+      assert.match(prose(pageHtml(html, 8)), new RegExp(`${d.missing} of ${d.rows.length} buyer questions not found on the ${report.contentGap.detail.pagesRead} site pages read`));
+    }
+    const o = opinionSplit(report);
+    if (report.perception.metric.status === 'scored') assert.match(p2, new RegExp(`${o.positive} of ${o.counted} counted opinions are positive`));
+  });
+
+  test(`${name}: headings that state a count match the items shown`, () => {
+    const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+    const p2 = pageHtml(html, 2);
+    const moves = p2.match(/<p class="k">(\w+) moves?<\/p>\s*<table[^>]*>([\s\S]*?)<\/table>/);
+    const fixes = suggestedOrder(report);
+    if (fixes.length === 0) assert.equal(moves, null);
+    else {
+      assert.ok(moves, 'the moves heading is shown');
+      const rows = (moves[2].match(/<tr/g) ?? []).length;
+      assert.equal(words.indexOf(moves[1]), rows, `"${moves[1]} moves" over ${rows} items`);
+      assert.equal(rows, Math.min(3, fixes.length));
+    }
+    const h11 = text(pageHtml(html, 11).match(/<h2>([\s\S]*?)<\/h2>/)![1]);
+    const n = h11.match(/^(\d+) fix/);
+    if (n) {
+      const shown = (pageHtml(html, 11).match(/<td style="width:27%"><b>/g) ?? []).length;
+      const more = prose(pageHtml(html, 11)).match(/(\d+) more fixes in the appendix/);
+      assert.equal(Number(n[1]), shown + (more ? Number(more[1]) : 0), `"${h11}" matches the fixes shown plus those in the appendix`);
+    }
+  });
+
+  test(`${name}: source counts use the one independent-source rule`, () => {
+    for (const [where, t] of [['report pages', prose(html)], ['web report', prose(web)]] as const) {
+      // "N independent sources" is the only allowed form; "N sources" without it is the old, conflicting wording.
+      const bare = [...t.matchAll(/\b(\d+) (separate |unique |customer or reviewer )?sources?\b/g)].map((m) => m[0]);
+      assert.deepEqual(bare, [], `${where}: source counts not under the independent-source rule: ${bare.join('; ')}`);
+      for (const m of t.matchAll(/\b(\d+) excerpts? from (\d+) independent sources?/g)) {
+        assert.ok(Number(m[1]) > Number(m[2]), `${where}: "${m[0]}" (excerpts are shown only when they outnumber sources)`);
+      }
+    }
+  });
+
+  test(`${name}: no text is cut short`, () => {
+    for (const [where, t] of [['report pages', text(html)], ['web report', text(web)]] as const) {
+      const cut = t.split('\n').filter((line) => /…|\.\.\./.test(line));
+      assert.deepEqual(cut, [], `${where}: text cut short`);
+    }
+  });
+
+  test(`${name}: every headline finding has a fix, or says it has none yet`, () => {
+    // Her decision (16 Dec 2026): until Part 2 (diagnosis) is built, a finding may instead carry the explicit
+    // "No evidence-backed fix yet" line. Once Part 2 lands, this becomes strict: a fix for every finding.
+    const p11 = prose(pageHtml(html, 11));
+    const covered = new Set(report.fixes.flatMap((f) => findingsOfFix(report, f)));
+    const none = p11.match(/No evidence-backed fix yet for ([^.]+)\./)?.[1] ?? '';
+    for (const finding of HEADLINE_FINDINGS) {
+      const word = finding.startsWith('AI') ? finding : finding.toLowerCase();
+      if (covered.has(finding)) assert.match(p11, new RegExp(`Answers: [^\\n]*${word}`), `${finding} is linked to a fix`);
+      else assert.ok(none.includes(word), `${finding} has no fix and the page says so`);
+    }
+  });
+
+  test(`${name}: "higher = worse" appears with every content gap score`, () => {
+    for (const [where, h] of [['report pages', html], ['web report', web]] as const) {
+      const lines = text(h).split('\n').map((l) => l.trim());
+      lines.forEach((line, i) => {
+        // A content gap SCORE: the measure named right next to its number, either in one line ("content gap 81",
+        // "Content gap severity 81") or as a number line beside a label line ("81" / "content gap, ...").
+        const inline = /(?:content|site) gap(?: severity)?,? (?:\d{1,3}|n\/a)\b|gap severity (?:\d{1,3})\b/i.test(line);
+        const label = /^content gap/i.test(line) && (/^(?:\d{1,3}|n\/a)$/.test(lines[i - 1] ?? '') || /^(?:\d{1,3}|n\/a)$/.test(lines[i + 1] ?? ''));
+        if (!inline && !label) return;
+        const near = lines.slice(Math.max(0, i - 2), i + 3).join(' ');
+        assert.match(near, /higher = worse/, `${where}: "${line}" without "higher = worse"`);
+      });
+    }
+  });
+
+  test(`${name}: every citation fits the claim it sits on`, () => {
+    const tagged = [...html.matchAll(/data-claim="([^"]+)" data-kinds="([^"]+)"/g)];
+    for (const [, claim, kinds] of tagged) {
+      const ok = CLAIM_ACCEPTS[claim as keyof typeof CLAIM_ACCEPTS];
+      for (const k of kinds.split(',')) assert.ok(ok.includes(k as never), `a ${claim} claim cites a ${k} source`);
+    }
+    // The page 2 sentence about the brand's own pages cites those pages, when the audit read any.
+    const p2 = pageHtml(html, 2);
+    if (/The brand&#x27;s own pages|The brand's own pages/.test(p2) && report.evidence.some((e) => e.kind === 'site_page')) {
+      assert.match(p2, /data-claim="site"/, 'page 2: the site sentence has no citation of the brand site');
+    }
+  });
+
+  test(`${name}: the share-of-voice table adds up to its stated total, and shows the audited brand`, () => {
+    const p4 = pageHtml(html, 4);
+    const body = p4.slice(p4.indexOf('<tbody>'), p4.indexOf('</tbody>'));
+    const rows = [...body.matchAll(/<tr[^>]*><td>([^<]+)<\/td><td>(\d+)<\/td>/g)];
+    if (rows.length === 0) return;
+    const sum = rows.reduce((n, m) => n + Number(m[2]), 0);
+    const total = Number(text(p4).match(/(\d+) mentions across/)?.[1]);
+    assert.equal(sum, total, `page 4 rows sum to ${sum}, the note says ${total}`);
+    assert.ok(rows.some((m) => m[1] === report.brand), 'the audited brand has a row');
+  });
+
+  test(`${name}: the perception card states one source count, not an old one beside it`, () => {
+    assert.doesNotMatch(text(web), /counted opinions?, drawn from \d+/);
+  });
+
+  test(`${name}: the plan never ties the next audit to this report's expiry`, () => {
+    const p11 = text(pageHtml(html, 11));
+    assert.doesNotMatch(p11, /before it expires|compare it with this report before/i);
+  });
+
+  test(`${name}: a fix shows the same source count as the theme it answers`, () => {
+    for (const f of report.fixes) {
+      const theme = themeOfFix(report, f);
+      if (!theme) continue;
+      const themeCount = tallyFor(report, theme.evidenceIds);
+      assert.ok(prose(html).includes(`Rests on: ${themeCount}`) || prose(html).includes(`Rests on ${themeCount}`), `fix "${f.action.slice(0, 40)}" does not show ${themeCount}`);
+    }
+  });
+
+  test(`${name}: fix order is counted out of the fixes shown`, () => {
+    for (const [where, h] of [['report pages', html], ['web report', web]] as const) {
+      assert.doesNotMatch(text(h), /Priority \d of 5|, P\d\b/, `${where}: priority out of a fixed scale`);
+      for (const m of text(h).matchAll(/Order (\d+) of (\d+)/g)) assert.equal(Number(m[2]), report.fixes.length, `${where}: ${m[0]}`);
+    }
+  });
+
+  test(`${name}: the verdict is plain, the same on the cover and page 2, and never overstates`, () => {
+    const v = executiveHeadline(report);
+    assert.match(
+      v,
+      /^(People like it\. AI recommends it too\.|People like it\. AI (doesn't|rarely) brings? it up\.|AI recommends it\. People have doubts\.|Few people talk about it, and AI (doesn't either|rarely brings it up)\.|People have doubts, and AI (doesn't|rarely) brings? it up\.|Not enough evidence yet to compare people and AI)$/,
+    );
+    assert.doesNotMatch(v, /lov|rave|adore|everyone/i);
+    const cover = prose(pageHtml(html, 1));
+    const p2 = prose(pageHtml(html, 2));
+    const esc = v.replace(/'/g, '&#x27;');
+    assert.ok(cover.includes(v) || cover.includes(esc), 'cover verdict');
+    assert.ok(p2.includes(v) || p2.includes(esc), 'page 2 headline');
+  });
+}
+
+for (const [name, report] of REPORTS) {
+  test(`${name}: dates are in the visitor's own time zone; UTC only in the method section`, () => {
+    // Dates go through LocalTime, which the browser switches to the visitor's zone (its server render is UTC and
+    // is marked data-local-time). The method section is the one place that keeps the exact UTC time.
+    const strip = (h: string) => h.replace(/<time[^>]*data-local-time[^>]*>[\s\S]*?<\/time>/g, '');
+    const pages = strip(pdfHtml(report));
+    const web = strip(renderToStaticMarkup(<ReportView report={report} />));
+    const methodStart = web.indexOf('id="method"');
+    const outsideMethod = methodStart < 0 ? web : web.slice(0, methodStart) + web.slice(web.indexOf('</section>', methodStart));
+    for (const [where, h] of [['report pages', pages], ['web report', outsideMethod]] as const) {
+      assert.doesNotMatch(text(h), /\bUTC\b/, `${where}: a date shown in UTC`);
+      assert.doesNotMatch(text(h), /\b20\d\d-\d\d-\d\d\b/, `${where}: a raw date shown`);
+    }
+    assert.ok((pdfHtml(report).match(/data-local-time/g) ?? []).length >= 3, 'the cover, footers and plan use local times');
+  });
+}
+
+test('report components never cut text with short() or clip()', () => {
+  const dir = new URL('../../components/report/', import.meta.url);
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.tsx')) continue;
+    const src = readFileSync(new URL(file, dir), 'utf8');
+    assert.doesNotMatch(src, /\b(short|clip)\(/, `${file} cuts text`);
+  }
+});

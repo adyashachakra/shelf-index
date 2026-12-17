@@ -139,7 +139,7 @@ test('perception: raw and weighted counts, verified themes, sponsorship disclose
   assert.deepEqual([p.complaints[0].sourceCount, p.complaints[0].scope, p.complaints[0].product], [2, 'unclear', undefined], 'a product the evidence never names is not kept');
   assert.deepEqual(
     [p.complaints[1].label, p.complaints[1].summary],
-    ['Reported experience 2', '2 separate sources report this in their own words. See the sources listed here.'],
+    ['Reported experience 2', 'Reported in 2 independent sources, in their own words. See the sources listed here.'],
     'a complaint worded as a cause or a brand-wide verdict is replaced by a plain count',
   );
   // Opinions, individual comments and unique sources are three different counts.
@@ -238,7 +238,7 @@ test('insights and fixes without traceable evidence are discarded', () => {
   assert.equal(tension?.status, 'observed');
   assert.deepEqual([tension?.strength, tension?.statusLabel], ['tentative', 'Potential tension, limited evidence'], 'two sources are not a verified contradiction');
   assert.ok(tension?.observed?.includes('potential tension, not a verified contradiction'));
-  assert.ok(tension?.observed?.includes('2 customer or reviewer sources'));
+  assert.ok(tension?.observed?.includes('2 independent sources (customers or reviewers)'));
   assert.deepEqual(tension?.evidence.map((e) => e.id), ['S1', 'D2', 'C2'], 'the statement page and the complaint evidence, nothing invented');
   assert.ok(tension?.evidence[0].label.startsWith('Brand site states: "'), 'the exact statement from the site is shown, not just a page title');
   assert.ok((tension?.evidence[0].quote ?? '') !== '', 'with the words found on the page');
@@ -270,7 +270,7 @@ test('insights and fixes without traceable evidence are discarded', () => {
   assert.deepEqual(report.fixes.map((f) => f.priority), [1, 2]);
   assert.deepEqual(
     report.fixes.map((f) => f.evidenceBase),
-    ["1 customer or reviewer source, 1 page of the brand's own site", '1 Gemini answer'],
+    ["1 independent source (customers or reviewers), 1 page of the brand's own site", '1 Gemini answer'],
     'the evidence behind each recommendation is counted in code',
   );
   // The model overclaimed on purpose in the simulated answers. None of it reaches the report.
