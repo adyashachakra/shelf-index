@@ -25,7 +25,7 @@ A holistic, secure brand audit that gathers evidence from many websites, not jus
 
 ## What's left, in order (times are ESTIMATED, in working days of Claude implementation plus her review)
 1. **Release V1.2 / V2.1** (2 to 4 days): close the readiness must-fix items, one approved Preview audit on the release commit, update DEPLOY.md and run its checks, then her approval. The V1.1 rollback route ends around 30 Dec.
-2. **Report recovery for 7 days** (her decision, then 1 to 2 days): "My audits" is lost if browser data is cleared or the visitor changes device. Decide how they get the report back without an account.
+2. **Report recovery for 7 days** (in review): decided 16 Dec 2026 (PD-23): a Copy link on the report and progress pages, and the report link printed in the PDF. Built in PR #21, awaiting her approval.
 3. **Safe evidence-gathering foundation** (2 to 3 days): review and finish PRs #13 (safe fetcher), #14 (robots parser), #15 (page metadata).
 4. **Evidence from the brand's own site** (1 to 2 weeks): F1 AI-crawler access check, then F2 product page facts check.
 5. **Richer use of AI answers** (1 to 2 weeks): F4 retailers and products named, then F3 why rivals get named, F5 caution mentions, F6 extraction accuracy.
