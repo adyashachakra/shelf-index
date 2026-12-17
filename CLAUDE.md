@@ -81,6 +81,7 @@ Adyasha Chakra is the product owner: she sets direction, reviews and approves. C
 
 ## How to work
 
+- Before every job, read docs/NORTH-STAR.md and make sure the job fits it. After every job, update its 'what's left' list.
 - Use plan mode for anything that touches more than two files.
 - Keep updates short.
 - After two failed attempts at the same fix, stop and say what you know instead of guessing.

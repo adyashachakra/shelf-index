@@ -1,0 +1,36 @@
+# Shelf Index: north star
+
+Written 16 Dec 2026 from the handover brief (`docs/specs/master-handover-brief-2026-12-14.md`) and Adyasha Chakra's notes. Read it before every job. Update "What's left" after every job.
+
+## The goal
+A holistic, secure brand audit that gathers evidence from many websites, not just Gemini, so every audit is fuller and more trustworthy. It sets what AI recommends against what real people say and what the brand's own site answers, with a source behind every finding. A visitor can always get their report back for 7 days, even if they never downloaded the PDF.
+
+## Locked decisions (Adyasha Chakra)
+- $0 only: free tiers, no billing, no paid fallbacks. No live audit without her approval.
+- Three separate scores, never one blended number. Missing data shows as unavailable, never 0.
+- Every finding cites evidence from the same audit. Recommendations never claim a cause or a business result.
+- Opinion classes are fixed: positive, mixed and negative are counted; neutral is read but not counted.
+- Reports are kept 7 days. No accounts, no sign-up.
+- V2.1 design, the 12-page report and the PDF are locked (`f7ded59`).
+- Phase 2 engine work is paused. F1 to F6 are approved for specification only.
+- Market selector (M4) and name transliteration (M5) are deferred beyond V1.2.
+- Production stays on V1.1 until she approves the release. Nothing goes to `main` without her.
+
+## What's done
+- V1.1 is live and used by real people (`main` at `2e89df6`).
+- V1.2 on `v1.2-development`: integrity, clarity and evidence fixes (M1 to M3, N1), security hygiene, visitor hashing.
+- V2.1 design, the 12-page report with an evidence appendix, and the PDF (PR #16). Pre-release fixes (PR #18).
+- One approved Preview audit (Sulwhasoo, 13 Dec) passed.
+- Report recovery today (VERIFIED in code): each report stays at its own link for 7 days, and "My audits" lists past audits in that browser only.
+
+## What's left, in order (times are ESTIMATED, in working days of Claude implementation plus her review)
+1. **Release V1.2 / V2.1** (2 to 4 days): close the readiness must-fix items, one approved Preview audit on the release commit, update DEPLOY.md and run its checks, then her approval. The V1.1 rollback route ends around 30 Dec.
+2. **Report recovery for 7 days** (her decision, then 1 to 2 days): "My audits" is lost if browser data is cleared or the visitor changes device. Decide how they get the report back without an account.
+3. **Safe evidence-gathering foundation** (2 to 3 days): review and finish PRs #13 (safe fetcher), #14 (robots parser), #15 (page metadata).
+4. **Evidence from the brand's own site** (1 to 2 weeks): F1 AI-crawler access check, then F2 product page facts check.
+5. **Richer use of AI answers** (1 to 2 weeks): F4 retailers and products named, then F3 why rivals get named, F5 caution mentions, F6 extraction accuracy.
+6. **More sources beyond Gemini** (2 to 4 weeks, free-tier feasibility unproven): more AI assistants, repeated runs (after F6), stronger Reddit and review coverage.
+7. **Security hardening** (1 to 2 days, after a clean report period): move the content security policy from report-only to enforced.
+8. **Paused until she reopens them**: Phase 2 engine work, M4, M5, the strategy engine, MCP.
+
+Total to step 5: about 4 to 7 weeks (ESTIMATED).
