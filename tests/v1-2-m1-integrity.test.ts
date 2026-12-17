@@ -266,7 +266,7 @@ test('D2 replay (Sulwhasoo): the positioning tension quotes only the verified co
   assert.equal(byId.get('S7')?.quote, SITE_QUOTE, "the brand site's verified statement keeps its quote");
   assert.equal(byId.get('D4')?.quote, 'DOES NOT go on smooth. It is tacky as', "the complaint theme's verified quote");
   assert.equal(byId.get('R3')?.quote, undefined, 'no verified passage, so title and link only');
-  assert.match(check.observed ?? '', /2 customer or reviewer sources/);
+  assert.match(check.observed ?? '', /2 independent sources \(customers or reviewers\)/);
 });
 
 test('D2 replay (Sulwhasoo): even with the V1.1 evidence list, no unsupported excerpt is displayed', () => {

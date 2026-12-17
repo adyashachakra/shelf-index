@@ -6,7 +6,7 @@ import { EXAMPLE } from './landing-data';
 const TILES: [string, string, string][] = [
   ['AI visibility', String(EXAMPLE.visibility ?? '–'), 'cob'],
   ['Audience perception', String(EXAMPLE.perception ?? '–'), 'butter'],
-  ['Content gap', String(EXAMPLE.gap ?? '–'), 'red'],
+  ['Content gap, higher = worse', String(EXAMPLE.gap ?? '–'), 'red'],
   ['Counted opinions', String(EXAMPLE.opinions), 'ink'],
   ['Pages read', String(EXAMPLE.pagesRead), 'bone'],
   ['Reddit threads', '0', 'hatch'],

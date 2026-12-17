@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 /**
  * "Copy link" for a report, with a line asking the visitor to save it. There are no accounts, so this link (or the
@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
  * working for the whole retention period, unlike the progress page's address, which expires after about a day.
  * If the browser refuses to copy, the link is shown in a box to copy by hand.
  */
-export function CopyLink({ path, note }: { path: string; note: string }) {
+export function CopyLink({ path, note }: { path: string; note: ReactNode }) {
   const [url, setUrl] = useState(path);
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
   const box = useRef<HTMLInputElement | null>(null);

@@ -189,7 +189,8 @@ test('N1 positioning: a tie between themes shows no excerpt, and nothing else ab
     assert.deepEqual(tied[key], clear[key], key);
   }
   assert.deepEqual(tied.evidence.map((e) => e.id), clear.evidence.map((e) => e.id));
-  assert.match(tied.observed ?? '', /3 customer or reviewer sources/);
+  // Three excerpts, all from one site: one independent source under the one counting rule (16 Dec 2026).
+  assert.match(tied.observed ?? '', /3 excerpts from 1 independent source \(customers or reviewers\)/);
 });
 
 test('N1 positioning: a tension whose items match no complaint theme shows no excerpt and does not fail', () => {

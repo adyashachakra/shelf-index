@@ -1,3 +1,4 @@
+import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import { evidenceClass } from '@/lib/evidence/relevance';
 import type { ChecklistItem, EvidenceClass, Report } from '@/lib/types';
 import { Section, SourceLink } from './parts';
@@ -74,7 +75,7 @@ export function ContentGaps({ report }: { report: Report }) {
                         </SourceLink>
                       </>
                     ) : null}
-                    {item.quote ? <span className="block text-ink-soft">&ldquo;{item.quote}&rdquo;</span> : null}
+                    {item.quote && wholeOrNothing(item.quote) ? <span className="block text-ink-soft">&ldquo;{wholeOrNothing(item.quote)}&rdquo;</span> : null}
                     {item.downgraded ? <span className="block text-ink-soft">Lowered one level: the supporting quote could not be found on the page.</span> : null}
                     {relevanceNote(item) ? <span className="block text-ink-soft">{relevanceNote(item)}</span> : null}
                     {item.unanswered ? (
@@ -155,7 +156,7 @@ export function ContentGaps({ report }: { report: Report }) {
                       <SourceLink url={entry.ref.url} illustrative={report.illustrative}>
                         source page
                       </SourceLink>
-                      <span className="italic text-ink-soft"> &ldquo;{entry.ref.quote}&rdquo;</span>
+                      <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(entry.ref.quote)}&rdquo;</span>
                     </p>
                   </li>
                 ))}
@@ -186,7 +187,7 @@ function PriceSupportNote({ report }: { report: Report }) {
         <SourceLink url={d.pricePosition.url} illustrative={report.illustrative}>
           {d.pricePosition.origin === 'brand_site' ? "the brand's own site" : d.pricePosition.domain}
         </SourceLink>
-        <span className="italic text-ink-soft"> &ldquo;{d.pricePosition.quote}&rdquo;</span>
+        <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(d.pricePosition.quote)}&rdquo;</span>
       </p>
     ) : (
       <p className="ui mt-2 text-[0.92rem] text-ink-soft">
@@ -239,7 +240,7 @@ function PriceSupportNote({ report }: { report: Report }) {
             <SourceLink url={s.url} illustrative={report.illustrative}>
               {where(s)}
             </SourceLink>
-            <span className="italic text-ink-soft"> &ldquo;{s.quote}&rdquo;</span>
+            <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(s.quote)}&rdquo;</span>
           </li>
         ))}
       </ul>
@@ -260,7 +261,7 @@ function SetAside({ support, illustrative }: { support: NonNullable<Report["cont
             <SourceLink url={entry.url} illustrative={illustrative}>
               {entry.domain}
             </SourceLink>{' '}
-            ({entry.reason}) <span className="italic">&ldquo;{entry.quote}&rdquo;</span>
+            ({entry.reason}) <span className="italic">&ldquo;{wholeOrNothing(entry.quote)}&rdquo;</span>
           </li>
         ))}
       </ul>

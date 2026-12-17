@@ -151,7 +151,7 @@ export function scorePerception(
     return {
       metric: {
         status: 'insufficient',
-        reason: `The ${raw.counted} usable opinions come from only ${sources.size} unique source${sources.size === 1 ? '' : 's'} (at least ${MIN_DISTINCT_SOURCES} separate threads, pages or videos are needed).`,
+        reason: `The ${raw.counted} usable opinions come from only ${sources.size} thread${sources.size === 1 ? '' : 's'}, page${sources.size === 1 ? '' : 's'} or video${sources.size === 1 ? '' : 's'} (at least ${MIN_DISTINCT_SOURCES} are needed).`,
       },
       detail,
     };
@@ -167,7 +167,7 @@ export function scorePerception(
       status: 'scored',
       score,
       confidence,
-      confidenceReason: `${raw.counted} counted opinions, drawn from ${sources.size} unique source${sources.size === 1 ? '' : 's'} (threads, pages or videos) on ${domains.size} website${domains.size === 1 ? '' : 's'}. Voices heard: ${typeList}.`,
+      confidenceReason: `${raw.counted} counted opinions, drawn from ${sources.size} thread${sources.size === 1 ? '' : 's'}, page${sources.size === 1 ? '' : 's'} or video${sources.size === 1 ? '' : 's'} on ${domains.size} website${domains.size === 1 ? '' : 's'}. Voices heard: ${typeList}.`,
     },
     detail,
   };

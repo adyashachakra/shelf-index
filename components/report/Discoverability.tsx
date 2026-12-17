@@ -1,5 +1,6 @@
 'use client';
 
+import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import { useState } from 'react';
 
 export interface DiscoverabilityItem {
@@ -75,7 +76,7 @@ export function Discoverability({
               <span className={`si-pill is-${item.state}`}>{STATE_WORD[item.state]}</span>{' '}
               {item.quote ? (
                 <>
-                  <span className="mark">&ldquo;{item.quote}&rdquo;</span>{' '}
+                  <span className="mark">&ldquo;{wholeOrNothing(item.quote)}&rdquo;</span>{' '}
                   {item.url ? (
                     illustrative ? (
                       <span className="text-ink-faint">(example page)</span>
