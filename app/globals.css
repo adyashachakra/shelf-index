@@ -571,6 +571,19 @@ h3 {
   .si-start-r li { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.25); font-size: 16px; }
   .si-start-r li span { color: rgba(255, 255, 255, 0.85); font-size: 14px; }
   .si-start-r li b { font-weight: 500; }
+
+  /* Daily audit counter (mockup) above the audit form. */
+  .si-counter { display: grid; gap: 10px; padding: 20px 22px; background: var(--color-surface); border-left: 3px solid var(--color-pink); max-width: 640px; }
+  .si-counter.is-used { border-left-color: var(--color-pink-mid); }
+  .si-counter.is-none { border-left-color: var(--color-clay); }
+  .si-counter > p { margin: 0; }
+  .si-counter-top { display: flex; align-items: center; gap: 14px; }
+  .si-counter-meter { display: inline-flex; gap: 4px; }
+  .si-counter-meter i { width: 22px; height: 4px; background: #3a3a3a; }
+  .si-counter-meter i.on { background: var(--color-ink); }
+  .si-counter-h { font-size: 22px; letter-spacing: -0.01em; }
+  .si-counter-t { font-size: 15px; color: var(--color-ink-soft); max-width: 60ch; }
+  .si-counter-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 6px !important; }
   @media (max-width: 760px) { .si-start { grid-template-columns: 1fr; } .si-start-l, .si-start-r { padding: 30px var(--edge); } .si-start-r li { grid-template-columns: 1fr; gap: 2px; } }
 
   /* Form */
