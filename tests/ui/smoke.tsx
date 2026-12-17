@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EvidenceRefs } from '@/components/report/parts';
 import { ReportView } from '@/components/report/ReportView';
+import { AuditCounterView, type LimitsResponse } from '@/components/site/AuditCounter';
 import { ReportDocument } from '@/components/report/ReportDocument';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import type { Report, SetAsideEvidence } from '@/lib/types';
@@ -228,6 +229,23 @@ const checks: [string, string, string[]][] = [
   ['copy-link', page('copy-link', <ReportView report={current} pdfHref="/report/abc/pdf?print=1" linkPath="/report/abc" />), ['Copy link', 'Save this link to reopen your report until ']],
   ['pdf-link', page('pdf-link', <ReportDocument report={current} backHref="/report/abc" auto={false} reportUrl="https://shelf.example/report/abc" />), ['Report kept until ', ' at https://shelf.example/report/abc', 'at https://shelf.example/report/abc.</p>']],
 ];
+// The daily audit counter above the audit form, in each state, from /api/limits answers.
+{
+  const base: LimitsResponse = { available: true, siteLimit: 2, siteLeft: 1, visitorLimit: 1, visitorUsed: 0, blocked: null, resetAt: '2026-12-17T08:00:00.000Z', resetPhrase: 'after midnight Pacific time', message: null };
+  const at = new Date('2026-12-17T03:21:00.000Z');
+  const html = (l: LimitsResponse) => renderToStaticMarkup(<AuditCounterView limits={l} now={at} />);
+  const expect: [string, string, string[]][] = [
+    ['counter-open', html(base), ['Open today', '>1 of 2 audits left today<', 'You have not used your free audit yet.', 'resets after midnight Pacific time (', 'your time, in 4 h 39 min)']],
+    ['counter-used', html({ ...base, visitorUsed: 1, blocked: 'visitor' }), ['Used today', 'You have used your audit for today', 'Each visitor gets one free audit a day.', 'href="/history"']],
+    ['counter-none', html({ ...base, siteLeft: 0, blocked: 'daily' }), ['None left today', 'free audits are all used', 'Sorry about the wait.', 'only 2 audits can run each day', 'Read the sample report', 'Open My audits']],
+    ['counter-gemini', html({ ...base, blocked: 'gemini', message: 'Gemini quota message' }), ['None left today', 'Gemini quota message', 'Read the sample report']],
+  ];
+  for (const [name, out, needles] of expect) for (const n of needles) if (!out.includes(n)) { console.error(`MISSING in ${name}: ${n}`); process.exitCode = 1; }
+  if (html({ available: false }) !== '' || html({ ...base, resetAt: undefined }) !== '') {
+    console.error('The counter must show nothing when the limits are not known');
+    process.exitCode = 1;
+  }
+}
 // The illustrative example never offers a link to a report that does not exist.
 {
   const exampleView = renderToStaticMarkup(<ReportView report={EXAMPLE_REPORT} linkPath="/report/abc" />);
@@ -352,4 +370,5 @@ if (EXAMPLE_REPORT.illustrative && /href="https:\/\/[a-z.-]*example/.test(checks
   failed = true;
   console.error('The illustrative example must not contain outbound source links');
 }
-process.exit(failed ? 1 : 0);
+// Checks above that report through process.exitCode count too, so no failure is lost on exit.
+process.exit(failed || process.exitCode === 1 ? 1 : 0);

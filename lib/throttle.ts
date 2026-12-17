@@ -29,3 +29,10 @@ export function allowRequest(key: string, limit: number, windowMs: number, now: 
 export function resetThrottle(): void {
   hits.clear();
 }
+
+/** The caller's IP as the platform reports it (first X-Forwarded-For entry), used only for throttling and hashing. */
+export function clientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim().slice(0, 64);
+  return (request.headers.get('x-real-ip') ?? 'unknown').slice(0, 64);
+}

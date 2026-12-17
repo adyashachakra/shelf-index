@@ -572,7 +572,7 @@ h3 {
   .si-start-r li span { color: rgba(255, 255, 255, 0.85); font-size: 14px; }
   .si-start-r li b { font-weight: 500; }
 
-  /* Daily audit counter (mockup) above the audit form. */
+  /* Daily audit counter above the audit form (components/site/AuditCounter.tsx). */
   .si-counter { display: grid; gap: 10px; padding: 20px 22px; background: var(--color-surface); border-left: 3px solid var(--color-pink); max-width: 640px; }
   .si-counter.is-used { border-left-color: var(--color-pink-mid); }
   .si-counter.is-none { border-left-color: var(--color-clay); }

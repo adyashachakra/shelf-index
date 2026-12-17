@@ -1,7 +1,7 @@
 import { startAudit } from '@/lib/audit/pipeline';
 import { USER_MESSAGES } from '@/lib/config';
 import { logEvent, safeErrorMessage } from '@/lib/log';
-import { allowRequest } from '@/lib/throttle';
+import { allowRequest, clientIp } from '@/lib/throttle';
 import type { StartResponse } from '@/lib/types';
 import { validateAuditInput } from '@/lib/validation/input';
 
@@ -12,12 +12,6 @@ export const maxDuration = 30;
 
 function json(status: number, body: StartResponse): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-}
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim().slice(0, 64);
-  return (request.headers.get('x-real-ip') ?? 'unknown').slice(0, 64);
 }
 
 export async function POST(request: Request): Promise<Response> {
