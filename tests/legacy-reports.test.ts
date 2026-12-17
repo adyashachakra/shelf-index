@@ -36,9 +36,9 @@ const fixture = (version: number) => JSON.parse(fixtureText(version)) as Report;
 const idContext = (id: string) => ({ params: Promise.resolve({ id }) });
 const fake = (id: string, version: number) => JSON.stringify({ id, version, brand: 'Cetaphil' });
 
-test('J1: the report format is 11; formats 11, 10, 9, 8, 7, 6, 5, 4, 3 and 2 can be opened', () => {
-  assert.equal(REPORT_FORMAT_VERSION, 11);
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+test('J1: the report format is 12; formats 12, 11, 10, 9, 8, 7, 6, 5, 4, 3 and 2 can be opened', () => {
+  assert.equal(REPORT_FORMAT_VERSION, 12);
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
 });
 
 test('the fixtures are what they claim to be: saved reports of formats 2, 3, 4, 5, 6, 7, 8, 9 and 10', () => {
@@ -134,32 +134,32 @@ test('a format 6 report is not given an identity section it never had', async ()
   assert.equal(JSON.stringify(loaded), JSON.stringify(saved));
 });
 
-test('J2: a new report is stored under format 11 and found first; older cached reports (including 10) are not offered for a new audit, and are not touched', async () => {
-  for (const version of [10, 9, 8, 7, 6, 5, 4, 3, 2]) {
+test('J2: a new report is stored under format 12 and found first; older cached reports (including 11) are not offered for a new audit, and are not touched', async () => {
+  for (const version of [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) {
     await cmd('SET', `si:report:v${version}:dddddddddddddddddddddd0${version}`, fake(`dddddddddddddddddddddd0${version}`, version));
     await cmd('SET', `si:cache:v${version}:skincare:cetaphil`, `dddddddddddddddddddddd0${version}`);
   }
-  assert.equal(await findCachedReportId('skincare:cetaphil'), null, 'a repeat audit must run again under the new rules, not reuse the format 10 report');
+  assert.equal(await findCachedReportId('skincare:cetaphil'), null, 'a repeat audit must run again under the new rules, not reuse the format 11 report');
 
-  await saveReport({ id: 'eeeeeeeeeeeeeeeeeeeeeeee', version: 11 } as unknown as Report, 'skincare:cetaphil');
-  assert.equal(await cmd('EXISTS', 'si:report:v11:eeeeeeeeeeeeeeeeeeeeeeee'), 1);
-  assert.equal(await cmd('EXISTS', 'si:cache:v11:skincare:cetaphil'), 1, 'the pointer is in its own format 11 namespace');
-  assert.equal(await cmd('EXISTS', 'si:report:v10:eeeeeeeeeeeeeeeeeeeeeeee'), 0, 'nothing new is written under format 10');
+  await saveReport({ id: 'eeeeeeeeeeeeeeeeeeeeeeee', version: 12 } as unknown as Report, 'skincare:cetaphil');
+  assert.equal(await cmd('EXISTS', 'si:report:v12:eeeeeeeeeeeeeeeeeeeeeeee'), 1);
+  assert.equal(await cmd('EXISTS', 'si:cache:v12:skincare:cetaphil'), 1, 'the pointer is in its own format 12 namespace');
+  assert.equal(await cmd('EXISTS', 'si:report:v11:eeeeeeeeeeeeeeeeeeeeeeee'), 0, 'nothing new is written under format 11');
   assert.equal(await findCachedReportId('skincare:cetaphil'), 'eeeeeeeeeeeeeeeeeeeeeeee');
   assert.equal((await loadReport('eeeeeeeeeeeeeeeeeeeeeeee'))?.id, 'eeeeeeeeeeeeeeeeeeeeeeee');
   // The older reports and their pointers are still there, unchanged, and still readable alongside it.
-  for (const version of [10, 9, 8, 7, 6, 5, 4, 3, 2]) {
+  for (const version of [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) {
     assert.equal((await loadReport(`dddddddddddddddddddddd0${version}`))?.id, `dddddddddddddddddddddd0${version}`);
     assert.equal(await cmd('GET', `si:cache:v${version}:skincare:cetaphil`), `dddddddddddddddddddddd0${version}`, `the format ${version} pointer was not deleted or rewritten`);
     assert.equal(await cmd('GET', `si:report:v${version}:dddddddddddddddddddddd0${version}`), fake(`dddddddddddddddddddddd0${version}`, version), `the format ${version} report was not rewritten`);
   }
 });
 
-test('J3: a pointer in the format 11 namespace that leads to a report saved only under format 10 is not offered', async () => {
-  await cmd('SET', 'si:report:v10:ffffffffffffffffffffffff', fake('ffffffffffffffffffffffff', 10));
-  await cmd('SET', 'si:cache:v11:fashion:cos', 'ffffffffffffffffffffffff');
+test('J3: a pointer in the format 12 namespace that leads to a report saved only under format 11 is not offered', async () => {
+  await cmd('SET', 'si:report:v11:ffffffffffffffffffffffff', fake('ffffffffffffffffffffffff', 11));
+  await cmd('SET', 'si:cache:v12:fashion:cos', 'ffffffffffffffffffffffff');
   assert.equal(await findCachedReportId('fashion:cos'), null);
-  assert.equal((await loadReport('ffffffffffffffffffffffff'))?.version, 10, 'the format 10 report itself still opens by its id');
+  assert.equal((await loadReport('ffffffffffffffffffffffff'))?.version, 11, 'the format 11 report itself still opens by its id');
 });
 
 test('J4: a saved format 9 report with matchedContext entries is returned exactly as saved, field intact', async () => {

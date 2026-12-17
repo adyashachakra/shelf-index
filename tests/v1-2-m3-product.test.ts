@@ -402,13 +402,14 @@ test('allowedTiers: the depth pace follows Pacific days and the real 800-credit 
   try {
     // 15 Nov 2026, noon Pacific: 16 days left, 800 / 48 = 16 credits per audit, so every depth is allowed.
     assert.deepEqual(allowedTiers(0, new Date('2026-11-15T20:00:00Z')), ['full', 'reduced', 'minimal']);
-    // 1 Dec 2026, noon Pacific: 31 days left, 800 / 93 = 8, below the 9 a full audit needs.
+    // A full audit needs 10 credits since format 12 (the "best of" list search), so the dates below changed with it.
+    // 1 Dec 2026, noon Pacific: 31 days left, 800 / 93 = 8, below the 10 a full audit needs.
     assert.deepEqual(allowedTiers(0, new Date('2026-12-01T20:00:00Z')), ['reduced', 'minimal']);
-    // 3 Dec 2026 05:00 UTC is still 2 Dec in Pacific time: 30 days left, 800 / 90 = 8, so no full depth.
-    // (Counting UTC days would give 29 days and 800 / 87 = 9, wrongly allowing full depth.)
-    assert.deepEqual(allowedTiers(0, new Date('2026-12-03T05:00:00Z')), ['reduced', 'minimal']);
-    // A day later in Pacific time (3 Dec, noon): 29 days left, 800 / 87 = 9, full depth is allowed again.
-    assert.deepEqual(allowedTiers(0, new Date('2026-12-03T20:00:00Z')), ['full', 'reduced', 'minimal']);
+    // 6 Dec 2026 05:00 UTC is still 5 Dec in Pacific time: 27 days left, 800 / 81 = 9, so no full depth.
+    // (Counting UTC days would give 26 days and 800 / 78 = 10, wrongly allowing full depth.)
+    assert.deepEqual(allowedTiers(0, new Date('2026-12-06T05:00:00Z')), ['reduced', 'minimal']);
+    // Later that day in Pacific time (6 Dec, noon): 26 days left, 800 / 78 = 10, full depth is allowed again.
+    assert.deepEqual(allowedTiers(0, new Date('2026-12-06T20:00:00Z')), ['full', 'reduced', 'minimal']);
     // Nearly all of the 800 used: the pace drops below every depth and only "minimal" is offered.
     assert.deepEqual(allowedTiers(795, new Date('2026-12-15T20:00:00Z')), ['minimal']);
   } finally {
@@ -423,9 +424,9 @@ test('allowedTiers: the depth pace follows Pacific days and the real 800-credit 
 // Format 11 and the variance disclosure
 // ---------------------------------------------------------------------------------------------------------------
 
-test('format 11: the constants, and every earlier format from 2 still readable', () => {
-  assert.equal(REPORT_FORMAT_VERSION, 11);
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+test('format 11 (now 12): the constants, and every earlier format from 2 still readable', () => {
+  assert.equal(REPORT_FORMAT_VERSION, 12, 'Part 2 moved new reports to format 12');
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
 });
 
 test('variance: the approved Option 2 text, word for word, used on the score cards and in Sources and methodology', () => {
@@ -494,25 +495,28 @@ async function auditGlowwell(): Promise<Report> {
 
 let report: Report;
 
-test('whole audit: runs to a format 11 report under the simulated services', async () => {
-  state.failQuestionContaining = 'luxury skincare'; // question 8 never gets an answer
+test('whole audit: runs to a format 12 report under the simulated services', async () => {
+  state.failQuestionContaining = 'gift set'; // question 8 (the brand-specific gift question) never gets an answer
   state.profileClaims = [
     { text: 'Glowwell is sold in luxury department stores', type: 'availability', polarity: 'neutral' },
     { text: 'Glowwell is a luxury brand with luxury prices', type: 'pricing', polarity: 'neutral' },
   ];
   state.supportAllClaims = true;
   report = await auditGlowwell();
-  assert.equal(report.version, 11);
+  assert.equal(report.version, 12);
 });
 
-test('whole audit D1: q5 is left out on the brand\'s explicit statement, quoted with its page', () => {
-  const excluded = report.contentGap.detail.excluded.find((e) => e.questionId === 'q5');
+// Since format 12 the anti-aging question is q3 (one of the 3 generic questions) and the sensitive-skin one is q4.
+test('whole audit D1: the anti-aging question is left out on the brand\'s explicit statement, quoted with its page', () => {
+  const excluded = report.contentGap.detail.excluded.find((e) => e.questionId === 'q3');
   assert.deepEqual(excluded && [excluded.kind, excluded.quote, excluded.sourceUrl], ['product_range', 'We do not make anti-aging treatments.', 'https://www.glowwell.com/pages/faq']);
   assert.equal(excluded?.reason, 'glowwell.com states: "We do not make anti-aging treatments."');
-  const row = report.visibility.detail.rows.find((r) => r.questionId === 'q5');
+  const row = report.visibility.detail.rows.find((r) => r.questionId === 'q3');
   assert.equal(row?.state, 'excluded');
-  // q3 was also called out of range (with no statement), but Gemini named the brand there, so it counts unmarked.
-  assert.equal(report.visibility.detail.rows.find((r) => r.questionId === 'q3')?.rangeVerdictNotUsed, undefined);
+  assert.match(row?.question ?? '', /anti-aging/);
+  // q4 was also called out of range (with no statement), but Gemini named the brand there, so it counts unmarked.
+  assert.equal(report.visibility.detail.rows.find((r) => r.questionId === 'q4')?.state, 'counted');
+  assert.equal(report.visibility.detail.rows.find((r) => r.questionId === 'q4')?.rangeVerdictNotUsed, undefined);
   assert.equal(report.visibility.detail.rangeVerdictsNotUsed, 0);
 });
 
