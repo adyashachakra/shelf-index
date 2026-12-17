@@ -12,7 +12,7 @@ const say = (s = '') => out.push(s);
 
 say('# Part 2 examples: questions and competitors for three test profiles');
 say();
-say('Generated 17 Dec 2026 from the code in `lib/audit/brand-plan.ts`. Nothing on this page was typed by hand.');
+say('Generated 17 Dec 2026 from the code in `lib/audit/brand-plan.ts`. The tables are generated; only the last section is written by hand.');
 say();
 say('**This is test data, not real audit output.** No Gemini call, search or live audit was made.');
 say('- Aesop: description, products, known-for, strengths, criticisms and price come from the saved profile of report `ac678f7a` (DOCUMENTED). Tier, hero products, parent, sister brands, rivals, buying situations and the 5 proposed questions are test values (PROPOSED).');
@@ -66,7 +66,7 @@ for (const t of TEST_BRANDS) {
   say('|---|---|');
   for (const n of plan.notAsked) say(`| ${cell(n.text)} | ${cell(n.reason)} |`);
   say();
-  say('### Competitors');
+  say('### Competitors (answer counts come from simulated Gemini answers)');
   say();
   if (!comp) say('No competitor plan (no usable profile).');
   else {

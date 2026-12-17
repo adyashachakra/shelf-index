@@ -47,7 +47,7 @@ export function tierWord(tier: PriceTierName): string {
   return { mass: 'affordable', masstige: 'good-value', premium: 'high-end', luxury: 'luxury', unknown: 'good' }[tier];
 }
 
-const BUDGET_WORDS = /\b(cheap|cheapest|affordable|budget|inexpensive|drugstore|bargain|low[- ]cost|under \$?\d+)\b/i;
+const BUDGET_WORDS = /\b(cheap(er|est)?|affordable|budget|inexpensive|less expensive|drugstore|bargain|dupes?|save money|low[- ]cost|under \$?\d+)\b/i;
 const LUXURY_WORDS = /\b(luxury|luxurious|high[- ]end|designer|splurge|prestige)\b/i;
 
 /** Why a question does not fit the brand's tier, or null when it fits. */
@@ -78,7 +78,7 @@ const NEEDS: Partial<Record<CategoryId, { term: RegExp; label: string }[]>> = {
   ],
   fashion: [
     { term: /\bswim(wear|suits?)?\b/i, label: 'swimwear' },
-    { term: /\b(activewear|sportswear|gym|running)\b/i, label: 'sportswear' },
+    { term: /\b(activewear|sportswear|gym wear|running (shoes|clothes|gear))\b/i, label: 'sportswear' },
     { term: /\bwedding|bridal/i, label: 'wedding wear' },
     { term: /\bkids?|children/i, label: "children's clothing" },
     { term: /\bplus[- ]size|inclusive sizing/i, label: 'inclusive sizing' },
@@ -198,6 +198,8 @@ export interface QuestionPlan {
   notAsked: { text: string; reason: string }[];
   /** Questions Gemini proposed that failed a check, each with the check it failed. */
   rejected: { text: string; reason: string }[];
+  /** Set when fewer than 5 brand-specific questions passed every check, even with templates. */
+  shortfall?: string;
 }
 
 /** Why a candidate question cannot be asked, or null when it passes every check. */
@@ -234,7 +236,7 @@ export function templateCandidates(ctx: QuestionContext, tier: PriceTierName): {
     out.push(
       tier === 'mass' || tier === 'masstige'
         ? { text: `Are cheaper ${hero[1]} as good as expensive ones?`, moment: 'comparison', reason: `Hero product, compared on price: ${hero[1]}` }
-        : { text: `Are expensive ${hero[1]} worth it compared with cheaper ones?`, moment: 'comparison', reason: `Hero product, compared on price: ${hero[1]}` },
+        : { text: `${/s$/i.test(hero[1]) ? 'Are high-end' : 'Is high-end'} ${hero[1]} worth the extra cost?`, moment: 'comparison', reason: `Hero product, compared on price: ${hero[1]}` },
     );
   }
   if (giftable) out.push({ text: `What's a good ${word} ${ctx.categoryNoun} gift?`, moment: 'ready_to_buy', reason: 'Gifting' });
@@ -332,7 +334,8 @@ export function planQuestions(bank: CategoryQuestion[], ctx: QuestionContext): Q
     specific.push({ id: '', intent: MOMENT_WORDS[next.moment], text: next.text, kind: 'brand_specific', moment: next.moment, reason: `${next.reason} (template, used because a proposed question failed a check)`, origin: 'template' });
   }
   const questions = [...chosen, ...specific].map((q, i) => ({ ...q, id: `q${i + 1}` }));
-  return { questions, notAsked, rejected };
+  const shortfall = specific.length < BRAND_SPECIFIC_QUESTIONS ? `Only ${specific.length} brand-specific question${specific.length === 1 ? '' : 's'} passed every check, so ${questions.length} questions were asked instead of 8.` : undefined;
+  return { questions, notAsked, rejected, ...(shortfall ? { shortfall } : {}) };
 }
 
 /** Named in X of the counted generic questions and Y of the counted brand-specific ones: shown side by side, never combined. */
@@ -365,7 +368,12 @@ export interface CompetitorPlan {
   chosen: RivalChoice[];
   sisters: string[];
   notChosen: { name: string; reason: string }[];
+  /** Set when fewer than 3 rivals, or fewer than 2 direct ones, could be chosen. */
+  shortfall?: string;
 }
+
+/** A rival whose tier Gemini did not give must be named in at least this many brand-specific answers to be chosen. */
+export const UNKNOWN_TIER_MIN_ANSWERS = 2;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -420,33 +428,44 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
       nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, one tier away (${tierOf(r.tier)}): ${products}; ${answersText(r.name)}` });
       continue;
     }
-    chosen.push({ name: r.name, relation: 'direct', reason: `Direct rival in Gemini's profile: ${tierOf(r.tier) === 'unknown' ? 'similar tier' : tierOf(r.tier)}, ${products}; ${answersText(r.name)}` });
+    // A tier that could not be checked is never called direct.
+    if (d === null) {
+      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, tier not checked: ${products}; ${answersText(r.name)}` });
+      continue;
+    }
+    chosen.push({ name: r.name, relation: 'direct', reason: `Direct rival in Gemini's profile: ${tierOf(r.tier)}, ${products}; ${answersText(r.name)}` });
   }
-  const directChosen = chosen.slice(0, Math.max(MIN_DIRECT_RIVALS, Math.min(3, chosen.length)));
-  const spareDirect = chosen.slice(directChosen.length);
-  chosen.length = 0;
-  chosen.push(...directChosen);
+  // Same-tier rivals from the profile come first (up to 4), before any brand found only in the answers.
+  chosen.splice(4);
 
   const rivalTier = new Map((profile.directRivals ?? []).map((r) => [norm(r.name), tierOf(r.tier)]));
   const indirect = [...named.values()]
-    .filter((e) => e.specific > 0 && !isSelf(e.display) && !has(e.display) && !spareDirect.some((r) => norm(r.name) === norm(e.display)))
+    .filter((e) => e.specific > 0 && !isSelf(e.display) && !has(e.display) && !nearTier.some((r) => norm(r.name) === norm(e.display)))
     .sort((a, b) => b.specific - a.specific || b.all - a.all);
   for (const e of indirect) {
     if (chosen.length >= MAX_RIVALS) break;
     if (isSister(e.display)) continue;
     const d = tierDistance(tier, rivalTier.get(norm(e.display)) ?? 'unknown');
     if (d !== null && d > 1) continue;
-    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} answers in all)` });
+    // Gemini gave no tier for this brand, so the tier rule cannot check it: it needs more than one brand-specific
+    // answer to be chosen, and its reason says the tier was not checked.
+    if (d === null && e.specific < UNKNOWN_TIER_MIN_ANSWERS) {
+      notChosen.push({ name: e.display, reason: `tier not known and named in only ${e.specific} brand-specific answer` });
+      continue;
+    }
+    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} answers in all)${d === null ? '; tier not checked' : ''}` });
   }
-  for (const r of [...spareDirect, ...nearTier]) if (chosen.length < MAX_RIVALS && !has(r.name)) chosen.push(r);
+  for (const r of nearTier) if (chosen.length < MAX_RIVALS && !has(r.name)) chosen.push(r);
 
   for (const e of named.values()) {
     if (isSelf(e.display) || has(e.display) || notChosen.some((n) => norm(n.name) === norm(e.display))) continue;
     if (isSister(e.display)) continue;
     if (e.specific === 0) notChosen.push({ name: e.display, reason: 'named only in the generic answers, not for the questions that fit this brand' });
   }
-  const sistersNamed = sisters.filter((s) => named.has(norm(s)) || (profile.directRivals ?? []).some((r) => norm(r.name) === norm(s)));
-  return { chosen, sisters: sistersNamed.length ? sisters : sisters.slice(0, 6), notChosen: notChosen.slice(0, 8) };
+  const directCount = chosen.filter((c) => c.relation === 'direct').length;
+  const shortfall =
+    chosen.length < 3 ? `Only ${chosen.length} rival${chosen.length === 1 ? '' : 's'} could be chosen from ${brand}'s competitive set.` : directCount < MIN_DIRECT_RIVALS ? `Only ${directCount} direct rival${directCount === 1 ? '' : 's'} (same tier and hero products) could be chosen.` : undefined;
+  return { chosen, sisters, notChosen: notChosen.slice(0, 8), ...(shortfall ? { shortfall } : {}) };
 }
 
 // ---------- sources ----------

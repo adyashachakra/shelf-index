@@ -1,6 +1,6 @@
 # Part 2 examples: questions and competitors for three test profiles
 
-Generated 17 Dec 2026 from the code in `lib/audit/brand-plan.ts`. Nothing on this page was typed by hand.
+Generated 17 Dec 2026 from the code in `lib/audit/brand-plan.ts`. The tables are generated; only the last section is written by hand.
 
 **This is test data, not real audit output.** No Gemini call, search or live audit was made.
 - Aesop: description, products, known-for, strengths, criticisms and price come from the saved profile of report `ac678f7a` (DOCUMENTED). Tier, hero products, parent, sister brands, rivals, buying situations and the 5 proposed questions are test values (PROPOSED).
@@ -49,15 +49,14 @@ Hero products: Hand washes, Body balms, Facial cleansers, Eaux de parfum. Known 
 | Which skincare brands do dermatologists recommend most? | Not chosen: 3 generic questions are asked, picked for the best fit with the brand's profile |
 | What are the best clean or fragrance-free skincare brands? | asks about fragrance-free products, while the brand is known for its scents |
 
-### Competitors
+### Competitors (answer counts come from simulated Gemini answers)
 
 | Rival | Relation | Why chosen |
 |---|---|---|
 | Le Labo | Direct | Direct rival in Gemini's profile: premium, eaux de parfum and hand and body care; named in 5 of 8 Gemini answers |
 | Diptyque | Direct | Direct rival in Gemini's profile: premium, candles and hand and body care; named in 4 of 8 Gemini answers |
 | Byredo | Direct | Direct rival in Gemini's profile: premium, eaux de parfum and body care; named in 3 of 8 Gemini answers |
-| La Mer | Indirect | Named by Gemini in 2 of the brand-specific answers (4 answers in all) |
-| Augustinus Bader | Indirect | Named by Gemini in 1 of the brand-specific answers (3 answers in all) |
+| La Mer | Indirect | Named by Gemini in 2 of the brand-specific answers (4 answers in all); tier not checked |
 
 **Flagged as sister brands (same parent, L'Oréal), never chosen as rivals:** CeraVe, La Roche-Posay, Kiehl's, Lancôme.
 
@@ -66,6 +65,7 @@ Hero products: Hand washes, Body balms, Facial cleansers, Eaux de parfum. Known 
 | Brand | Reason |
 |---|---|
 | Dove | mass tier, more than one step from Aesop's premium tier |
+| Augustinus Bader | tier not known and named in only 1 brand-specific answer |
 | Drunk Elephant | named only in the generic answers, not for the questions that fit this brand |
 | Sisley | named only in the generic answers, not for the questions that fit this brand |
 | Cetaphil | named only in the generic answers, not for the questions that fit this brand |
@@ -107,14 +107,14 @@ Hero products: Knitwear, Shirts, Tailoring, Outerwear. Known for: Minimalist des
 | Which clothing brands are best for inclusive sizing? | asks about inclusive sizing, which Gemini's profile of the brand does not list |
 | Which clothing brands are most popular right now? | Not chosen: 3 generic questions are asked, picked for the best fit with the brand's profile |
 
-### Competitors
+### Competitors (answer counts come from simulated Gemini answers)
 
 | Rival | Relation | Why chosen |
 |---|---|---|
 | Massimo Dutti | Direct | Direct rival in Gemini's profile: premium, tailoring and knitwear; named in 5 of 8 Gemini answers |
 | Everlane | Direct | Direct rival in Gemini's profile: premium, basics and knitwear; named in 5 of 8 Gemini answers |
-| Toteme | Indirect | Named by Gemini in 3 of the brand-specific answers (4 answers in all) |
-| Theory | Indirect | Named by Gemini in 3 of the brand-specific answers (3 answers in all) |
+| Theory | Indirect | Named by Gemini in 3 of the brand-specific answers (3 answers in all); tier not checked |
+| Toteme | Indirect | Rival in Gemini's profile, one tier away (luxury): outerwear and tailoring; named in 4 of 8 Gemini answers |
 
 **Flagged as sister brands (same parent, H&M Group), never chosen as rivals:** Arket, & Other Stories, Weekday, Monki, H&M.
 
@@ -162,14 +162,13 @@ Hero products: Gentle cleansers, Moisturizing creams, Body lotions, Baby lotions
 | Which skincare brands do dermatologists recommend most? | Not chosen: 3 generic questions are asked, picked for the best fit with the brand's profile |
 | Which luxury skincare brands are worth the money? | asks about luxury buys, outside the mass tier |
 
-### Competitors
+### Competitors (answer counts come from simulated Gemini answers)
 
 | Rival | Relation | Why chosen |
 |---|---|---|
 | CeraVe | Direct | Direct rival in Gemini's profile: mass, cleansers and moisturizing creams; named in 7 of 8 Gemini answers |
 | Vanicream | Direct | Direct rival in Gemini's profile: mass, moisturizing creams and cleansers; named in 5 of 8 Gemini answers |
 | Aveeno | Direct | Direct rival in Gemini's profile: mass, body lotions and baby care; named in 4 of 8 Gemini answers |
-| La Roche-Posay | Indirect | Named by Gemini in 1 of the brand-specific answers (2 answers in all) |
 | Neutrogena | Direct | Direct rival in Gemini's profile: mass, cleansers and moisturizers; named in 2 of 8 Gemini answers |
 
 **Flagged as sister brands (same parent, Galderma), never chosen as rivals:** Differin, Alastin.
@@ -179,6 +178,7 @@ Hero products: Gentle cleansers, Moisturizing creams, Body lotions, Baby lotions
 | Brand | Reason |
 |---|---|
 | La Mer | luxury tier, more than one step from Cetaphil's mass tier |
+| La Roche-Posay | tier not known and named in only 1 brand-specific answer |
 | Drunk Elephant | named only in the generic answers, not for the questions that fit this brand |
 | The Ordinary | named only in the generic answers, not for the questions that fit this brand |
 

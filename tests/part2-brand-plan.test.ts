@@ -178,10 +178,10 @@ for (const t of TEST_BRANDS) {
 test('premium and luxury brands never get a budget question; a mass brand never gets a luxury question', () => {
   for (const t of [AESOP, COS]) {
     const texts = planFor(t).questions.map((q) => q.text).join(' ');
-    assert.doesNotMatch(texts, /\b(cheap|cheapest|affordable|budget|inexpensive|drugstore|bargain)\b/i, t.brand);
+    assert.doesNotMatch(texts, /\b(cheap(er|est)?|affordable|budget|inexpensive|less expensive|drugstore|bargain|dupes?|save money)\b/i, t.brand);
   }
   const lux: TestBrand = { ...AESOP, profile: { ...AESOP.profile, tier: 'luxury', pricePositioning: 'luxury' } };
-  assert.doesNotMatch(planFor(lux).questions.map((q) => q.text).join(' '), /\b(cheap|affordable|budget|drugstore)\b/i);
+  assert.doesNotMatch(planFor(lux).questions.map((q) => q.text).join(' '), /\b(cheap(er|est)?|affordable|budget|drugstore|dupes?|less expensive)\b/i);
   const cetaphil = planFor(CETAPHIL);
   assert.doesNotMatch(cetaphil.questions.map((q) => q.text).join(' '), /\b(luxury|luxurious|high[- ]end|designer|splurge|prestige)\b/i);
   assert.ok(cetaphil.notAsked.some((n) => n.text === 'Which luxury skincare brands are worth the money?' && /luxury/.test(n.reason)));
@@ -237,7 +237,7 @@ test('a profile with no proposed questions gets 5 template questions that pass e
 test('templateCandidates never name the brand and use the tier word', () => {
   const premium = templateCandidates(ctxFor(AESOP), 'premium').map((c) => c.text);
   assert.ok(premium.includes('What are the best high-end hand washes?'));
-  assert.ok(premium.includes('Are expensive body balms worth it compared with cheaper ones?'));
+  assert.ok(premium.includes('Are high-end body balms worth the extra cost?'));
   const mass = templateCandidates(ctxFor(CETAPHIL), 'mass').map((c) => c.text);
   assert.ok(mass.includes('What are the best affordable gentle cleansers?'));
   assert.ok(mass.includes('Are cheaper moisturizing creams as good as expensive ones?'));
@@ -382,4 +382,30 @@ test('simulated answers match the planned questions one to one', () => {
       assert.ok((a.recommendations ?? []).length >= 4);
     });
   }
+});
+
+// Reviewer finding (17 Dec 2026): a drugstore brand named in a brand-specific answer must not reach a premium brand.
+test('Aesop: a drugstore brand named once in a brand-specific answer is not chosen; an unknown tier is never direct', () => {
+  const plan = planFor(AESOP);
+  const answers = simulatedAnswers(AESOP, plan.questions);
+  const specific = plan.questions.find((q) => q.kind === 'brand_specific');
+  const target = answers.find((a) => a.questionId === specific?.id);
+  assert.ok(target && target.recommendations);
+  target.recommendations = [{ brand: 'Dove', why: 'simulated' }, ...target.recommendations];
+  const profile = { ...AESOP.profile, directRivals: [...(AESOP.profile.directRivals ?? []), { name: 'Mystery Botanica', tier: 'unknown' as const, parent: '', heroProducts: ['Hand washes'] }] };
+  const c = planCompetitors({ brand: AESOP.brand, profile, questions: plan.questions, answers });
+  assert.ok(c);
+  assert.ok(!c.chosen.some((r) => r.name === 'Dove'), 'Dove (named once, tier unknown) is not chosen');
+  const mystery = c.chosen.find((r) => r.name === 'Mystery Botanica');
+  if (mystery) assert.equal(mystery.relation, 'indirect');
+  assert.ok(c.chosen.filter((r) => /tier not checked/.test(r.reason)).every((r) => r.relation === 'indirect'));
+});
+
+test('shortfalls are stated, never hidden', () => {
+  const thin = { ...AESOP.profile, directRivals: [AESOP.profile.directRivals![0]], heroProducts: [], products: [], knownFor: [], proposedQuestions: [] };
+  const plan = planQuestions(bankFor(AESOP), ctxFor(AESOP, thin));
+  if (plan.questions.length < 8) assert.match(plan.shortfall ?? '', /brand-specific/);
+  const c = planCompetitors({ brand: AESOP.brand, profile: thin, questions: plan.questions, answers: [] });
+  assert.ok(c);
+  assert.match(c.shortfall ?? '', /rival/);
 });
