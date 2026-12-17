@@ -26,3 +26,6 @@ coverage/
 
 # Operating-system files.
 .DS_Store
+
+# Personal Claude Code settings, never committed.
+.claude/settings.local.json

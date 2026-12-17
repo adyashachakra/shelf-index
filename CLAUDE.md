@@ -81,6 +81,7 @@ Adyasha Chakra is the product owner: she sets direction, reviews and approves. C
 
 ## How to work
 
+- Decide technical details yourself. Only ask me about product, design, wording users see, or anything costing money or quota.
 - Use plan mode for anything that touches more than two files.
 - Keep updates short.
 - After two failed attempts at the same fix, stop and say what you know instead of guessing.
