@@ -54,7 +54,7 @@ export const EXAMPLE = {
     answered: a.status === 'answered',
     brands: a.status === 'answered' ? (a.recommendations ?? []).map((rec) => role(rec.brand)) : [],
   })),
-  split: { positive: r.perception.detail.raw.positive, neutral: r.perception.detail.raw.mixed, negative: r.perception.detail.raw.negative },
+  split: { positive: r.perception.detail.raw.positive, mixed: r.perception.detail.raw.mixed, negative: r.perception.detail.raw.negative },
   map: r.competitors.rows
     .filter((row) => row.visibility.status === 'scored' && row.sentiment.status === 'scored')
     .map((row) => ({

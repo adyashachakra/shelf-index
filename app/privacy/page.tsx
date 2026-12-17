@@ -36,6 +36,10 @@ export default function PrivacyPage() {
         </li>
         <li>Reports are stored for 7 days and then deleted automatically.</li>
         <li>
+          My audits keeps a short list of your audits in this browser only, not on any server and not in a cookie.
+          Only each report&apos;s id is sent to this site, to check whether the report is still kept (details below).
+        </li>
+        <li>
           To limit how many audits each visitor can start per day, a keyed hash of your IP address is kept for up to 45
           days (details below).
         </li>
@@ -130,6 +134,15 @@ export default function PrivacyPage() {
           questions. They do not include the brand name or anything about you.
         </li>
         <li>
+          <strong>My audits, in your browser:</strong> audits you start or open are listed on the My audits page. The
+          list is kept in this browser&apos;s local storage, not on this site&apos;s servers and not in a cookie. It holds,
+          for up to 30 audits, each report&apos;s link, the brand, the category and the dates it was started and
+          generated. It is not an account and does not sync to your other devices. To show whether each report is
+          still kept, the My audits page asks this site&apos;s server about each report by its id; nothing else from the
+          list is sent. You can remove one audit or clear the whole list on the My audits page, and clearing your
+          browser data removes it too.
+        </li>
+        <li>
           <strong>Counters:</strong> how many audits ran today and how many search credits were used this month.
         </li>
         <li>
@@ -153,7 +166,7 @@ export default function PrivacyPage() {
         <External href="https://www.linkedin.com/in/adyashachakra">Adyasha Chakra on LinkedIn</External>.
       </p>
       <p className="mt-3">
-        Everything above is deleted when it expires; there is no way to delete it earlier yourself. This site has no accounts
+        Everything above that this site stores on its servers is deleted when it expires; there is no way to delete it earlier yourself. The My audits list in your browser is yours to clear at any time. This site has no accounts
         and stores no names or contact details, so stored data can be found by report, not by person.
         &ldquo;Deleted&rdquo; here means removed from this site&apos;s database. The services listed above keep their
         own records under their own policies.

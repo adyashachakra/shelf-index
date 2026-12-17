@@ -31,7 +31,7 @@ function ShareBar({ compact }: { compact?: boolean }) {
 }
 
 const NAMED = EXAMPLE.questions.find((q) => q.answered && q.brands.includes('Your brand') && q.brands[0] !== 'Your brand') ?? EXAMPLE.questions[0];
-const SPLIT_TOTAL = EXAMPLE.split.positive + EXAMPLE.split.neutral + EXAMPLE.split.negative;
+const SPLIT_TOTAL = EXAMPLE.split.positive + EXAMPLE.split.mixed + EXAMPLE.split.negative;
 
 /**
  * The hero walks through one audit, card by card, so a first-time visitor sees what Shelf Index does:
@@ -118,7 +118,7 @@ const CARDS: Card[] = [
           {(
             [
               ['pos', 'Positive', EXAMPLE.split.positive],
-              ['neu', 'Neutral', EXAMPLE.split.neutral],
+              ['mix', 'Mixed', EXAMPLE.split.mixed],
               ['neg', 'Negative', EXAMPLE.split.negative],
             ] as const
           ).map(([k, l, n]) => (

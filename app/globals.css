@@ -487,6 +487,9 @@ h3 {
   .si-seg.s6 { background: radial-gradient(130% 130% at 10% 90%, #f35627, #fba7c9); }
   .si-seg.own { background: transparent; box-shadow: inset 0 0 0 1.5px #f35627; color: #f35627; min-width: 96px; flex-grow: 0 !important; }
   .si-sov.compact .si-seg.own { min-width: 64px; }
+  /* Web report only: on the box surface (#262626) the clay text falls below AA, so the label uses coral.
+     The outline stays clay. Not applied inside the 12-page report (.page), which is locked. */
+  .si-box .si-seg.own { color: var(--color-coral); }
 
   /* Below-hero section (V3, V4, corrected): the paragraph sits directly under the headline, in the same
      composition, starting a deliberate step in from the headline's left edge (not the far column). */
@@ -625,7 +628,7 @@ h3 {
   .si-tabs-in button { background: none; border: 0; font: inherit; font-size: 15px; color: var(--color-ink-faint); padding: 12px 0 10px; min-height: 44px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; cursor: pointer; }
   .si-tabs-in button:hover { color: var(--color-ink); }
   .si-tabs-in button[aria-selected='true'] { color: var(--color-ink); border-bottom-color: var(--color-clay); }
-  .si-tabs-in button.planned { color: #747370; }
+  .si-tabs-in button.planned { color: #878682; }
   .si-tabs-in button.planned::after { content: '○'; margin-left: 5px; font-size: 10px; }
   .si-tabs-actions { flex: none; }
   @media (max-width: 760px) { .si-tabs { top: 64px; } .si-tabs-actions .btn-sm { padding: 6px 12px; font-size: 13px; } }
@@ -688,7 +691,7 @@ h3 {
   .si-sc-circles i { display: block; border-radius: 50%; }
   .si-sc-circles b { font-size: 20px; font-weight: 400; }
   .si-sc-circles .c-pos i { background: radial-gradient(circle at 30% 30%, #ffceeb, #f35627); }
-  .si-sc-circles .c-neu i { background: #cfcfcf; }
+  .si-sc-circles .c-mix i { background: #cfcfcf; }
   .si-sc-circles .c-neg i { background: #1d1d1d; }
   .si-sc-map { position: relative; height: 62%; border-left: 1px solid #555; border-bottom: 1px solid #555; }
   .si-sc-map > span { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }

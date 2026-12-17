@@ -2,7 +2,8 @@
 //
 // There are no accounts, so this is kept in localStorage only. It holds the report id (which is
 // already in the report's URL) and what is needed to show it in a list: brand, category and dates.
-// Nothing is sent anywhere, it does not sync across devices, and clearing browser data removes it.
+// The list itself is not sent anywhere (checkAudit asks this site's server about one report id at a time),
+// it does not sync across devices, and clearing browser data removes it.
 // Reports themselves are still deleted from the server after the normal retention period.
 
 export const HISTORY_KEY = 'si:history:v1';

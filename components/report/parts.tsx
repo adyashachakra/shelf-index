@@ -27,13 +27,13 @@ const CONFIDENCE_BARS: Record<ConfidenceLevel, number> = { high: 3, medium: 2, l
 /** Three bars and the level in words. The words carry the meaning; the bars only echo it. */
 export function ConfidenceTag({ level }: { level: ConfidenceLevel }) {
   return (
-    <span className="si-conf" aria-label={CONFIDENCE_TEXT[level]}>
+    <span className="si-conf">
       <span className="si-conf-bars" aria-hidden="true">
         {[1, 2, 3].map((n) => (
           <i key={n} className={n <= CONFIDENCE_BARS[level] ? 'on' : ''} />
         ))}
       </span>
-      <span aria-hidden="true">{CONFIDENCE_TEXT[level]}</span>
+      <span>{CONFIDENCE_TEXT[level]}</span>
     </span>
   );
 }

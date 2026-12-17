@@ -15,7 +15,7 @@ export default function HistoryPage() {
       <HistoryList />
       <p className="si-hist-note">
         This list is stored only in this browser. It is not an account: it does not sync to your other devices, and clearing your browser data
-        removes it. It holds each report&apos;s link, brand, category and dates, and nothing is sent anywhere.
+        removes it. It holds each report&apos;s link, brand, category and dates. The list itself is not sent anywhere; to show each report&apos;s status, this page asks Shelf Index whether that report is still kept, by its id.
       </p>
     </div>
   );
