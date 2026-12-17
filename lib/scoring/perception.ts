@@ -4,9 +4,10 @@
 // Weight by voice: customer 1.0 · creator, publication or unclear 0.5
 // Score = round(100 × (positive + 0.5 × mixed) ÷ (positive + mixed + negative)), weighted counts.
 // Insufficient data: fewer than 8 counted items, or fewer than 3 distinct sources.
-// Confidence (sample size AND diversity):
-//   High   = 25+ counted items, 4+ unique domains, 2+ source types
-//   Medium = 12+ counted items, 2+ unique domains
+// Confidence (sample size AND diversity), stricter since format 12 (Adyasha Chakra, 17 Dec 2026: a thin sample cannot
+// be "high"). Independent sources are counted under the one rule (lib/report/sources.ts):
+//   High   = 25+ counted items, 8+ independent sources, 2+ voices, AND customer discussions (Reddit or forums) among them
+//   Medium = 12+ counted items, 4+ independent sources
 //   Low    = anything else that clears the minimum
 // Raw (unweighted) counts are kept separately from the weighted counts used in the score.
 
@@ -20,6 +21,7 @@ import type {
   SampleCounts,
   SentimentCounts,
 } from '../types';
+import { tallyItems } from '../report/sources';
 
 export const VOICE_WEIGHTS: Record<CountedVoice, number> = {
   customer: 1,
@@ -70,6 +72,7 @@ export function scorePerception(
   const relevantSources = new Set<string>();
   const domains = new Set<string>();
   let itemsLabeled = 0;
+  const countedItems: EvidenceItem[] = [];
   // Material read -> material about the brand -> opinions counted, by kind of material.
   const sample = { read: emptyCounts(), aboutBrand: emptyCounts(), counted: emptyCounts() };
 
@@ -106,6 +109,7 @@ export function scorePerception(
     if (voice !== 'unclear') perVoice[voice][label.sentiment] += 1;
     sources.add(item.sourceUrl || item.url);
     if (item.domain) domains.add(item.domain);
+    countedItems.push(item);
   }
 
   const sourceTypes = (['customer', 'creator', 'publication'] as const).filter((v) => byVoice[v] > 0);
@@ -158,16 +162,28 @@ export function scorePerception(
   }
 
   const score = sentimentScore(weighted) ?? 0;
+  const independent = tallyItems(countedItems, items).sources;
+  const discussions = sample.counted.discussions;
   let confidence: ConfidenceLevel = 'low';
-  if (raw.counted >= 25 && domains.size >= 4 && sourceTypes.length >= 2) confidence = 'high';
-  else if (raw.counted >= 12 && domains.size >= 2) confidence = 'medium';
+  if (raw.counted >= 25 && independent >= 8 && sourceTypes.length >= 2 && discussions > 0) confidence = 'high';
+  else if (raw.counted >= 12 && independent >= 4) confidence = 'medium';
+  const notHigh =
+    confidence === 'high'
+      ? ''
+      : raw.counted < 25
+        ? ' Not high: fewer than 25 counted opinions.'
+        : independent < 8
+          ? ' Not high: fewer than 8 independent sources.'
+          : sourceTypes.length < 2
+            ? ' Not high: only one kind of voice was heard.'
+            : ' Not high: no customer discussions (Reddit or forums) were found.';
   const typeList = sourceTypes.length > 0 ? sourceTypes.join(', ') : 'none identified';
   return {
     metric: {
       status: 'scored',
       score,
       confidence,
-      confidenceReason: `${raw.counted} counted opinions, drawn from ${sources.size} thread${sources.size === 1 ? '' : 's'}, page${sources.size === 1 ? '' : 's'} or video${sources.size === 1 ? '' : 's'} on ${domains.size} website${domains.size === 1 ? '' : 's'}. Voices heard: ${typeList}.`,
+      confidenceReason: `${raw.counted} counted opinions from ${independent} independent source${independent === 1 ? '' : 's'}, ${discussions} from customer discussions. Voices heard: ${typeList}.${notHigh}`,
     },
     detail,
   };

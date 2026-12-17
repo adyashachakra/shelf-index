@@ -2,6 +2,7 @@ import 'server-only';
 import { differentBusinessItems, mixedByReaderReason, readablePages } from '../audit/evidence-builders';
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
+import { RIVALS_SEARCHED } from '../audit/brand-plan';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
 import { sourceTally, tallyText } from './sources';
@@ -91,6 +92,8 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment = notMeasured('Not searched: the audited brand was not recognised in this category.');
     } else if (meta.tier !== 'full') {
       sentiment = notMeasured('Skipped in this audit to stay inside the monthly research budget.');
+    } else if (competitorData?.plan && competitorData.names.indexOf(name) >= RIVALS_SEARCHED) {
+      sentiment = notMeasured(`Not searched: sentiment is searched for the first ${RIVALS_SEARCHED} rivals only, to stay inside the research budget. Visibility is measured for every rival.`);
     } else if (!competitorData || !competitorData.searchedNames.includes(name)) {
       sentiment = { status: 'insufficient', reason: 'The search for this competitor did not run or returned nothing usable.' };
     } else if (!competitorData.labeled || competitorData.labels.length === 0) {
@@ -102,6 +105,7 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sample = scored.detail.raw.counted;
     }
 
+    const choice = data.competitors?.plan?.chosen.find((c) => c.name === name);
     rows.push({
       name,
       isAuditedBrand: false,
@@ -110,6 +114,7 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment,
       sentimentSample: sample,
       contentCoverage: notMeasured('Competitor content coverage is not measured in V1.'),
+      ...(choice ? { relation: choice.relation, reason: choice.reason } : {}),
     });
   }
 
@@ -124,11 +129,19 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
     };
   }
 
+  const plan = data.competitors?.plan;
   const note =
     names.length === 0
       ? 'Gemini did not recommend other brands often enough to name competitors.'
-      : 'Competitors are the brands Gemini recommended most across the same questions. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors in V1, and nothing is estimated in its place.';
-  return { kind: 'competitors', rows, note };
+      : plan
+        ? `Rivals are chosen from ${meta.brand}'s competitive set: brands in the same tier with the same hero products (direct), then brands Gemini named for the brand-specific questions (indirect). Brands owned by the same parent company are flagged, not compared. Visibility uses the same formula over the same answers as ${meta.brand}; sentiment comes from one search each for the first ${RIVALS_SEARCHED}, a lighter sample than the audited brand received.`
+        : 'Competitors are the brands Gemini recommended most across the same questions. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors in V1, and nothing is estimated in its place.';
+  return {
+    kind: 'competitors',
+    rows,
+    note,
+    ...(plan ? { sisterBrands: plan.sisters, notChosen: plan.notChosen, ...(data.profile?.parentCompany ? { parentCompany: data.profile.parentCompany } : {}) } : {}),
+  };
 }
 
 function disconnectSection(data: JobData, core: Core): DisconnectSection {

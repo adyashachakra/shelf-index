@@ -85,7 +85,7 @@ const PROFILE_SCHEMA = obj({
   description: str('At most 80 words'),
   known_for: list(str()),
   products: list(str()),
-  price_positioning: oneOf(['budget', 'mid', 'premium', 'luxury', 'unknown']),
+  price_positioning: oneOf(['mass', 'masstige', 'premium', 'luxury', 'unknown']),
   official_domain: str('Domain only, for example brand.com. Empty string if unsure.'),
   strengths: list(str()),
   criticisms: list(str()),
@@ -94,6 +94,28 @@ const PROFILE_SCHEMA = obj({
       text: str('One specific, checkable factual statement about the brand'),
       type: oneOf(['product', 'availability', 'pricing', 'company', 'reputation', 'other']),
       polarity: oneOf(['positive', 'negative', 'neutral']),
+    }),
+  ),
+  hero_products: list(str('A product type or line, plural, as a shopper would say it')),
+  buyers: str('Who typically buys it, at most 20 words'),
+  channels: list(str('Where it sells, for example own stores, department stores, pharmacies, online')),
+  parent_company: str('Empty string if independent or unsure'),
+  sister_brands: list(str('Another brand owned by the same parent company')),
+  home_market: str('Country, or empty string if unsure'),
+  buying_situations: list(str('A moment or need that leads a shopper to this kind of product, in shopper words')),
+  direct_rivals: list(
+    obj({
+      name: str('Brand name only'),
+      tier: oneOf(['mass', 'masstige', 'premium', 'luxury', 'unknown']),
+      parent: str('Parent company, or empty string'),
+      hero_products: list(str()),
+    }),
+  ),
+  proposed_questions: list(
+    obj({
+      text: str('A question a shopper would type, at most 15 words, naming no brand'),
+      moment: oneOf(['discovery', 'comparison', 'ready_to_buy']),
+      why: str('Which part of this profile the question comes from, at most 12 words'),
     }),
   ),
 });
@@ -105,9 +127,14 @@ export function brandProfilePrompt(brand: string, categoryLabel: string): Genera
       'Describe a brand using only what you already know. Reply with JSON only.',
       'If you do not recognise this brand in this category, set "recognized" to false and leave every other field empty. Do not guess.',
       'Fields: "description" (at most 80 words, as you would tell a shopper), "known_for" (up to 5 short phrases), "products" (up to 8 product types or lines you believe it sells),',
-      '"price_positioning" (budget, mid, premium, luxury or unknown), "official_domain" (domain only, or empty string if unsure),',
+      '"price_positioning" (mass, masstige, premium, luxury or unknown), "official_domain" (domain only, or empty string if unsure),',
       '"strengths" (up to 4), "criticisms" (up to 4 common criticisms you are aware of),',
       '"claims" (up to 8 specific, checkable factual statements contained in your description: what it sells, prices, where it is sold, ownership, founding, notable products; each with a type and a polarity).',
+      '"hero_products" (up to 5 product types or lines it is best known for), "buyers" (who typically buys it), "channels" (up to 4 places it sells), "parent_company" and "sister_brands" (other brands the same parent owns, up to 8; empty if independent or unsure), "home_market" (its home country),',
+      '"buying_situations" (up to 4 moments or needs that lead a shopper to this kind of product, in shopper words, for example "a gift for a host"),',
+      '"direct_rivals" (up to 6 brands a shopper would weigh against it: the same price tier and the same hero products. Never a brand owned by the same parent. Each with its tier, parent and hero products),',
+      '"proposed_questions" (exactly 5 questions a real shopper might ask an AI assistant, where this brand would be a fitting answer). Each question must: name no brand at all (not this brand, its parent, its sister brands or any rival); fit this brand\'s price tier and product range (no budget questions for a premium brand, no luxury questions for a mass brand, nothing it does not sell); use plain shopper words, at most 15 words, ending with a question mark; ask something different from the others. Cover all three moments across the 5: "discovery" (finding options), "comparison" (weighing options or price) and "ready_to_buy" (choosing one, a gift, worth the money). "why" says which part of the profile the question comes from.',
+      'If you do not recognise the brand, leave all of these empty.',
     ].join('\n'),
     user: `Brand: ${JSON.stringify(brand)}\nCategory: ${JSON.stringify(categoryLabel)}\nA shopper asks: "What do you know about ${brand}?"`,
     schema: PROFILE_SCHEMA,
@@ -262,13 +289,20 @@ export interface SitePromptInput {
   questions: { id: string; text: string }[];
   concerns: { id: string; text: string }[];
   geminiProducts: string[];
+  /**
+   * Format 12: the questions a brand's own site should answer. When given, coverage is judged for these and the
+   * concerns, and QUESTIONS (the shopper questions) are used only for "question_relevance".
+   */
+  siteQuestions?: { id: string; text: string }[];
 }
 
 export function siteAnalysisPrompt(input: SitePromptInput): GenerateRequest<SiteAnalysisOutput> {
   // Every checklist id is spelled out. In one live audit all the shopper questions came back as
   // "not addressed", and afterwards it could not be told whether the model had judged them so
   // or had left them out of its answer.
-  const checklistIds = [...input.questions.map((q) => q.id), ...input.concerns.map((c) => c.id)];
+  const siteList = input.siteQuestions && input.siteQuestions.length > 0 ? input.siteQuestions : null;
+  const checklistIds = [...(siteList ?? input.questions).map((q) => q.id), ...input.concerns.map((c) => c.id)];
+  const coverageOf = siteList ? 'SITE_QUESTIONS and in CONCERNS' : 'QUESTIONS and in CONCERNS';
   return {
     label: 'site_analysis',
     system: [
@@ -280,7 +314,7 @@ export function siteAnalysisPrompt(input: SitePromptInput): GenerateRequest<Site
       '3. "signature_claim": the single shopper benefit or attribute the brand leans on most (at most 8 words, without the brand name), with page id and exact quote. Use empty strings if the pages do not show one.',
       '4. "question_relevance": one entry for every question id in QUESTIONS. Judge the KIND of product only. Price, positioning and prestige are judged elsewhere, so for a question about a price level (luxury, premium, affordable, budget) always answer "unclear". Otherwise: "in_range" if the brand sells something a shopper asking that question could buy. "out_of_range" ONLY if the product lines you listed, together with OTHER_KNOWN_PRODUCTS, show the brand sells nothing of that kind. Otherwise "unclear". Give a short reason.',
       '   For every "out_of_range" entry, also say whether a page EXPLICITLY states that the brand does not offer that kind of product (for example "We do not make knives"). If one does, set "exclusion_type" to "explicit_exclusion" and give that page id, the statement copied exactly (at most 25 words) as "quote", and as "category_term" the 1 to 4 words in the quote that name the kind of product. Otherwise set "exclusion_type" to "none" and use empty strings. A page that describes other products, or that does not mention the product, is NOT an explicit statement. Never infer one from something being absent. For "in_range" and "unclear" entries use "none" and empty strings.',
-      '5. "coverage": one entry for every id in QUESTIONS and in CONCERNS. "clear" if a page directly answers it for this brand, "partial" if a page touches it without a clear answer, "none" if these pages do not address it. For clear and partial give the page id and an exact quote; otherwise use empty strings. For a question about what dermatologists, doctors or other experts recommend, a page saying the brand worked with, developed or tested its products with experts is only \"partial\": a quote saying experts recommend or endorse this brand is also at most \"partial\", because it is the brand describing itself.',
+      `5. "coverage": one entry for every id in ${coverageOf}. "clear" if a page directly answers it for this brand, "partial" if a page touches it without a clear answer, "none" if these pages do not address it. For clear and partial give the page id and an exact quote; otherwise use empty strings. For a question about what dermatologists, doctors or other experts recommend, a page saying the brand worked with, developed or tested its products with experts is only "partial": a quote saying experts recommend or endorse this brand is also at most "partial", because it is the brand describing itself.`,
       '   Be strict about WHAT the quote is about. A statement about one product (for example a lotion) does not answer a question about another product (for example a cleanser), even from the same brand: for that, answer "none". Only a fact about the whole brand ("every formula is fragrance-free") answers a question about one product.',
       '   For every entry also fill in: "asks_about" (the product or category the item is about, or "any"), "quote_about" (the product or category the quote is about, or "brand-wide"), and "relation": "same_product" if the quote is about the product the item asks about, "brand_wide" if it states a fact about the whole brand, "related" if it is about a closely related product or point, "different" if it is about a different product, "unknown" if you cannot tell. Use empty strings and "unknown" for items answered "none".',
       `   The "coverage" list must have exactly ${checklistIds.length} entries, one for each of these ids and no others: ${checklistIds.join(', ')}. Use "none" for an item these pages do not address. Never leave an item out.`,
@@ -291,6 +325,7 @@ export function siteAnalysisPrompt(input: SitePromptInput): GenerateRequest<Site
       `Brand: ${JSON.stringify(input.brand)}`,
       `Category: ${JSON.stringify(input.categoryLabel)}`,
       block('QUESTIONS', input.questions),
+      ...(siteList ? [block('SITE_QUESTIONS', siteList)] : []),
       block('CONCERNS', input.concerns),
       block('OTHER_KNOWN_PRODUCTS', input.geminiProducts),
       block('EVIDENCE (site pages)', input.pages),

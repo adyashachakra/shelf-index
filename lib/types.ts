@@ -42,10 +42,20 @@ export type MetricOrSkipped = Metric | NotMeasuredMetric;
 
 // ---------- Gemini answers ----------
 
+/** Format 12: where in the shopping journey a brand-specific question sits. */
+export type QuestionMoment = 'discovery' | 'comparison' | 'ready_to_buy';
+
 export interface CategoryQuestion {
   id: string;
   intent: string;
   text: string;
+  /** Format 12. Generic (from the category bank) or brand-specific (built from the brand's profile). */
+  kind?: 'generic' | 'brand_specific';
+  /** Format 12. Why this question was chosen, in plain words. */
+  reason?: string;
+  /** Format 12. bank: the category bank; profile: proposed in Gemini's profile answer; template: built from the profile. */
+  origin?: 'bank' | 'profile' | 'template' | 'generated';
+  moment?: QuestionMoment;
 }
 
 export interface AnswerRecommendation {
@@ -69,6 +79,8 @@ export interface GeminiAnswer {
   alsoMentioned?: AnswerMention[];
   model?: string;
   askedAt?: string;
+  /** Format 12. Copied from the question. */
+  kind?: 'generic' | 'brand_specific';
 }
 
 export type Placement =
@@ -121,6 +133,27 @@ export interface BrandProfile {
   criticisms: string[];
   claims: { text: string; type: string; polarity: 'positive' | 'negative' | 'neutral' }[];
   model?: string;
+  // Format 12: what the brand-specific steps read. All from the same profile request; none is a fact the audit checked.
+  tier?: PriceTierName;
+  heroProducts?: string[];
+  buyers?: string;
+  channels?: string[];
+  parentCompany?: string;
+  sisterBrands?: string[];
+  homeMarket?: string;
+  buyingSituations?: string[];
+  directRivals?: RivalHint[];
+  proposedQuestions?: { text: string; moment: QuestionMoment; why?: string }[];
+}
+
+/** Format 12. The tier names of the fix brief; older profiles said budget and mid. */
+export type PriceTierName = 'mass' | 'masstige' | 'premium' | 'luxury' | 'unknown';
+
+export interface RivalHint {
+  name: string;
+  tier: PriceTierName;
+  parent: string;
+  heroProducts: string[];
 }
 
 // ---------- Evidence ----------
@@ -132,7 +165,9 @@ export type EvidenceKind =
   | 'youtube_comment'
   | 'site_page'
   | 'claim_source'
-  | 'competitor_source';
+  | 'competitor_source'
+  /** Format 12: a page found by the "best of" list search for the brand's hero product. */
+  | 'list_source';
 
 export interface EvidenceItem {
   id: string;
@@ -290,7 +325,8 @@ export interface PositioningStatement {
 
 export interface ChecklistItem {
   id: string;
-  source: 'category_question' | 'customer_concern';
+  /** site_question (format 12): a question a brand's own site should answer, from the category's list. */
+  source: 'category_question' | 'customer_concern' | 'site_question';
   text: string;
   level: CoverageLevel;
   url?: string;
@@ -444,6 +480,10 @@ export interface CompetitorRow {
   sentiment: MetricOrSkipped;
   sentimentSample: number;
   contentCoverage: NotMeasuredMetric;
+  /** Format 12. Direct: same tier and hero products. Indirect: named by Gemini for the brand-specific questions. */
+  relation?: 'direct' | 'indirect';
+  /** Format 12. One line on why this rival was chosen. */
+  reason?: string;
 }
 
 export interface CompetitorSection {
@@ -454,6 +494,11 @@ export interface CompetitorSection {
    * recommended, not verified competitors. Absent in reports saved before format 7 (read as "competitors").
    */
   kind?: 'competitors' | 'recommended_brands';
+  /** Format 12. Brands under the same parent company: flagged, never treated as rivals. */
+  sisterBrands?: string[];
+  parentCompany?: string;
+  /** Format 12. Brands Gemini named that were not chosen, with the reason. */
+  notChosen?: { name: string; reason: string }[];
 }
 
 // ---------- Synthesis ----------
@@ -516,6 +561,30 @@ export interface FixItem {
   evidenceIds: string[];
   /** How much evidence the recommendation rests on, counted in code. */
   evidenceBase: string;
+  // Format 12: the fields a strategist's plan states for each fix.
+  /** Which headline finding it answers. */
+  finding?: 'AI visibility' | 'Perception' | 'Content gap' | 'Competitors';
+  /** Which page or channel to change. */
+  where?: string;
+  /** What to track. */
+  metric?: string;
+  /** How the next audit would check it. */
+  nextAuditCheck?: string;
+}
+
+/** Format 12. Why Gemini may not name the brand: hypotheses, each resting on evidence from this audit. */
+export interface VisibilityDiagnosis {
+  reasons: { id: 'best_of_lists' | 'site_answers' | 'few_reviews' | 'question_fit'; text: string; evidenceIds: string[] }[];
+  /** The "best of" list search: the query, how many list pages were read, and how many named the brand. */
+  listCheck?: { query: string; pages: number; naming: number };
+}
+
+/** Format 12. How the 8 questions were chosen, and what was not asked. */
+export interface QuestionPlanSection {
+  notAsked: { text: string; reason: string }[];
+  rejected: { text: string; reason: string }[];
+  /** The market the audit assumes ("US English"). */
+  market: string;
 }
 
 // ---------- Methodology ----------
@@ -618,8 +687,8 @@ export interface IdentitySection {
 // ---------- The report ----------
 
 export interface Report {
-  /** 11 for new reports. Older reports are still read: every field added since is optional. */
-  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  /** 12 for new reports. Older reports are still read: every field added since is optional. */
+  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   id: string;
   /** True only for the bundled example with a fictional brand. */
   illustrative?: boolean;
@@ -645,6 +714,10 @@ export interface Report {
   betweenTheLines: BetweenLinesCheck[];
   fixes: FixItem[];
   fixesNote?: string;
+  /** Format 12. How the questions were chosen, and the market assumed. */
+  questionPlan?: QuestionPlanSection;
+  /** Format 12. Why Gemini may not name the brand (hypotheses). */
+  visibilityDiagnosis?: VisibilityDiagnosis;
   /** Every piece of evidence the report cites, keyed by id in the UI. */
   evidence: EvidenceItem[];
   methodology: Methodology;

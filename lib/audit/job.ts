@@ -50,10 +50,11 @@ export type StageId =
   | 'finalize';
 
 export const STAGE_ORDER: { id: StageId; label: (brand: string) => string }[] = [
-  { id: 'questions', label: () => 'Preparing the audit' },
   // The brand is identified BEFORE the eight shopper questions and the research stages, so an audit about a
-  // brand that cannot be identified in the selected category stops while it has spent almost nothing.
+  // brand that cannot be identified in the selected category stops while it has spent almost nothing. Since
+  // format 12 the profile also comes before the questions, because 5 of the 8 are built from it.
   { id: 'profile', label: (brand) => `Asking Gemini what it knows about ${brand}` },
+  { id: 'questions', label: () => 'Choosing the shopper questions for this brand' },
   { id: 'audience', label: () => 'Checking the brand, then finding customer discussions and independent reviews' },
   { id: 'ask', label: () => 'Asking Gemini 8 shopper questions, one at a time' },
   { id: 'youtube', label: () => 'Sampling YouTube videos and comments' },
@@ -212,6 +213,8 @@ export interface ClaimsData {
 
 export interface CompetitorsData {
   names: string[];
+  /** Format 12. Why each rival was chosen, the sister brands flagged, and the brands not chosen. */
+  plan?: { chosen: { name: string; relation: 'direct' | 'indirect'; reason: string }[]; sisters: string[]; notChosen: { name: string; reason: string }[] };
   searchedNames: string[];
   items: EvidenceItem[];
   labels: EvidenceLabel[];
@@ -241,6 +244,12 @@ export interface SynthesisData {
 /** Everything an audit has gathered so far. A missing key means that step has not run yet. */
 export interface JobData {
   questions?: CategoryQuestion[];
+  /** Format 12. Bank questions not asked and proposed questions that failed a check, each with its reason. */
+  questionPlan?: { notAsked: { text: string; reason: string }[]; rejected: { text: string; reason: string }[] };
+  /** Format 12. The questions a brand's own site should answer, from the category's list. */
+  siteQuestions?: { id: string; topic: string; text: string }[];
+  /** Format 12. The "best of" list search for the brand's hero product. */
+  lists?: { query: string; items: EvidenceItem[]; searched: boolean };
   answers?: GeminiAnswer[];
   /** null = Gemini's description could not be retrieved. */
   profile?: BrandProfile | null;

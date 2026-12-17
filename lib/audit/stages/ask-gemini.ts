@@ -19,7 +19,7 @@ export async function runAskGemini(ctx: StageContext): Promise<'done' | 'continu
       ctx.note('ask', `${answers.filter((a) => a.status === 'answered').length} of ${questions.length} questions answered`);
       return 'continue';
     }
-    const base = { id: `G${index + 1}`, questionId: question.id, question: question.text, intent: question.intent };
+    const base = { id: `G${index + 1}`, questionId: question.id, question: question.text, intent: question.intent, ...(question.kind ? { kind: question.kind } : {}) };
     const result = await ctx.gemini(askQuestionPrompt(question.text), `ask:${question.id}`);
     if (result === null) {
       // "After 3 attempts" is only true when the question used its attempts. A question the audit stopped asking

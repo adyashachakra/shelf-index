@@ -25,7 +25,8 @@ function positiveOrNull(name: string): number | null {
 }
 
 /** Tavily credits an audit may spend at each research depth. */
-export const TIER_CREDITS: Record<Tier, number> = { full: 9, reduced: 5, minimal: 3 };
+/** Full depth: 10 since format 12, for the "best of" list search (approved by Adyasha Chakra on 17 Dec 2026). */
+export const TIER_CREDITS: Record<Tier, number> = { full: 10, reduced: 5, minimal: 3 };
 export const TIER_ORDER: Tier[] = ['full', 'reduced', 'minimal'];
 
 export const QUESTIONS_PER_AUDIT = 8;

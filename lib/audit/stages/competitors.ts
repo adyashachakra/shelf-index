@@ -1,12 +1,14 @@
 import 'server-only';
 import { brandNotRecognised } from '../../evidence/identity';
-import { canonicalUrl, clip, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
+import { mentionsBrand } from '../../evidence/brand-match';
+import { canonicalUrl, clip, domainOf, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { rankCompetitors } from '../../scoring/competitors';
 import type { EvidenceLabel } from '../../types';
 import type { StageContext } from '../context';
 import { resultsToEvidence, sourceLabel } from '../evidence-builders';
 import type { CompetitorsData } from '../job';
 import { competitorLabelsPrompt } from '../prompts';
+import { bestOfQuery, planCompetitors, RIVALS_SEARCHED, tierOf } from '../brand-plan';
 
 /**
  * Stage 9: the top three competitors are the brands Gemini recommended most in the same answers,
@@ -15,8 +17,12 @@ import { competitorLabelsPrompt } from '../prompts';
  */
 export async function runCompetitors(ctx: StageContext): Promise<'done' | 'continue'> {
   const { meta, data } = ctx;
+  // Format 12: the brand's real competitive set from its profile and the brand-specific answers (no extra request).
+  // Without a usable profile, the older rule: the three brands Gemini recommended most.
+  const plan = data.competitors ? undefined : planCompetitors({ brand: meta.brand, profile: data.profile ?? null, questions: data.questions ?? [], answers: data.answers ?? [] });
   const state: CompetitorsData = data.competitors ?? {
-    names: rankCompetitors(data.answers ?? [], meta.brand).map((r) => r.name),
+    names: plan ? plan.chosen.map((c) => c.name) : rankCompetitors(data.answers ?? [], meta.brand).map((r) => r.name),
+    ...(plan ? { plan } : {}),
     searchedNames: [],
     items: [],
     labels: [],
@@ -39,7 +45,8 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
   }
 
   const seen = new Set(state.items.map((i) => canonicalUrl(i.url)));
-  for (const name of state.names) {
+  // Sentiment is searched for the first three rivals only (1 credit each, as before); any others show visibility only.
+  for (const name of state.names.slice(0, RIVALS_SEARCHED)) {
     const attemptKey = `competitor:${name}`;
     if (state.searchedNames.includes(name) || (meta.attempts[attemptKey] ?? 0) > 0) continue;
     if (ctx.timeLeft() < 14_000) return 'continue';
@@ -93,6 +100,37 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
     await ctx.save('competitors', state);
   }
 
+  // Format 12: the "best of" list search (1 credit, full depth only). Which pages show up when a shopper looks for the
+  // brand's hero product, and does the brand appear in them? Read for the AI visibility diagnosis, as a hypothesis.
+  if (!data.lists && meta.tier === 'full' && data.profile?.recognized) {
+    if (ctx.timeLeft() < 12_000) return 'continue';
+    const query = bestOfQuery(data.profile, meta.categoryNoun, tierOf(data.profile.tier ?? data.profile.pricePositioning));
+    const outcome = await ctx.search('Third-party "best of" lists for the hero product', 'open web, excluding social platforms and the brand site', {
+      query,
+      maxResults: 8,
+      excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'youtube.com', ...(data.site?.domain ? [data.site.domain] : [])],
+    });
+    const items = (outcome?.results ?? [])
+      .filter((r) => !data.site?.domain || domainOf(r.url) !== data.site.domain)
+      .slice(0, 8)
+      .map((r, i) => ({
+        id: `L${i + 1}`,
+        kind: 'list_source' as const,
+        url: r.url,
+        domain: domainOf(r.url),
+        title: clip(r.title, 200),
+        text: clip(r.rawContent ?? r.content, 4000),
+        sourceUrl: r.url,
+      }));
+    if (outcome) outcome.entry.kept = items.length;
+    await ctx.save('lists', { query, items, searched: outcome !== null });
+  }
+
   ctx.note('competitors', state.names.join(', '));
   return 'done';
+}
+
+/** True when a "best of" list page names the brand. */
+export function listNamesBrand(item: { title: string; text: string }, brand: string): boolean {
+  return mentionsBrand(`${item.title} ${item.text}`, brand);
 }
