@@ -209,8 +209,10 @@ describe('a whole audit (simulated services)', () => {
     assert.ok(report.evidence.some((e) => e.domain === 'skinjournal.example.net'));
     assert.equal(report.evidence.some((e) => isSocialDomain(e.domain)), false);
 
-    // E8: the disclosure is in the limitations. (M2 itself changed no format; M3 moved new reports to format 11.)
-    assert.ok(report.methodology.limitations.includes(MARKET_DISCLOSURE));
+    // E8: the market is disclosed in the limitations. Format 12 (Part 2, 17 Dec 2026) states the market it assumes,
+    // which replaces the earlier "no market was specified" line; older reports keep that line.
+    assert.ok(report.methodology.limitations.some((l) => l.startsWith('Market assumed: US English.')));
+    assert.ok(!report.methodology.limitations.includes(MARKET_DISCLOSURE));
     assert.equal(report.version, REPORT_FORMAT_VERSION);
   });
 

@@ -7,6 +7,7 @@ import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES
 import { buildAuditNotice } from './audit-notice';
 import { sourceTally, tallyText } from './sources';
 import { MARKET_DISCLOSURE } from './disclosures';
+import { marketLine } from './pages';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
@@ -780,7 +781,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
       },
       sitePages: core.contentGap.detail.pagesRead,
       unavailable: warnings,
-      limitations: LIMITATIONS,
+      // Format 12 states the market it assumes, so the older "no market was specified" line is replaced.
+      limitations: questionPlan ? LIMITATIONS.map((l) => (l === MARKET_DISCLOSURE ? marketLine({ questionPlan } as Report) : l)) : LIMITATIONS,
     },
     warnings,
     ...(auditNotice ? { auditNotice } : {}),

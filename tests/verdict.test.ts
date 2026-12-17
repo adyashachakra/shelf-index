@@ -19,14 +19,14 @@ function at(perception: number | null, visibility: number | null, appearances: n
 }
 
 test('the four situations, in plain words', () => {
-  assert.equal(executiveHeadline(at(86, 70, 5)), 'People like it. AI recommends it too.');
-  assert.equal(executiveHeadline(at(86, 0, 0)), "People like it. AI doesn't bring it up.");
-  assert.equal(executiveHeadline(at(40, 70, 5)), 'AI recommends it. People have doubts.');
-  assert.equal(executiveHeadline(at(40, 0, 0, 8)), "Few people talk about it, and AI doesn't either.");
+  assert.equal(executiveHeadline(at(86, 70, 5)), 'People like it. Gemini recommends it too.');
+  assert.equal(executiveHeadline(at(86, 0, 0)), "People like it. Gemini doesn't bring it up.");
+  assert.equal(executiveHeadline(at(40, 70, 5)), 'Gemini recommends it. People have doubts.');
+  assert.equal(executiveHeadline(at(40, 0, 0, 8)), "Few people talk about it, and Gemini doesn't either.");
 });
 
 test('it never says more than the numbers', () => {
-  assert.equal(executiveHeadline(at(86, 20, 2)), 'People like it. AI rarely brings it up.', 'named twice is not "doesn\'t"');
-  assert.equal(executiveHeadline(at(40, 0, 0, 40)), "People have doubts, and AI doesn't bring it up.", 'many opinions is not "few people"');
-  assert.equal(executiveHeadline(at(null, 0, 0)), 'Not enough evidence yet to compare people and AI');
+  assert.equal(executiveHeadline(at(86, 20, 2)), 'People like it. Gemini rarely brings it up.', 'named twice is not "doesn\'t"');
+  assert.equal(executiveHeadline(at(40, 0, 0, 40)), "People have doubts, and Gemini doesn't bring it up.", 'many opinions is not "few people"');
+  assert.equal(executiveHeadline(at(null, 0, 0)), 'Not enough evidence yet to compare people and Gemini');
 });
