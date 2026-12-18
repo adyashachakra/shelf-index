@@ -209,6 +209,33 @@ export interface QuestionPlan {
 }
 
 /** Why a candidate question cannot be asked, or null when it passes every check. */
+/**
+ * Words that place a question inside a category (Adyasha Chakra, 18 Dec 2026: brand-specific questions stay inside
+ * the brand's own categories; "a luxury housewarming gift for design lovers" drifted into home decor for a skincare
+ * brand). A question passes when it uses one of these, or a word from the profile's products. Matched as word starts.
+ */
+export const CATEGORY_WORDS: Partial<Record<CategoryId, string[]>> = {
+  skincare: ['skin', 'cleans', 'moisturi', 'serum', 'cream', 'lotion', 'balm', 'wash', 'soap', 'hand', 'body', 'face', 'facial', 'hair', 'shampoo', 'conditioner', 'fragrance', 'perfume', 'parfum', 'scent', 'cologne', 'sunscreen', 'spf', 'toner', 'mask', 'oil', 'exfoli', 'acne', 'wrinkle', 'beauty', 'grooming', 'shav', 'lip', 'eye', 'deodorant', 'routine'],
+  fashion: ['wear', 'cloth', 'outfit', 'dress', 'coat', 'jacket', 'shirt', 'knit', 'sweater', 'jumper', 'wardrobe', 'basics', 'jeans', 'trouser', 'pants', 'shoe', 'boot', 'bag', 'fashion', 'style', 'suit', 'tee', 't-shirt', 'denim', 'linen', 'wool', 'cashmere', 'skirt', 'blazer', 'workwear'],
+  homeware: ['home', 'decor', 'furniture', 'kitchen', 'bedding', 'sheet', 'towel', 'lamp', 'vase', 'rug', 'cushion', 'candle', 'table', 'chair', 'sofa', 'interior', 'room', 'bed', 'bath'],
+  cookware: ['pan', 'pot', 'cookware', 'skillet', 'knife', 'knives', 'oven', 'kitchen', 'cook', 'bak', 'wok', 'dutch'],
+  beverages: ['drink', 'coffee', 'tea', 'juice', 'soda', 'water', 'beer', 'wine', 'spirit', 'beverage', 'sparkling', 'cola', 'kombucha', 'smoothie'],
+};
+
+/** Null when the question is inside the brand's categories (or the category has no word list), else the reason. */
+export function categoryDrift(text: string, ctx: QuestionContext): string | null {
+  const words = CATEGORY_WORDS[ctx.categoryId];
+  if (!words) return null;
+  const p = ctx.profile;
+  const fromProfile = [...(p?.heroProducts ?? []), ...(p?.products ?? [])]
+    .flatMap((x) => x.toLowerCase().split(/[^a-z]+/))
+    .filter((w) => w.length >= 4)
+    .map((w) => w.replace(/(es|s)$/, ''));
+  const t = ` ${text.toLowerCase()}`;
+  const inside = [...words, ...ctx.categoryNoun.toLowerCase().split(/\s+/), ...fromProfile].some((w) => w && new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(t));
+  return inside ? null : "drifts outside the brand's own categories";
+}
+
 export function questionProblem(text: string, ctx: QuestionContext, tier: PriceTierName, accepted: string[]): string | null {
   if (mentionsBrand(text, ctx.brand)) return 'names the brand';
   const other = ctx.profile ? namesInProfile(ctx.profile).find((n) => mentionsBrand(text, n)) : undefined;
@@ -219,6 +246,8 @@ export function questionProblem(text: string, ctx: QuestionContext, tier: PriceT
   if (tierIssue) return tierIssue;
   const range = ctx.profile ? rangeConflict(text, ctx.profile, ctx.categoryId) : null;
   if (range) return range;
+  const drift = categoryDrift(text, ctx);
+  if (drift) return drift;
   if (accepted.some((a) => sameQuestion(a, text, ctx.categoryNoun))) return 'repeats another question';
   return null;
 }
@@ -379,9 +408,50 @@ export interface CompetitorPlan {
 }
 
 /** A rival whose tier Gemini did not give must be named in at least this many brand-specific answers to be chosen. */
-export const UNKNOWN_TIER_MIN_ANSWERS = 2;
+export const UNKNOWN_TIER_MIN_ANSWERS = 1;
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Brands owned by the large beauty and fashion groups (DOCUMENTED from public company information, December 2026;
+ * may go out of date). Gemini's profile can miss a sister brand (it left out La Roche-Posay for Aesop, both L'Oréal),
+ * so the sister brands are the profile's list joined with this one whenever the parent is one of these groups.
+ */
+export const KNOWN_GROUPS: Record<string, string[]> = {
+  "L'Oréal": ["L'Oréal Paris", 'Lancôme', "Kiehl's", 'La Roche-Posay', 'CeraVe', 'Vichy', 'SkinCeuticals', 'Garnier', 'Maybelline', 'NYX', 'Urban Decay', 'YSL Beauty', 'Giorgio Armani Beauty', 'Kérastase', 'Redken', 'Biotherm', 'Helena Rubinstein', 'IT Cosmetics', 'Youth to the People', 'Aesop', 'Mugler', 'Valentino Beauty', 'Prada Beauty', 'Takami', 'Medik8'],
+  'Estée Lauder': ['Estée Lauder', 'Clinique', 'MAC', 'Le Labo', 'Jo Malone London', 'Bobbi Brown', 'La Mer', 'Origins', 'Aveda', 'Tom Ford Beauty', 'Kilian Paris', 'Frédéric Malle', 'Too Faced', 'Smashbox', 'Dr.Jart+', 'The Ordinary', 'Bumble and bumble'],
+  Puig: ['Byredo', 'Charlotte Tilbury', "Penhaligon's", "L'Artisan Parfumeur", 'Carolina Herrera', 'Rabanne', 'Jean Paul Gaultier', 'Uriage', 'Dries Van Noten'],
+  Unilever: ['Dove', 'Vaseline', 'Tatcha', 'Dermalogica', "Paula's Choice", 'Hourglass', 'Murad', 'Living Proof', 'Kate Somerville'],
+  'Procter & Gamble': ['Olay', 'SK-II', 'First Aid Beauty', 'Native', 'Pantene'],
+  LVMH: ['Dior', 'Guerlain', 'Givenchy', 'Benefit', 'Fresh', 'Fenty Beauty', 'Acqua di Parma', 'Maison Francis Kurkdjian', 'Make Up For Ever'],
+  Shiseido: ['Shiseido', 'Clé de Peau Beauté', 'NARS', 'Drunk Elephant', 'Dr. Dennis Gross', 'Serge Lutens'],
+  Galderma: ['Cetaphil', 'Differin', 'Alastin', 'Restylane'],
+  Beiersdorf: ['Nivea', 'Eucerin', 'Aquaphor', 'La Prairie', 'Chantecaille'],
+  Kenvue: ['Neutrogena', 'Aveeno', 'Clean & Clear'],
+  'H&M Group': ['H&M', 'COS', 'Arket', '& Other Stories', 'Weekday', 'Monki'],
+  Inditex: ['Zara', 'Massimo Dutti', 'Pull&Bear', 'Bershka', 'Stradivarius', 'Oysho'],
+};
+
+const groupKey = (s: string) => norm(s.replace(/\b(groupe?|group|companies|company|inc|sa|plc|corporation|co)\b\.?/gi, ''));
+
+/** The parent's brands from KNOWN_GROUPS (matched loosely: "L'Oreal Groupe" is L'Oréal), or [] for any other parent. */
+export function knownGroupBrands(parent: string | undefined): string[] {
+  if (!parent) return [];
+  const key = groupKey(parent);
+  if (!key) return [];
+  const hit = Object.keys(KNOWN_GROUPS).find((g) => groupKey(g) === key || (key === 'pg' && g === 'Procter & Gamble') || (key === 'esteelaudercompanies' && g === 'Estée Lauder'));
+  return hit ? KNOWN_GROUPS[hit] : [];
+}
+
+/** The brand's sister brands: the profile's list joined with the known group list for its parent, without the brand. */
+export function sisterBrandsOf(brand: string, parent: string | undefined, listed: string[] = []): string[] {
+  const out: string[] = [];
+  for (const name of [...listed, ...knownGroupBrands(parent)]) {
+    const t = name.trim();
+    if (t && norm(t) !== norm(brand) && !out.some((x) => norm(x) === norm(t))) out.push(t);
+  }
+  return out;
+}
 
 /**
  * The brand's competitive set: the profile's direct rivals (same tier and hero products) first, then brands Gemini
@@ -392,7 +462,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
   const { brand, profile, questions, answers } = input;
   if (!profile || !profile.recognized || !(profile.directRivals?.length || questions.some((q) => q.kind === 'brand_specific'))) return null;
   const tier = tierOf(profile.tier ?? profile.pricePositioning);
-  const sisters = [...new Set((profile.sisterBrands ?? []).map((s) => s.trim()).filter(Boolean))];
+  const sisters = sisterBrandsOf(brand, profile.parentCompany, profile.sisterBrands ?? []);
   const isSister = (name: string) => sisters.some((s) => norm(s) === norm(name)) || (profile.parentCompany ? norm(profile.parentCompany) === norm(name) : false);
   const isSelf = (name: string) => norm(name) === norm(brand) || mentionsBrand(name, brand);
   const specificIds = new Set(questions.filter((q) => q.kind === 'brand_specific').map((q) => q.id));
@@ -473,7 +543,10 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
   const directCount = chosen.filter((c) => c.relation === 'direct').length;
   const shortfall =
     chosen.length < 3 ? `Only ${chosen.length} rival${chosen.length === 1 ? '' : 's'} could be chosen from ${brand}'s competitive set.` : directCount < MIN_DIRECT_RIVALS ? `Only ${directCount} direct rival${directCount === 1 ? '' : 's'} (same tier and hero products) could be chosen.` : undefined;
-  return { chosen, sisters, notChosen: notChosen.slice(0, 8), ...(shortfall ? { shortfall } : {}) };
+  // Sister brands shown: the profile's own list, plus any brand from the known group list that Gemini named here.
+  const listed = new Set((profile.sisterBrands ?? []).map(norm));
+  const shownSisters = sisters.filter((s) => listed.has(norm(s)) || named.has(norm(s)) || (profile.directRivals ?? []).some((r) => norm(r.name) === norm(s)));
+  return { chosen, sisters: shownSisters, notChosen: notChosen.slice(0, 8), ...(shortfall ? { shortfall } : {}) };
 }
 
 // ---------- sources ----------

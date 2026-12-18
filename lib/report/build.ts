@@ -5,7 +5,7 @@ import { QUESTION_BANK_VERSION } from '../audit/questions';
 import { AUDIT_MARKET, RIVALS_SEARCHED } from '../audit/brand-plan';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
-import { sourceTally, tallyText } from './sources';
+import { siteOf, sourceTally, tallyText } from './sources';
 import { MARKET_DISCLOSURE } from './disclosures';
 import { marketLine } from './pages';
 import { mostCommonCasing } from '../evidence/brand-match';
@@ -14,7 +14,7 @@ import { clip } from '../evidence/normalize';
 import { complaintPassagesFor } from '../evidence/themes';
 import { overallConfidence } from '../scoring/confidence';
 import { rankCompetitors, visibilityOverQuestions } from '../scoring/competitors';
-import { scorePerception } from '../scoring/perception';
+import { MIN_COUNTED_ITEMS, scorePerception } from '../scoring/perception';
 import { placementOf, verifiedRecommendations, MIN_COUNTED_QUESTIONS } from '../scoring/visibility';
 import type {
   BetweenLinesCheck,
@@ -105,6 +105,18 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       const scored = scorePerception(items, competitorData.labels);
       sentiment = scored.metric;
       sample = scored.detail.raw.counted;
+      // A rival with fewer counted opinions than the perception minimum is still placed, by the same formula, at low
+      // confidence and flagged "small sample" (Adyasha Chakra, 18 Dec 2026). With no counted opinion it stays
+      // unavailable, never 0.
+      const w = scored.detail.weighted;
+      if (sentiment.status !== 'scored' && sample > 0 && w.total > 0) {
+        sentiment = {
+          status: 'scored',
+          score: Math.round((100 * (w.positive + 0.5 * w.mixed)) / w.total),
+          confidence: 'low',
+          confidenceReason: `Small sample: ${sample} counted opinion${sample === 1 ? '' : 's'}, below the ${MIN_COUNTED_ITEMS} the audited brand needs. Same formula as the audited brand.`,
+        };
+      }
     }
 
     const choice = data.competitors?.plan?.chosen.find((c) => c.name === name);
@@ -456,7 +468,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
     const reviewSearch = searches.find((s) => s.purpose.startsWith('Independent reviews'));
     const audienceItems = data.audience?.items ?? [];
     const discussions = audienceItems.filter((i) => i.kind === 'discussion').length;
-    const reviewDomains = new Set(audienceItems.filter((i) => i.kind === 'review').map((i) => i.domain)).size;
+    const reviewDomains = new Set(audienceItems.filter((i) => i.kind === 'review').map((i) => siteOf(i.url || `https://${i.domain}/`))).size;
     const youtube = data.youtube;
     const families: { label: string; checked: boolean; present: boolean; text: string }[] = [
       {

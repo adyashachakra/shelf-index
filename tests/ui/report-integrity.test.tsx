@@ -32,6 +32,8 @@ import {
   competitiveHeadline,
   discoverability,
   executiveHeadline,
+  FREQUENCY_PHRASE,
+  geminiFrequency,
   findingsWithoutFix,
   HEADLINE_FINDINGS,
   mapReading,
@@ -39,6 +41,7 @@ import {
   opinionSplit,
   perceptualMap,
   rankedGaps,
+  reasonText,
   SENTIMENT_MID,
   SIMILAR_WITHIN,
   SMALL_SAMPLE,
@@ -190,7 +193,7 @@ for (const [name, report] of REPORTS) {
         const line = p11.match(new RegExp(`No fix for ([^.:]*\\b${word}\\b[^.:]*)(?: met this audit's rules: a fix must rest on at least two independent sources from this audit\\.|\\. \\S)`));
         assert.ok(line, `${finding}: no fix, and no specific reason on page 11`);
         if (finding === 'AI visibility' && report.visibilityDiagnosis?.reasons.length) {
-          for (const r of report.visibilityDiagnosis.reasons) assert.ok(p11.includes(r.text.replace(/'/g, '&#x27;')) || p11.includes(r.text), `the diagnosis reason "${r.text}" is given`);
+          for (const r of report.visibilityDiagnosis.reasons) { const t = reasonText(report, r); assert.ok(p11.includes(t.replace(/'/g, '&#x27;')) || p11.includes(t), `the diagnosis reason "${t}" is given`); }
         }
       }
     }
@@ -207,7 +210,7 @@ for (const [name, report] of REPORTS) {
         const label = /^content gap/i.test(line) && (/^(?:\d{1,3}|n\/a)$/.test(lines[i - 1] ?? '') || /^(?:\d{1,3}|n\/a)$/.test(lines[i + 1] ?? ''));
         if (!inline && !label) return;
         const near = lines.slice(Math.max(0, i - 2), i + 3).join(' ');
-        assert.match(near, /higher = worse/, `${where}: "${line}" without "higher = worse"`);
+        assert.match(near, /higher (=|is) worse/, `${where}: "${line}" without "higher = worse"`);
       });
     }
   });
@@ -265,7 +268,7 @@ for (const [name, report] of REPORTS) {
     const v = executiveHeadline(report);
     assert.match(
       v,
-      /^(People like it\. Gemini recommends it too\.|People like it\. Gemini (doesn't|rarely) brings? it up\.|Gemini recommends it\. People have doubts\.|Few people talk about it, and Gemini (doesn't either|rarely brings it up)\.|People have doubts, and Gemini (doesn't|rarely) brings? it up\.|Not enough evidence yet to compare people and Gemini)$/,
+      /^(People like it\. Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up)\.|Not enough evidence yet to compare people and Gemini)$/,
     );
     // Until other AIs are added, the verdict and the headlines name Gemini (her decision, 17 Dec 2026).
     assert.doesNotMatch(v, /\bAI\b/);
@@ -416,4 +419,54 @@ test('a diagnosis with 4 reasons shows 3 on page 10 and the 4th in the appendix'
   assert.ok(!p10.includes('a fourth possible reason'), 'the 4th reason is not on page 10');
   assert.match(p10, /1 more possible reason is listed in the evidence appendix/);
   assert.ok(html.includes('a fourth possible reason'), 'the 4th reason is in the appendix');
+});
+
+// Adyasha Chakra, 18 Dec 2026: the verdict, the page 4 headline and the page 7 headline must never disagree.
+for (const [name, report] of REPORTS) {
+  test(`${name}: the verdict, page 4 and page 7 agree on how often Gemini names the brand`, () => {
+    const f = geminiFrequency(report);
+    const html = pdfHtml(report);
+    const h = (n: number) => text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '');
+    const verdict = executiveHeadline(report);
+    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")), `verdict "${verdict}" uses the ${f} wording`);
+    if (f === 'never' || f === 'rarely') assert.doesNotMatch(h(4), /leads the recommendations/, `page 4 "${h(4)}" contradicts "${verdict}"`);
+    const v = report.visibility.detail;
+    const p7 = h(7);
+    const named = p7.match(/names .+? in (\d+) of (\d+) answers/);
+    if (named) assert.deepEqual([Number(named[1]), Number(named[2])], [v.appearances, v.counted], 'page 7 counts the same answers');
+    for (const [word, fs] of [['rarely', ['sometimes', 'often']], ['often', ['never', 'rarely']], ["doesn't", ['rarely', 'sometimes', 'often']]] as const) {
+      if (f && (fs as readonly string[]).includes(f)) for (const n of [2, 4, 7]) assert.ok(!new RegExp(`Gemini ${word}`).test(h(n)), `page ${n} says "${word}" but the verdict is ${f}`);
+    }
+  });
+}
+
+// Adyasha Chakra, 18 Dec 2026: the same buyer questions give the same count on pages 7, 8 and 10.
+for (const [name, report] of REPORTS) {
+  test(`${name}: pages 7, 8 and 10 give one count for the buyer questions`, () => {
+    const html = pdfHtml(report);
+    const counts = new Set<string>();
+    for (const n of [7, 8, 10]) {
+      const t = text(pageHtml(html, n));
+      for (const m of t.matchAll(/(?:answers? or touch(?:es)? on|answers \d+ and touches on) (\d+) of (\d+) (?:buyer )?questions/g)) counts.add(`of ${m[2]}`);
+      for (const m of t.matchAll(/touches on \d+ of (\d+) buyer questions/g)) counts.add(`of ${m[1]}`);
+    }
+    assert.ok(counts.size <= 1, `different totals: ${[...counts].join(', ')}`);
+  });
+
+  test(`${name}: page 8 shows no column that is the same on every row`, () => {
+    const p8 = pageHtml(pdfHtml(report), 8);
+    const rows = [...p8.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].slice(1).map((m) => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1])));
+    if (rows.length < 2) return;
+    for (let col = 1; col < rows[0].length - 1; col++) assert.ok(new Set(rows.map((r) => r[col])).size > 1, `page 8 column ${col + 1} repeats "${rows[0][col]}" on every row`);
+  });
+}
+
+// Adyasha Chakra, 18 Dec 2026: every sister brand the report names is flagged.
+test('a known sister brand named in the report is flagged on page 9, even if the stored list missed it', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  r.competitors.parentCompany = "L'Oréal";
+  r.competitors.sisterBrands = ['CeraVe'];
+  r.answers[0].recommendations!.push({ brand: 'La Roche-Posay', why: 'test' });
+  const p9 = text(pageHtml(pdfHtml(r), 9));
+  assert.match(p9, /Sister brands under L'Oréal, not rivals: CeraVe and La Roche-Posay/);
 });

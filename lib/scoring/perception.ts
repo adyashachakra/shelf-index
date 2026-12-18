@@ -21,7 +21,7 @@ import type {
   SampleCounts,
   SentimentCounts,
 } from '../types';
-import { tallyItems } from '../report/sources';
+import { siteOf, tallyItems } from '../report/sources';
 
 export const VOICE_WEIGHTS: Record<CountedVoice, number> = {
   customer: 1,
@@ -108,7 +108,7 @@ export function scorePerception(
     byVoice[voice] += 1;
     if (voice !== 'unclear') perVoice[voice][label.sentiment] += 1;
     sources.add(item.sourceUrl || item.url);
-    if (item.domain) domains.add(item.domain);
+    if (item.domain) domains.add(siteOf(`https://${item.domain}/`));
     countedItems.push(item);
   }
 

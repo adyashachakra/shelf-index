@@ -1,4 +1,4 @@
-import { listWords, SMALL_SAMPLE } from '@/lib/report/pages';
+import { listWords, sisterBrandsShown, SMALL_SAMPLE } from '@/lib/report/pages';
 import type { MetricOrSkipped, Report } from '@/lib/types';
 import { CompetitorChart } from './CompetitorChart';
 import { Section } from './parts';
@@ -128,12 +128,12 @@ export function CompetitorComparison({ report }: { report: Report }) {
           </p>
         </>
       )}
-      {report.competitors.sisterBrands?.length ? (
+      {sisterBrandsShown(report).length ? (
         <p className="ui mt-4 max-w-3xl text-[0.93rem]">
           <span className="font-semibold">
             Sister brands{report.competitors.parentCompany ? ` under ${report.competitors.parentCompany}` : ''}, not compared:{' '}
           </span>
-          {listWords(report.competitors.sisterBrands)}. They share a parent company with {report.brand}, so they are not treated as rivals.
+          {listWords(sisterBrandsShown(report))}. They share a parent company with {report.brand}, so they are not treated as rivals.
         </p>
       ) : null}
       {report.competitors.notChosen?.length ? (

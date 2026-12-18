@@ -15,6 +15,9 @@ import {
   findingsWithoutFix,
   HOW_CALCULATED,
   KIND_LABEL,
+  reasonText,
+  sisterBrandsShown,
+  isSisterRival,
   listWords,
   journeyHeadline,
   mapReading,
@@ -194,7 +197,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         </i>
         <i>
           <span className="cvlab">
-            People {metricText(report.perception.metric)} · Site gap {metricText(report.contentGap.metric)} ({HIGHER_WORSE})
+            People {metricText(report.perception.metric)} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
           </span>
         </i>
         <i>
@@ -548,6 +551,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const pc = new PageCites(c);
     const shown = gaps.slice(0, 9);
     const head = d.rows.length === 0 ? 'The site was not checked in this audit' : d.missing === 0 ? 'The site answers every buyer question checked' : `${d.missing} of ${d.rows.length} buyer questions not found on the ${report.contentGap.detail.pagesRead} site pages read`;
+    const showWhy = new Set(shown.map((g) => g.why)).size > 1;
+    const showRival = shown.some((g) => g.rival);
     pages.push(
       <Page
         n={7}
@@ -559,12 +564,14 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       >
         <p className="k">Product discoverability</p>
         <h2>{head}</h2>
+        {/* A column is shown only when it tells rows apart (Adyasha Chakra, 18 Dec 2026): one repeated reason, or a
+            column of dashes, adds nothing. */}
         <table className="t">
           <thead>
             <tr>
               <th>Buyer question</th>
-              <th>Why shoppers ask</th>
-              <th>Named first instead</th>
+              {showWhy ? <th>Why shoppers ask</th> : null}
+              {showRival ? <th>Named first instead</th> : null}
               <th>On the site</th>
             </tr>
           </thead>
@@ -572,8 +579,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             {shown.map((g) => (
               <tr key={g.item.id} className={g.state === 'missing' ? 'me' : g.state === 'uncertain' ? 'hatch' : ''}>
                 <td>{g.item.text}</td>
-                <td>{g.why}</td>
-                <td>{g.rival ?? (g.item.source === 'customer_concern' ? 'n/a' : '–')}</td>
+                {showWhy ? <td>{g.why}</td> : null}
+                {showRival ? <td>{g.rival ?? (g.item.source === 'customer_concern' ? 'n/a' : '–')}</td> : null}
                 <td className="nw">
                   {g.state === 'answered' ? 'Answered' : g.state === 'partial' ? 'Touched on' : g.state === 'missing' ? 'Not found' : 'Could not judge'}
                   {g.item.url && g.state !== 'missing' ? <Fn ns={[pc.page(g.item.url, `Brand page: ${g.item.url}`, g.item.quote)]} /> : null}
@@ -594,7 +601,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const rowOf = (name: string) => report.competitors.rows.find((r) => lc(r.name) === lc(name));
     const sampleOf = (name: string): number | null => rowOf(name)?.sentimentSample ?? null;
     const comp = report.competitors;
-    const sisters = comp.sisterBrands?.length ? ` Sister brands${comp.parentCompany ? ` under ${comp.parentCompany}` : ''}, not compared: ${listWords(comp.sisterBrands)}.` : '';
+    const sisterList = sisterBrandsShown(report);
+    const sisters = sisterList.length ? ` Sister brands${comp.parentCompany ? ` under ${comp.parentCompany}` : ''}, not rivals: ${listWords(sisterList)}.` : '';
     const notChosen = comp.notChosen?.length ? ` ${comp.notChosen.length} other brand${comp.notChosen.length === 1 ? '' : 's'} Gemini named ${comp.notChosen.length === 1 ? 'is' : 'are'} not compared; the reasons are in the appendix.` : '';
     pages.push(
       <Page n={8} report={report} cites={c} pc={pc} key="p9" note={`Two separate scores per brand, never combined. Rival sentiment rests on smaller samples; under ${SMALL_SAMPLE} opinions is marked small sample. Scores within 5 points are called similar.${sisters}${notChosen}`}>
@@ -616,6 +624,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               <tr key={p.name} className={p.audited ? 'me' : ''}>
                 <td>
                   {p.name}
+                  {!p.audited && isSisterRival(report, p.name) ? <span className="g fixfor">Sister brand: same parent company as {report.brand}</span> : null}
                   {!p.audited && rowOf(p.name)?.relation ? (
                     <span className="g fixfor">
                       {rowOf(p.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}
@@ -675,7 +684,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               hyp: true,
               // At most 3 reasons fit the sheet; any further reason is listed in the appendix.
               reasons: [
-                ...diag.reasons.slice(0, 3).map((r) => ({ text: r.text, ns: pc.many(r.evidenceIds, 2) })),
+                ...diag.reasons.slice(0, 3).map((r) => ({ text: reasonText(report, r), ns: pc.many(r.evidenceIds, 2) })),
                 ...(diag.reasons.length > 3 ? [{ text: `${diag.reasons.length - 3} more possible reason${diag.reasons.length - 3 === 1 ? ' is' : 's are'} listed in the evidence appendix.`, ns: [] as number[] }] : []),
               ],
             },
@@ -944,7 +953,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
   const moreReasons = report.visibilityDiagnosis?.reasons.slice(3) ?? [];
   if (moreReasons.length > 0) {
     appendix.push({ key: 'h-diag', heading: true, node: <p className="k">Why Gemini may not name it (hypothesis), continued from page 10</p> });
-    for (const r of moreReasons) appendix.push({ key: `diag-${r.id}`, node: <p className="apx-line">{r.text}</p> });
+    for (const r of moreReasons) appendix.push({ key: `diag-${r.id}`, node: <p className="apx-line">{reasonText(report, r)}</p> });
   }
   if (gaps.length > 9) {
     appendix.push({ key: 'h-gaps', heading: true, node: <p className="k">Buyer questions not shown on page 8</p> });

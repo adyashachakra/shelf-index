@@ -1,4 +1,4 @@
-import { KIND_LABEL, marketLine, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
+import { KIND_LABEL, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
 import { EvidenceRefs, Section, SourceLink } from './parts';
 
@@ -65,7 +65,7 @@ export function AiVisibility({ report }: { report: Report }) {
           <ul className="mt-2 list-disc space-y-2 pl-5">
             {report.visibilityDiagnosis.reasons.map((r) => (
               <li key={r.id}>
-                {r.text}
+                {reasonText(report, r)}
                 <EvidenceRefs ids={r.evidenceIds} report={report} />
               </li>
             ))}

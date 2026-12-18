@@ -327,7 +327,7 @@ export const EXAMPLE_REPORT: Report = {
   visibilityDiagnosis: {
     reasons: [
       { id: 'best_of_lists', text: `${BRAND} appears in 0 of the 4 "best of" pages found for 'best gentle cleanser for sensitive skin'. AI models learn from public pages like these, so few mentions there may be one reason Gemini names the brand less often; this audit cannot show whether it drew on them.`, evidenceIds: ['L1', 'L2', 'L3', 'L4'] },
-      { id: 'site_answers', text: "The brand's own pages answer or touch on 4 of 7 questions a shopper may ask. One possible reason Gemini names the brand less often is that its site leaves the other 3 unanswered.", evidenceIds: ['S1', 'S2', 'S3'] },
+      { id: 'site_answers', text: "The brand's own pages answer or touch on 5 of 9 questions a shopper may ask. One possible reason Gemini names the brand less often is that its site leaves the other 4 unanswered.", evidenceIds: ['S1', 'S2', 'S3'] },
       { id: 'few_reviews', text: `This audit found 8 independent customer or reviewer sources and 3 customer discussion threads about ${BRAND}. With little independent coverage, Gemini may have less to go on when it decides which brands to name.`, evidenceIds: ['D1', 'D2', 'D3', 'R1', 'C1'] },
     ],
     listCheck: { query: 'best gentle cleanser for sensitive skin', pages: 4, naming: 0 },

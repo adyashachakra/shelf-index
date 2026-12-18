@@ -107,10 +107,11 @@ test('diagnosis: the list reason needs a search that ran and read 3 or more page
   assert.ok(!visibilityDiagnosis(input({ lists: undefined }))?.reasons.some((r) => r.id === 'best_of_lists'));
 });
 
-test('diagnosis: site answers count only site questions that could be assessed, and cite site pages', () => {
+test('diagnosis: site answers count the same questions as pages 7 and 8, and cite site pages', () => {
   const site = visibilityDiagnosis(input())?.reasons.find((r) => r.id === 'site_answers');
-  // s1 clear and s3 partial answer or touch on 2; s2 does not; s4 had no verdict (left out); c1 is a concern.
-  assert.ok(site?.text.startsWith("The brand's own pages answer or touch on 2 of 3 questions a shopper may ask."));
+  // Every checklist question counts, as on pages 7 and 8 (18 Dec 2026): s1 clear and s3 partial answer or touch on 2
+  // of the 5 (s1, s2, s3, s4 and the customer concern c1).
+  assert.ok(site?.text.startsWith("The brand's own pages answer or touch on 2 of 5 questions a shopper may ask."), site?.text);
   assert.deepEqual(site?.evidenceIds.slice(0, 2), ['S2', 'S3'], 'the pages that answer come first');
   assert.ok(!visibilityDiagnosis(input({ contentGap: { status: 'insufficient', reason: 'x' } }))?.reasons.some((r) => r.id === 'site_answers'), 'not when the content gap is unscored');
   assert.ok(!visibilityDiagnosis(input({ checklist: [siteCheck('s1', 'clear'), siteCheck('s2', 'partial')] }))?.reasons.some((r) => r.id === 'site_answers'), 'not when every question is answered');
@@ -335,4 +336,15 @@ test('review: the list fix needs the brand missing on 2 or more sites and from m
 
 test('review: no diagnosis when visibility was not measured, because every reason assumes it is low', () => {
   assert.equal(visibilityDiagnosis(input({ visibility: { status: 'insufficient', reason: 'x' } as Metric })), null);
+});
+
+// Adyasha Chakra, 18 Dec 2026: a mirror site and the same article on two sites count once.
+test('mirror sites: the Independent and its brightsites mirror are one source; the same long title on two sites is one source', async () => {
+  const { tallyItems, siteOf } = await import('../lib/report/sources');
+  const page = (id: string, url: string, title: string) => ({ id, kind: 'review', url, domain: new URL(url).hostname, title, text: 'x', sourceUrl: url }) as EvidenceItem;
+  assert.equal(siteOf('https://indy-web-prod.brightsites.co.uk/life/aesop-review'), 'the-independent.com');
+  assert.equal(tallyItems([page('R1', 'https://www.the-independent.com/a', 'Short'), page('R2', 'https://indy-web-prod.brightsites.co.uk/b', 'Other')]).sources, 1, 'known mirror host');
+  const title = 'The best luxury hand washes we tested this year';
+  assert.equal(tallyItems([page('R1', 'https://a.example.com/x', title), page('R2', 'https://b.example.org/y', title)]).sources, 1, 'same article, two sites');
+  assert.equal(tallyItems([page('R1', 'https://a.example.com/x', 'Aesop review'), page('R2', 'https://b.example.org/y', 'Aesop review')]).sources, 2, 'a short title is not enough to call two pages one article');
 });

@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  categoryDrift,
+  sisterBrandsOf,
   BRAND_SPECIFIC_QUESTIONS,
   GENERIC_QUESTIONS,
   languageProblem,
@@ -385,7 +387,7 @@ test('simulated answers match the planned questions one to one', () => {
 });
 
 // Reviewer finding (17 Dec 2026): a drugstore brand named in a brand-specific answer must not reach a premium brand.
-test('Aesop: a drugstore brand named once in a brand-specific answer is not chosen; an unknown tier is never direct', () => {
+test('Aesop: a brand named once with an unknown tier is marked tier not checked, never direct', () => {
   const plan = planFor(AESOP);
   const answers = simulatedAnswers(AESOP, plan.questions);
   const specific = plan.questions.find((q) => q.kind === 'brand_specific');
@@ -395,7 +397,10 @@ test('Aesop: a drugstore brand named once in a brand-specific answer is not chos
   const profile = { ...AESOP.profile, directRivals: [...(AESOP.profile.directRivals ?? []), { name: 'Mystery Botanica', tier: 'unknown' as const, parent: '', heroProducts: ['Hand washes'] }] };
   const c = planCompetitors({ brand: AESOP.brand, profile, questions: plan.questions, answers });
   assert.ok(c);
-  assert.ok(!c.chosen.some((r) => r.name === 'Dove'), 'Dove (named once, tier unknown) is not chosen');
+  // Adyasha Chakra, 18 Dec 2026: a rival named in one brand-specific answer may be chosen even if its tier is unknown,
+  // marked "tier not checked" and never direct.
+  const dove = c.chosen.find((r) => r.name === 'Dove');
+  if (dove) assert.ok(dove.relation === 'indirect' && /tier not checked/.test(dove.reason), 'Dove, if chosen, is indirect and marked');
   const mystery = c.chosen.find((r) => r.name === 'Mystery Botanica');
   if (mystery) assert.equal(mystery.relation, 'indirect');
   assert.ok(c.chosen.filter((r) => /tier not checked/.test(r.reason)).every((r) => r.relation === 'indirect'));
@@ -408,4 +413,30 @@ test('shortfalls are stated, never hidden', () => {
   const c = planCompetitors({ brand: AESOP.brand, profile: thin, questions: plan.questions, answers: [] });
   assert.ok(c);
   assert.match(c.shortfall ?? '', /rival/);
+});
+
+// Adyasha Chakra, 18 Dec 2026.
+test('brand-specific questions stay inside the brand categories', () => {
+  const ctx = ctxFor(AESOP);
+  assert.equal(categoryDrift('What is a luxury housewarming gift for design lovers?', ctx), "drifts outside the brand's own categories");
+  assert.equal(categoryDrift('What are good luxury hand and body care gift sets?', ctx), null);
+  const profile = { ...AESOP.profile, proposedQuestions: [{ text: 'What is a luxury housewarming gift for design lovers?', moment: 'ready_to_buy' as const }] };
+  const plan = planQuestions(bankFor(AESOP), ctxFor(AESOP, profile));
+  assert.ok(plan.rejected.some((r) => /housewarming/.test(r.text) && /categories/.test(r.reason)));
+  for (const q of plan.questions.filter((x) => x.kind === 'brand_specific')) assert.equal(categoryDrift(q.text, ctxFor(AESOP)), null, q.text);
+});
+
+test('sister brands: every known brand of the parent is flagged, even when Gemini leaves one out', () => {
+  assert.ok(sisterBrandsOf('Aesop', "L'Oréal", ['CeraVe']).includes('La Roche-Posay'));
+  assert.ok(sisterBrandsOf('Aesop', "L'Oreal Groupe", []).includes('La Roche-Posay'), 'loose parent match');
+  assert.ok(!sisterBrandsOf('Aesop', "L'Oréal", []).includes('Aesop'), 'never the brand itself');
+  assert.deepEqual(sisterBrandsOf('Glowwell', 'Unknown Holdings', ['A']), ['A']);
+  const plan = planFor(AESOP);
+  const answers = simulatedAnswers(AESOP, plan.questions);
+  const q = plan.questions.find((x) => x.kind === 'brand_specific')!;
+  answers.find((a) => a.questionId === q.id)!.recommendations!.unshift({ brand: 'La Roche-Posay', why: 'simulated' });
+  const profile = { ...AESOP.profile, sisterBrands: ['CeraVe'] };
+  const c = planCompetitors({ brand: 'Aesop', profile, questions: plan.questions, answers })!;
+  assert.ok(!c.chosen.some((r) => r.name === 'La Roche-Posay'), 'La Roche-Posay is never a rival of Aesop');
+  assert.ok(c.sisters.includes('La Roche-Posay'), 'and it is flagged as a sister brand');
 });

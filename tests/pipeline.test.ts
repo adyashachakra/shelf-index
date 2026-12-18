@@ -321,7 +321,7 @@ test('AI visibility diagnosis: hypotheses worked out in code, each citing eviden
   assert.deepEqual(d.listCheck && [d.listCheck.pages, d.listCheck.naming], [4, 1]);
   const lists = d.reasons[0];
   assert.match(lists.text, /^Glowwell appears in 1 of the 4 "best of" pages found for 'best good-value oat cleansers \d{4}'\./);
-  assert.match(d.reasons[1].text, /answer or touch on 2 of 7 questions a shopper may ask/);
+  assert.match(d.reasons[1].text, /answer or touch on 3 of 11 questions a shopper may ask/);
   assert.match(d.reasons[2].text, /named Glowwell in 1 of 2 generic questions and 3 of 4 brand-specific questions/, "q3 is excluded and q8 was not answered, so neither is counted");
   // Each reason is a hypothesis: nothing is stated as a cause.
   for (const r of d.reasons) assert.match(r.text, /may|possible/);

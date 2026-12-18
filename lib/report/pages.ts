@@ -6,7 +6,7 @@
 // the order they are first used and resolved in the evidence appendix.
 
 import type { BetweenLinesCheck, CategoryQuestion, ChecklistItem, ClaimCheck, FixItem, Report, Theme } from '../types';
-import { visibilitySplit } from '../audit/brand-plan';
+import { sisterBrandsOf, visibilitySplit } from '../audit/brand-plan';
 import { MARKET_DISCLOSURE } from './disclosures';
 import { AUDIENCE_KINDS, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
 import { discoverability, opinionSplit, perceptualMap, shareOfVoice, type QuestionState } from './visuals';
@@ -210,19 +210,36 @@ export const FEW_OPINIONS = 15;
  * "few people talk about it" only when few opinions were counted. Until other AIs are added it names Gemini, never
  * "AI" (her decision, 17 Dec 2026).
  */
+/**
+ * How often Gemini names the brand, by the number of counted answers that name it (Adyasha Chakra, 18 Dec 2026):
+ * 0 "doesn't bring it up", 1 to 2 "rarely", 3 to 4 "sometimes", 5 or more "recommends it often". The verdict, the
+ * page 4 headline and the page 7 headline all read this one word, so they cannot disagree.
+ */
+export type GeminiFrequency = 'never' | 'rarely' | 'sometimes' | 'often';
+export function geminiFrequency(report: Report): GeminiFrequency | null {
+  const v = report.visibility.detail;
+  if (scoreOf(report.visibility.metric) === null || v.counted === 0) return null;
+  const n = v.appearances;
+  return n === 0 ? 'never' : n <= 2 ? 'rarely' : n <= 4 ? 'sometimes' : 'often';
+}
+export const FREQUENCY_PHRASE: Record<GeminiFrequency, string> = {
+  never: "doesn't bring it up",
+  rarely: 'rarely brings it up',
+  sometimes: 'sometimes brings it up',
+  often: 'recommends it often',
+};
+
 export function executiveHeadline(report: Report): string {
   const per = scoreOf(report.perception.metric);
-  const vis = scoreOf(report.visibility.metric);
-  if (per === null || vis === null) return 'Not enough evidence yet to compare people and Gemini';
-  const liked = per >= LIKED_FROM;
-  const recommended = vis >= RECOMMENDED_FROM;
-  const never = report.visibility.detail.appearances === 0;
-  const absent = never ? "doesn't bring it up" : 'rarely brings it up';
-  if (liked && recommended) return 'People like it. Gemini recommends it too.';
-  if (liked) return `People like it. Gemini ${absent}.`;
-  if (recommended) return 'Gemini recommends it. People have doubts.';
-  if (report.perception.detail.raw.counted < FEW_OPINIONS) return `Few people talk about it, and ${never ? "Gemini doesn't either" : 'Gemini rarely brings it up'}.`;
-  return `People have doubts, and Gemini ${absent}.`;
+  const f = geminiFrequency(report);
+  if (per === null || f === null) return 'Not enough evidence yet to compare people and Gemini';
+  const phrase = FREQUENCY_PHRASE[f];
+  if (per >= LIKED_FROM) return `People like it. Gemini ${phrase}.`;
+  if (report.perception.detail.raw.counted < FEW_OPINIONS) {
+    if (f === 'never') return "Few people talk about it, and Gemini doesn't either.";
+    return f === 'often' ? 'Few people talk about it, but Gemini recommends it often.' : `Few people talk about it, and Gemini ${phrase}.`;
+  }
+  return f === 'often' ? 'Gemini recommends it often. People have doubts.' : `People have doubts, and Gemini ${phrase}.`;
 }
 
 export type ClaimKind = 'people' | 'ai' | 'site' | 'people+ai' | 'none';
@@ -281,7 +298,7 @@ export function rankedGaps(report: Report): GapRow[] {
   const rows = discoverability(report).rows.map(({ item, state }) => ({
     item,
     state,
-    why: item.source === 'customer_concern' ? 'Raised by customers in the evidence' : `Shopper intent: ${intentOf(report, item.text)}`,
+    why: item.source === 'customer_concern' ? 'Raised by customers in the evidence' : item.source === 'site_question' ? 'A question a shopper may ask the brand' : `Shopper intent: ${intentOf(report, item.text)}`,
     rival: item.source === 'category_question' ? (firstByQuestion.get(lc(item.text)) ?? null) : null,
     named: item.geminiNamedBrand ?? null,
   }));
@@ -299,7 +316,10 @@ export function shareHeadline(report: Report): string {
   const top = rows.find((r) => !r.audited);
   if (!own || !top) return 'Who Gemini recommends';
   if (own.mentions === 0) return 'Rivals take every mention';
-  if (own.mentions >= top.mentions) return `${report.brand} leads the recommendations`;
+  // "Leads" only when Gemini names the brand at least sometimes, so page 4 never contradicts the verdict.
+  const f = geminiFrequency(report);
+  if (own.mentions >= top.mentions && (f === 'sometimes' || f === 'often')) return `${report.brand} leads the recommendations`;
+  if (own.mentions >= top.mentions) return `Gemini rarely brings up ${report.brand}, though no rival gets more mentions`;
   return `${top.brand} takes ${top.pct}% of mentions, ${report.brand} ${own.pct}%`;
 }
 
@@ -571,7 +591,7 @@ export function noFixReasons(report: Report): NoFixReason[] | null {
   const out: NoFixReason[] = [];
   const diag = report.visibilityDiagnosis?.reasons ?? [];
   if (uncovered.includes('AI visibility') && diag.length > 0) {
-    out.push({ findings: ['AI visibility'], text: 'No fix for AI visibility met this audit\'s rules. Why Gemini may not name it, as hypotheses to test:', hypotheses: diag.map((r) => ({ text: r.text, evidenceIds: r.evidenceIds })) });
+    out.push({ findings: ['AI visibility'], text: 'No fix for AI visibility met this audit\'s rules. Why Gemini may not name it, as hypotheses to test:', hypotheses: diag.map((r) => ({ text: reasonText(report, r), evidenceIds: r.evidenceIds })) });
   }
   const rest = uncovered.filter((f) => !(f === 'AI visibility' && diag.length > 0));
   if (rest.length > 0) {
@@ -727,3 +747,41 @@ export function suggestedOrder(report: Report) {
 }
 
 export { opinionSplit, perceptualMap, shareOfVoice, discoverability };
+
+/**
+ * A diagnosis reason as shown. The site-answers reason is restated from the same counts as pages 7 and 8, so a report
+ * saved before those counts were aligned (18 Dec 2026) still shows one number for the same questions.
+ */
+export function reasonText(report: Report, r: { id: string; text: string }): string {
+  if (r.id !== 'site_answers') return r.text;
+  const d = discoverability(report);
+  const n = d.answered + d.partial;
+  const total = d.rows.length;
+  return `The brand's own pages answer or touch on ${n} of ${total} questions a shopper may ask. One possible reason Gemini names the brand less often is that its site leaves the other ${total - n} unanswered.`;
+}
+
+/**
+ * The sister brands to flag: the stored list, plus any brand of the same parent (KNOWN_GROUPS) that this report
+ * names, as a rival, a brand not compared or in a Gemini answer. A rival row that is a sister brand is flagged too,
+ * so a report saved before the known-group list (18 Dec 2026) still shows La Roche-Posay as L'Oréal's, not a rival.
+ */
+export function sisterBrandsShown(report: Report): string[] {
+  const comp = report.competitors;
+  const parent = comp.parentCompany ?? report.brandProfile?.parentCompany;
+  const group = sisterBrandsOf(report.brand, parent, []);
+  const named = new Set(
+    [
+      ...comp.rows.map((r) => r.name),
+      ...(comp.notChosen ?? []).map((n) => n.name),
+      ...report.answers.flatMap((a) => [...(a.recommendations ?? []).map((x) => x.brand), ...(a.alsoMentioned ?? []).map((x) => x.brand)]),
+    ].map((n) => lc(n)),
+  );
+  const out = [...(comp.sisterBrands ?? [])];
+  for (const g of group) if (named.has(lc(g)) && !out.some((o) => lc(o) === lc(g))) out.push(g);
+  return out;
+}
+
+/** True when a compared rival is in fact a sister brand (same parent company). */
+export function isSisterRival(report: Report, name: string): boolean {
+  return sisterBrandsShown(report).some((s) => lc(s) === lc(name));
+}

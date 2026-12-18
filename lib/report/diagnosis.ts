@@ -9,7 +9,7 @@
 
 import { visibilitySplit } from '../audit/brand-plan';
 import { mentionsBrand } from '../evidence/brand-match';
-import { isLeftOut } from '../evidence/relevance';
+import { evidenceClass } from '../evidence/relevance';
 import type { CategoryQuestion, ChecklistItem, EvidenceItem, Metric, VisibilityDiagnosis, VisibilityRow } from '../types';
 import { AUDIENCE_KINDS, independentSourceKey, tallyItems } from './sources';
 
@@ -100,8 +100,10 @@ export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis 
 
   // 2. Questions a shopper may ask that the brand's own pages do not answer.
   if (input.contentGap.status === 'scored' && input.sitePages.length > 0) {
-    const assessed = input.checklist.filter((c) => c.source === 'site_question' && !isLeftOut(c));
-    const answered = assessed.filter((c) => c.level !== 'none');
+    // The same questions, counted the same way, as pages 7 and 8 (every checklist question, customer concerns
+    // included), so page 10 cannot give a different count (Adyasha Chakra, 18 Dec 2026).
+    const assessed = input.checklist.some((c) => c.source === 'site_question') ? input.checklist : [];
+    const answered = assessed.filter((c) => ['clear', 'touched_on'].includes(evidenceClass(c)));
     if (assessed.length > 0 && answered.length < assessed.length) {
       const answeredUrls = new Set(answered.map((c) => c.url).filter((u): u is string => !!u));
       const cited = input.sitePages.filter((p) => answeredUrls.has(p.url));
