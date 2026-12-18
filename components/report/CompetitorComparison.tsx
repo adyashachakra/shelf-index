@@ -1,3 +1,4 @@
+import { listWords, sisterBrandsShown, SMALL_SAMPLE } from '@/lib/report/pages';
 import type { MetricOrSkipped, Report } from '@/lib/types';
 import { CompetitorChart } from './CompetitorChart';
 import { Section } from './parts';
@@ -90,6 +91,12 @@ export function CompetitorComparison({ report }: { report: Report }) {
                     <td className="py-2.5 pr-4">
                       <span className={row.isAuditedBrand ? 'font-bold' : ''}>{row.name}</span>
                       {row.isAuditedBrand ? <span className="block text-ink-soft">Audited brand</span> : null}
+                      {!row.isAuditedBrand && row.relation ? (
+                        <span className="block text-ink-soft">
+                          {row.relation === 'direct' ? 'Direct rival' : 'Indirect rival'}
+                          {row.reason ? `. ${row.reason}` : ''}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2.5 pr-4">
                       <Cell metric={row.visibility} />
@@ -98,7 +105,10 @@ export function CompetitorComparison({ report }: { report: Report }) {
                     <td className="py-2.5 pr-4">
                       <Cell metric={row.sentiment} />
                       {row.sentiment.status === 'scored' ? (
-                        <span className="block text-ink-soft">{row.sentimentSample} counted opinions</span>
+                        <span className="block text-ink-soft">
+                          {`${row.sentimentSample} counted opinions`}
+                          {!row.isAuditedBrand && row.sentimentSample < SMALL_SAMPLE ? <span className="font-semibold text-ink">{', small sample'}</span> : null}
+                        </span>
                       ) : null}
                     </td>
                     <td className="py-2.5">
@@ -113,8 +123,31 @@ export function CompetitorComparison({ report }: { report: Report }) {
               </tbody>
             </table>
           </div>
+          <p className="ui mt-3 max-w-3xl text-[0.9rem] text-ink-soft">
+            Scores within 5 points of each other are read as similar, not ranked. A rival sentiment score resting on fewer than {SMALL_SAMPLE} counted opinions is marked small sample.
+          </p>
         </>
       )}
+      {sisterBrandsShown(report).length ? (
+        <p className="ui mt-4 max-w-3xl text-[0.93rem]">
+          <span className="font-semibold">
+            Sister brands{report.competitors.parentCompany ? ` under ${report.competitors.parentCompany}` : ''}, not compared:{' '}
+          </span>
+          {listWords(sisterBrandsShown(report))}. They share a parent company with {report.brand}, so they are not treated as rivals.
+        </p>
+      ) : null}
+      {report.competitors.notChosen?.length ? (
+        <div className="ui mt-4 max-w-3xl text-[0.93rem]">
+          <p className="font-semibold">Brands Gemini named that were not compared</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {report.competitors.notChosen.map((x) => (
+              <li key={x.name}>
+                {x.name}: <span className="text-ink-soft">{x.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </Section>
   );
 }

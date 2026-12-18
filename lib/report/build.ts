@@ -2,17 +2,19 @@ import 'server-only';
 import { differentBusinessItems, mixedByReaderReason, readablePages } from '../audit/evidence-builders';
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
+import { AUDIT_MARKET, RIVALS_SEARCHED } from '../audit/brand-plan';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
-import { sourceTally, tallyText } from './sources';
+import { siteOf, sourceTally, tallyText } from './sources';
 import { MARKET_DISCLOSURE } from './disclosures';
+import { marketLine } from './pages';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
 import { complaintPassagesFor } from '../evidence/themes';
 import { overallConfidence } from '../scoring/confidence';
 import { rankCompetitors, visibilityOverQuestions } from '../scoring/competitors';
-import { scorePerception } from '../scoring/perception';
+import { MIN_COUNTED_ITEMS, scorePerception } from '../scoring/perception';
 import { placementOf, verifiedRecommendations, MIN_COUNTED_QUESTIONS } from '../scoring/visibility';
 import type {
   BetweenLinesCheck,
@@ -28,7 +30,8 @@ import type {
   SetAsideEvidence,
 } from '../types';
 import { computeCore, type Core } from './core';
-import { buildEvidenceIndex, describePlacement, siteStatements, type EvidenceIndex } from './digest';
+import { buildEvidenceIndex, describePlacement, diagnosisFor, siteStatements, type EvidenceIndex } from './digest';
+import { fewFixesNote, MIN_FIXES } from './diagnosis';
 
 // Assembles the final report. Everything numeric here is arithmetic; everything interpretive
 // was written by Gemini earlier and has already had its evidence ids and quotes checked.
@@ -91,6 +94,8 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment = notMeasured('Not searched: the audited brand was not recognised in this category.');
     } else if (meta.tier !== 'full') {
       sentiment = notMeasured('Skipped in this audit to stay inside the monthly research budget.');
+    } else if (competitorData?.plan && competitorData.names.indexOf(name) >= RIVALS_SEARCHED) {
+      sentiment = notMeasured(`Not searched: sentiment is searched for the first ${RIVALS_SEARCHED} rivals only, to stay inside the research budget. Visibility is measured for every rival.`);
     } else if (!competitorData || !competitorData.searchedNames.includes(name)) {
       sentiment = { status: 'insufficient', reason: 'The search for this competitor did not run or returned nothing usable.' };
     } else if (!competitorData.labeled || competitorData.labels.length === 0) {
@@ -100,8 +105,21 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       const scored = scorePerception(items, competitorData.labels);
       sentiment = scored.metric;
       sample = scored.detail.raw.counted;
+      // A rival with fewer counted opinions than the perception minimum is still placed, by the same formula, at low
+      // confidence and flagged "small sample" (Adyasha Chakra, 18 Dec 2026). With no counted opinion it stays
+      // unavailable, never 0.
+      const w = scored.detail.weighted;
+      if (sentiment.status !== 'scored' && sample > 0 && w.total > 0) {
+        sentiment = {
+          status: 'scored',
+          score: Math.round((100 * (w.positive + 0.5 * w.mixed)) / w.total),
+          confidence: 'low',
+          confidenceReason: `Small sample: ${sample} counted opinion${sample === 1 ? '' : 's'}, below the ${MIN_COUNTED_ITEMS} the audited brand needs. Same formula as the audited brand.`,
+        };
+      }
     }
 
+    const choice = data.competitors?.plan?.chosen.find((c) => c.name === name);
     rows.push({
       name,
       isAuditedBrand: false,
@@ -110,6 +128,7 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment,
       sentimentSample: sample,
       contentCoverage: notMeasured('Competitor content coverage is not measured in V1.'),
+      ...(choice ? { relation: choice.relation, reason: choice.reason } : {}),
     });
   }
 
@@ -124,11 +143,19 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
     };
   }
 
+  const plan = data.competitors?.plan;
   const note =
     names.length === 0
       ? 'Gemini did not recommend other brands often enough to name competitors.'
-      : 'Competitors are the brands Gemini recommended most across the same questions. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors in V1, and nothing is estimated in its place.';
-  return { kind: 'competitors', rows, note };
+      : plan
+        ? `Rivals are chosen from ${meta.brand}'s competitive set: brands in the same tier with the same hero products (direct), then brands Gemini named for the brand-specific questions (indirect). Brands owned by the same parent company are flagged, not compared. Visibility uses the same formula over the same answers as ${meta.brand}; sentiment comes from one search each for the first ${RIVALS_SEARCHED}, a lighter sample than the audited brand received.`
+        : 'Competitors are the brands Gemini recommended most across the same questions. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors in V1, and nothing is estimated in its place.';
+  return {
+    kind: 'competitors',
+    rows,
+    note,
+    ...(plan ? { sisterBrands: plan.sisters, notChosen: plan.notChosen, ...(data.profile?.parentCompany ? { parentCompany: data.profile.parentCompany } : {}) } : {}),
+  };
 }
 
 function disconnectSection(data: JobData, core: Core): DisconnectSection {
@@ -441,7 +468,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
     const reviewSearch = searches.find((s) => s.purpose.startsWith('Independent reviews'));
     const audienceItems = data.audience?.items ?? [];
     const discussions = audienceItems.filter((i) => i.kind === 'discussion').length;
-    const reviewDomains = new Set(audienceItems.filter((i) => i.kind === 'review').map((i) => i.domain)).size;
+    const reviewDomains = new Set(audienceItems.filter((i) => i.kind === 'review').map((i) => siteOf(i.url || `https://${i.domain}/`))).size;
     const youtube = data.youtube;
     const families: { label: string; checked: boolean; present: boolean; text: string }[] = [
       {
@@ -639,6 +666,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   if (brandNotRecognised(data.identity) && (!synthesis || !synthesis.fixesAvailable)) {
     fixesNote = 'No recommendations were made: the brand was not recognised in this category and there was not enough verified evidence about it to rest any on.';
   } else if (!synthesis || !synthesis.fixesAvailable) fixesNote = 'Recommendations could not be generated for this audit.';
+  // Format 12: a fix must rest on two or more independent sources (lib/audit/stages/synthesis.ts). Nothing is padded.
+  else if (fixes.length < MIN_FIXES) fixesNote = fewFixesNote(fixes.length);
   else if (fixes.length < 5) {
     fixesNote = `Only ${fixes.length} recommendation${fixes.length === 1 ? '' : 's'} passed this audit's rules, so only ${fixes.length === 1 ? 'that one is' : 'those are'} shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.`;
   }
@@ -651,6 +680,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   for (const d of synthesis?.disagreements ?? []) [...d.audienceEvidenceIds, ...d.geminiEvidenceIds].forEach((id) => cited.add(id));
   for (const check of checks) check.evidence.forEach((e) => cited.add(e.id));
   for (const fix of fixes) fix.evidenceIds.forEach((id) => cited.add(id));
+  const visibilityDiagnosis = diagnosisFor(meta, data, core);
+  for (const reason of visibilityDiagnosis?.reasons ?? []) reason.evidenceIds.forEach((id) => cited.add(id));
 
   const evidence: EvidenceItem[] = [];
   for (const item of core.items) {
@@ -670,6 +701,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     });
   }
   for (const source of data.claims?.sources ?? []) evidence.push({ ...source, text: clip(source.text, 320) });
+  // Format 12: the "best of" list pages, read for the AI visibility diagnosis.
+  for (const item of data.lists?.items ?? []) evidence.push({ ...item, text: clip(item.text, 320) });
 
   if (fixes.length > 0 && brandNotRecognised(data.identity)) {
     fixesNote = `${fixesNote ? `${fixesNote} ` : ''}Because Gemini did not recognise the brand in this category, these recommendations rest only on audience and website evidence checked as being about the brand. None draws on the brands Gemini recommended.`;
@@ -684,6 +717,12 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     const reason = mixedIds.has(item.id) ? mixedByReaderReason(meta.brand) : 'Read and judged to be about a different business that has a similar name.';
     addSetAside(setAside, { title: clip(item.title, 120), url: item.sourceUrl || item.url, domain: item.domain, reason });
   }
+
+  // Format 12: how the questions were chosen (and the market assumed), and the AI visibility diagnosis, worked out in code.
+  const questionPlan =
+    data.questionPlan || (data.questions ?? []).some((q) => q.kind === 'brand_specific')
+      ? { notAsked: data.questionPlan?.notAsked ?? [], rejected: data.questionPlan?.rejected ?? [], market: AUDIT_MARKET }
+      : undefined;
 
   const youtube = data.youtube;
   const visibilityDetail = core.visibility.detail;
@@ -725,6 +764,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
     betweenTheLines: checks,
     fixes,
     fixesNote,
+    ...(questionPlan ? { questionPlan } : {}),
+    ...(visibilityDiagnosis ? { visibilityDiagnosis } : {}),
     evidence,
     methodology: {
       auditedAt: new Date().toISOString(),
@@ -752,7 +793,8 @@ export function buildReport(job: JobMeta, data: JobData): Report {
       },
       sitePages: core.contentGap.detail.pagesRead,
       unavailable: warnings,
-      limitations: LIMITATIONS,
+      // Format 12 states the market it assumes, so the older "no market was specified" line is replaced.
+      limitations: questionPlan ? LIMITATIONS.map((l) => (l === MARKET_DISCLOSURE ? marketLine({ questionPlan } as Report) : l)) : LIMITATIONS,
     },
     warnings,
     ...(auditNotice ? { auditNotice } : {}),

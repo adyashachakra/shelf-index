@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  answersOf,
   audienceHeadline,
   Cites,
   competitiveHeadline,
@@ -10,16 +11,28 @@ import {
   fixEvidence,
   entryRows,
   executiveHeadline,
-  findingsOfFix,
+  findingWord,
   findingsWithoutFix,
+  HOW_CALCULATED,
+  KIND_LABEL,
+  reasonText,
+  sisterBrandsShown,
+  isSisterRival,
+  listWords,
   journeyHeadline,
   mapReading,
+  noFixReasons,
+  NOT_COMPARABLE,
   opinionSources,
   opinionSplit,
   owns,
   patternStatement,
   PAGE_TITLES,
   perceptualMap,
+  proofLine,
+  rejectedReason,
+  sentenceCase,
+  questionKinds,
   rankedGaps,
   restateCounts,
   restsOn,
@@ -27,6 +40,9 @@ import {
   shareHeadline,
   shareOfVoice,
   shownThemes,
+  SMALL_SAMPLE,
+  splitSentence,
+  statementPhrase,
   suggestedOrder,
   tallyFor,
   trustSignals,
@@ -135,13 +151,6 @@ function Sbox({ cap, n, sub, zero }: { cap: string; n: string; sub: string; zero
   );
 }
 
-/** A headline finding in running text: "perception", but "AI visibility" keeps its capitals. */
-const findingWord = (f: string) => (f.startsWith('AI') ? f : lc(f));
-
-function listWords(xs: string[]): string {
-  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
-}
-
 function metricText(m: Metric): string {
   return m.status === 'scored' ? String(m.score) : 'n/a';
 }
@@ -184,11 +193,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       {/* The three lenses of the audit: the verdict in front, the three scores on the cards behind. */}
       <div className="cvstack">
         <i>
-          <span className="cvlab">AI {own ? `${own.pct}%` : 'n/a'}</span>
+          <span className="cvlab">Gemini {own ? `${own.pct}%` : 'n/a'}</span>
         </i>
         <i>
           <span className="cvlab">
-            People {metricText(report.perception.metric)} · Site gap {metricText(report.contentGap.metric)} ({HIGHER_WORSE})
+            People {metricText(report.perception.metric)} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
           </span>
         </i>
         <i>
@@ -200,7 +209,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         <h1>{report.brand}</h1>
         <div className="cvn">
           <span>
-            <b>{own ? `${own.pct}%` : 'n/a'}</b>share of voice in AI answers
+            <b>{own ? `${own.pct}%` : 'n/a'}</b>share of voice in Gemini answers
           </span>
           <span>
             <b>{metricText(report.perception.metric)}</b>perception
@@ -241,7 +250,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
           <span className="g">{parts.at(-1)?.text}</span>
         </p>
         <div className="g3">
-          <Sbox cap="AI share of voice" n={own ? `${own.pct}%` : 'n/a'} sub={`of ${sov.total} brand mentions`} zero={own?.mentions === 0} />
+          <Sbox cap="Gemini share of voice" n={own ? `${own.pct}%` : 'n/a'} sub={`of ${sov.total} brand mentions`} zero={own?.mentions === 0} />
           <Sbox cap="Perception" n={per === null ? 'n/a' : String(per)} sub={report.perception.metric.status === 'scored' ? `of 100, ${report.perception.metric.confidence} confidence` : 'insufficient data'} />
           <Sbox cap="Content gap" n={gap === null ? 'n/a' : String(gap)} sub={`severity, ${HIGHER_WORSE}; ${d.rows.length} buyer questions`} />
         </div>
@@ -277,13 +286,15 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
   /* 3 Brand at a glance */
   {
     const firstFor = ownFirst[0]?.intent;
+    // One row for AI visibility: how often Gemini named the brand and how often first (the separate "category demand"
+    // row repeated the same count, Adyasha Chakra, 17 Dec 2026).
+    const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}`;
     const rows: [string, string, string][] = [
-      ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstFor ? `; first for "${firstFor}"` : ''}`, 'Live, Gemini only'],
-      ['Category demand', `Named first in ${ownFirst.length} of ${counted.length} buying situations`, 'Live'],
+      ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstPart}`, 'Live, Gemini only'],
       ['People', per === null ? 'Too few opinions for a score' : `${per} perception; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
-      ['Proof', t.claims.total ? `${t.claims.supported} of ${t.claims.total} of Gemini's statements supported, ${t.claims.contradicted} contradicted${t.discussions === 0 ? '; Reddit silent' : ''}` : 'No statements checked', 'Live'],
+      ['Proof', `${proofLine(report)}${t.discussions === 0 ? ' Reddit silent.' : ''}`, 'Live'],
       ['Product pages', d.rows.length ? `${d.missing} of ${d.rows.length} buyer questions unanswered; content gap ${gap === null ? 'n/a' : gap}, ${HIGHER_WORSE}` : 'Site not checked', 'Live'],
-      ['Rivals', lc(competitiveHeadline(report)).replace(/^./, (x) => x.toUpperCase()), 'Live'],
+      ['Rivals', competitiveHeadline(report), 'Live'],
       ['Search and SEO', 'Not checked', 'Planned'],
       ['History', 'First audit in this report', 'Planned'],
     ];
@@ -324,7 +335,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         cites={c}
         pc={pc}
         key="p4"
-        note={`${sov.total} mentions across ${sov.counted} counted Gemini answers. A mention is a brand Gemini recommends in an answer; brands it names without recommending, including any it warns against, are not counted${v.excluded ? `; ${v.excluded} question${v.excluded === 1 ? '' : 's'} excluded as outside the brand's range` : ''}. ${report.visibility.metric.status === 'scored' ? `Visibility ${report.visibility.metric.score}, ${report.visibility.metric.confidence} confidence.` : ''}`}
+        note={`${sov.total} mentions across ${sov.counted} counted Gemini answers. A mention is a brand Gemini recommends in an answer; brands it names without recommending, including any it warns against, are not counted${v.excluded ? `; ${v.excluded} question${v.excluded === 1 ? '' : 's'} excluded as outside the brand's range` : ''}. ${report.visibility.metric.status === 'scored' ? `Visibility ${report.visibility.metric.score}, ${report.visibility.metric.confidence} confidence.` : ''}${splitSentence(report) ? ` ${splitSentence(report)} ${NOT_COMPARABLE}` : ''}`}
       >
         <p className="k">AI visibility and share of voice</p>
         <h2>{shareHeadline(report)}</h2>
@@ -335,7 +346,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               <th>Brand</th>
               <th>Mentions</th>
               <th>Share</th>
-              <th>Answers naming it</th>
+              <th>Answers recommending it</th>
             </tr>
           </thead>
           <tbody>
@@ -468,7 +479,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
           <tbody>
             <tr className={v.appearances === 0 ? 'bad' : ''}>
               <td>Discover</td>
-              <td>Asks AI an everyday question</td>
+              <td>Asks Gemini an everyday question</td>
               <td>
                 Named in {v.appearances} of {v.counted} answers
               </td>
@@ -540,6 +551,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const pc = new PageCites(c);
     const shown = gaps.slice(0, 9);
     const head = d.rows.length === 0 ? 'The site was not checked in this audit' : d.missing === 0 ? 'The site answers every buyer question checked' : `${d.missing} of ${d.rows.length} buyer questions not found on the ${report.contentGap.detail.pagesRead} site pages read`;
+    const showWhy = new Set(shown.map((g) => g.why)).size > 1;
+    const showRival = shown.some((g) => g.rival);
     pages.push(
       <Page
         n={7}
@@ -551,12 +564,14 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       >
         <p className="k">Product discoverability</p>
         <h2>{head}</h2>
+        {/* A column is shown only when it tells rows apart (Adyasha Chakra, 18 Dec 2026): one repeated reason, or a
+            column of dashes, adds nothing. */}
         <table className="t">
           <thead>
             <tr>
               <th>Buyer question</th>
-              <th>Why shoppers ask</th>
-              <th>Named first instead</th>
+              {showWhy ? <th>Why shoppers ask</th> : null}
+              {showRival ? <th>Named first instead</th> : null}
               <th>On the site</th>
             </tr>
           </thead>
@@ -564,8 +579,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             {shown.map((g) => (
               <tr key={g.item.id} className={g.state === 'missing' ? 'me' : g.state === 'uncertain' ? 'hatch' : ''}>
                 <td>{g.item.text}</td>
-                <td>{g.why}</td>
-                <td>{g.rival ?? (g.item.source === 'customer_concern' ? 'n/a' : '–')}</td>
+                {showWhy ? <td>{g.why}</td> : null}
+                {showRival ? <td>{g.rival ?? (g.item.source === 'customer_concern' ? 'n/a' : '–')}</td> : null}
                 <td className="nw">
                   {g.state === 'answered' ? 'Answered' : g.state === 'partial' ? 'Touched on' : g.state === 'missing' ? 'Not found' : 'Could not judge'}
                   {g.item.url && g.state !== 'missing' ? <Fn ns={[pc.page(g.item.url, `Brand page: ${g.item.url}`, g.item.quote)]} /> : null}
@@ -583,9 +598,14 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const pc = new PageCites(c);
     for (const p of map.points) pc.many(p.evidenceIds, 1);
     // How many counted opinions each sentiment score rests on, so a small rival sample is visible beside its score.
-    const sampleOf = (name: string): number | null => report.competitors.rows.find((r) => lc(r.name) === lc(name))?.sentimentSample ?? null;
+    const rowOf = (name: string) => report.competitors.rows.find((r) => lc(r.name) === lc(name));
+    const sampleOf = (name: string): number | null => rowOf(name)?.sentimentSample ?? null;
+    const comp = report.competitors;
+    const sisterList = sisterBrandsShown(report);
+    const sisters = sisterList.length ? ` Sister brands${comp.parentCompany ? ` under ${comp.parentCompany}` : ''}, not rivals: ${listWords(sisterList)}.` : '';
+    const notChosen = comp.notChosen?.length ? ` ${comp.notChosen.length} other brand${comp.notChosen.length === 1 ? '' : 's'} Gemini named ${comp.notChosen.length === 1 ? 'is' : 'are'} not compared; the reasons are in the appendix.` : '';
     pages.push(
-      <Page n={8} report={report} cites={c} pc={pc} key="p9" note="Two separate scores per brand, never combined. Rival sentiment rests on smaller samples.">
+      <Page n={8} report={report} cites={c} pc={pc} key="p9" note={`Two separate scores per brand, never combined. Rival sentiment rests on smaller samples; under ${SMALL_SAMPLE} opinions is marked small sample. Scores within 5 points are called similar.${sisters}${notChosen}`}>
         <p className="k">Competitive landscape</p>
         <h2>{competitiveHeadline(report)}</h2>
         <PerceptualMap report={report} page />
@@ -593,7 +613,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
           <thead>
             <tr>
               <th>Brand</th>
-              <th>AI visibility</th>
+              <th>Gemini visibility</th>
               <th>Sentiment (opinions)</th>
               <th>Owns</th>
               <th>Reading</th>
@@ -602,11 +622,21 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
           <tbody>
             {map.points.map((p) => (
               <tr key={p.name} className={p.audited ? 'me' : ''}>
-                <td>{p.name}</td>
+                <td>
+                  {p.name}
+                  {!p.audited && isSisterRival(report, p.name) ? <span className="g fixfor">Sister brand: same parent company as {report.brand}</span> : null}
+                  {!p.audited && rowOf(p.name)?.relation ? (
+                    <span className="g fixfor">
+                      {rowOf(p.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}
+                      {rowOf(p.name)!.reason ? `. ${rowOf(p.name)!.reason}` : ''}
+                    </span>
+                  ) : null}
+                </td>
                 <td>{p.visibility}</td>
                 <td>
                   {p.sentiment}
                   {sampleOf(p.name) !== null ? ` (${sampleOf(p.name)})` : ''}
+                  {!p.audited && sampleOf(p.name) === null ? <span className="g fixfor">sample not stored</span> : !p.audited && (sampleOf(p.name) as number) < SMALL_SAMPLE ? <span className="g fixfor">small sample</span> : null}
                 </td>
                 <td>{(ownsMap.get(lc(p.name)) ?? []).join(', ') || '–'}</td>
                 <td>{mapReading(p.visibility, p.sentiment)}</td>
@@ -614,7 +644,10 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             ))}
             {map.unplaced.map((u) => (
               <tr key={u.name} className="hatch">
-                <td>{u.name}</td>
+                <td>
+                  {u.name}
+                  {rowOf(u.name)?.relation ? <span className="g fixfor">{rowOf(u.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}{rowOf(u.name)!.reason ? `. ${rowOf(u.name)!.reason}` : ''}</span> : null}
+                </td>
                 <td colSpan={4}>Not placed: {u.reason}</td>
               </tr>
             ))}
@@ -629,24 +662,47 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const pc = new PageCites(c);
     const bp = report.brandProfile;
     const pos = report.contentGap.detail.positioning.slice(0, 2);
-    const cards = [
+    const diag = report.visibilityDiagnosis;
+    type Card = { title: string; tag: string; body: string; ns: number[]; hyp?: boolean; reasons?: { text: string; ns: number[] }[] };
+    const cards: Card[] = [
+      // A disagreement is a reading of the evidence, not a finding: labelled and styled as a hypothesis to test.
       ...report.disconnect.disagreements.map((x) => ({
         title: x.title,
-        tag: x.kind === 'risk' ? 'Risk' : x.kind === 'opportunity' ? 'Opportunity' : 'Disagreement',
+        tag: `${x.kind === 'risk' ? 'Risk' : x.kind === 'opportunity' ? 'Opportunity' : 'Disagreement'}, a hypothesis to test`,
         body: x.implication,
         ns: pc.many([...x.audienceEvidenceIds, ...x.geminiEvidenceIds], 2),
+        hyp: true,
       })),
-      ...report.betweenTheLines
-        .filter((x) => x.status === 'observed')
-        .map((x) => ({
-          // Stated as a complete finding from the measured values, never as the check's question.
-          title: restateCounts(patternStatement(report, x), report, x.evidence.map((e) => e.id)),
-          tag: x.strength === 'tentative' ? 'Possible pattern, limited evidence' : 'Observed pattern',
-          body: x.whyItMatters ?? x.implication ?? '',
-          ns: pc.many(x.evidence.map((e) => e.id), 2),
-        })),
-    ].slice(0, 3);
-    const head = bp?.knownFor?.length ? `Known for ${lc(bp.knownFor.slice(0, 2).join(' and '))}` : 'Where people and AI part ways';
+      // Format 12: the visibility diagnosis takes the place of the observed-pattern cards. Each reason is a hypothesis.
+      ...(diag && diag.reasons.length > 0
+        ? [
+            {
+              title: '',
+              tag: 'Why Gemini may not name it (hypothesis)',
+              body: '',
+              ns: [],
+              hyp: true,
+              // At most 3 reasons fit the sheet; any further reason is listed in the appendix.
+              reasons: [
+                ...diag.reasons.slice(0, 3).map((r) => ({ text: reasonText(report, r), ns: pc.many(r.evidenceIds, 2) })),
+                ...(diag.reasons.length > 3 ? [{ text: `${diag.reasons.length - 3} more possible reason${diag.reasons.length - 3 === 1 ? ' is' : 's are'} listed in the evidence appendix.`, ns: [] as number[] }] : []),
+              ],
+            },
+          ]
+        : report.betweenTheLines
+            .filter((x) => x.status === 'observed')
+            .map((x) => ({
+              // Stated as a complete finding from the measured values, never as the check's question.
+              title: restateCounts(patternStatement(report, x), report, x.evidence.map((e) => e.id)),
+              tag: x.strength === 'tentative' ? 'Possible pattern, limited evidence' : 'Observed pattern',
+              body: x.whyItMatters ?? x.implication ?? '',
+              ns: pc.many(x.evidence.map((e) => e.id), 2),
+            }))),
+    ];
+    // The diagnosis card is always kept when there is one; disagreements fill the other places.
+    const diagCard = cards.find((x) => x.reasons);
+    const shown = diagCard ? [...cards.filter((x) => !x.reasons).slice(0, 2), diagCard] : cards.slice(0, 3);
+    const head = bp?.knownFor?.length ? `Known for ${lc(bp.knownFor.slice(0, 2).join(' and '))}` : 'Where people and Gemini part ways';
     pages.push(
       <Page n={9} report={report} cites={c} pc={pc} key="p10" note="Opportunities are read from the findings and are hypotheses, not measured outcomes.">
         <p className="k">Positioning and opportunities</p>
@@ -673,14 +729,32 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             )}
           </div>
         </div>
-        {cards.map((x) => (
-          <div className="sbox" key={x.title}>
+        {shown.map((x) => (
+          <div className={`sbox${x.hyp ? ' hyp' : ''}`} key={x.title || x.tag}>
             <span className="k">{x.tag}</span>
-            <h3>
-              {x.title}
-              <Fn ns={x.ns} />
-            </h3>
+            {x.title ? (
+              <h3>
+                {x.title}
+                <Fn ns={x.ns} />
+              </h3>
+            ) : null}
             {x.body ? <p>{x.body}</p> : null}
+            {x.reasons ? (
+              <ul className="cl">
+                {x.reasons.map((r) => (
+                  <li key={r.text}>
+                    {r.text}
+                    <Fn ns={r.ns} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {/* Shown only when no reason already states the list check. */}
+            {x.reasons && diag?.listCheck && !diag.reasons.some((r) => r.id === 'best_of_lists') ? (
+              <p className="g">
+                &ldquo;Best of&rdquo; list search ({diag.listCheck.query}): {diag.listCheck.naming} of {diag.listCheck.pages} list pages read name {report.brand}.
+              </p>
+            ) : null}
           </div>
         ))}
       </Page>,
@@ -691,7 +765,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
   {
     const pc = new PageCites(c);
     const main = fixes.slice(0, 3);
+    // Format 12 fixes carry where, what to track and the next audit's check. To keep the page on one sheet, the week is
+    // then shown beside each fix instead of in a second table that repeats every action.
+    const fielded = main.some((f) => f.where || f.metric || f.nextAuditCheck);
     const uncovered = findingsWithoutFix(report);
+    const reasons = noFixReasons(report);
     pages.push(
       <Page
         n={10}
@@ -699,7 +777,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         cites={c}
         pc={pc}
         key="p11"
-        note={`Suggested order from priority and effort, one fix a week; not a confirmed plan. Dependencies are not recorded in this audit.${fixes.length > main.length ? ` ${fixes.length - main.length} more fixes in the appendix.` : ''}`}
+        note={`Suggested order from priority and effort, one fix a week; not a confirmed plan. Dependencies are not recorded in this audit.${fixes.length > main.length ? ` ${fixes.length - main.length} more fix${fixes.length - main.length === 1 ? '' : 'es'} in the appendix.` : ''}`}
       >
         <p className="k">Recommendations and plan</p>
         <h2>{fixes.length ? `${fixes.length} fix${fixes.length === 1 ? '' : 'es'}, in the order to try them` : 'No recommendation could be tied to evidence'}</h2>
@@ -715,48 +793,78 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                 </tr>
               </thead>
               <tbody>
-                {main.map((f) => (
+                {main.map((f, i) => (
                   <tr key={f.action}>
                     <td style={{ width: '27%' }}>
                       <b>{f.action}</b>
-                      <span className="g fixfor">Answers: {findingsOfFix(report, f).map(findingWord).join(', ') || 'no headline finding'}</span>
+                      <span className="g fixfor">Answers: {answersOf(report, f).map(findingWord).join(', ') || 'no headline finding'}</span>
+                      {f.where ? <span className="g fixfor">Where: {f.where}</span> : null}
                     </td>
                     <td>
                       {f.why}
                       <Fn ns={pc.many(fixEvidence(report, f), 2)} />
                       <span className="g fixfor">Rests on {restsOn(report, f)}</span>
+                      {f.metric || f.nextAuditCheck ? (
+                        <span className="g fixfor">
+                          {f.metric ? `Track: ${f.metric}. ` : ''}
+                          {f.nextAuditCheck ? `Next audit: ${f.nextAuditCheck}` : ''}
+                        </span>
+                      ) : null}
                     </td>
-                    <td style={{ width: '10%' }}>{f.effort}</td>
+                    <td style={{ width: '10%' }}>
+                      {f.effort}
+                      {fielded ? <span className="g fixfor">Week {i + 1}</span> : null}
+                    </td>
                     <td style={{ width: '27%' }}>{f.expectedImpact}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>Week</th>
-                  <th>Suggested task</th>
-                </tr>
-              </thead>
-              <tbody>
-                {main.map((f, i) => (
-                  <tr key={f.action}>
-                    <td style={{ width: '14%' }}>Week {i + 1}</td>
-                    <td>{f.action}</td>
+            {fielded ? (
+              <p>Then, once the fixes are live, run a new audit and compare the three scores with these.</p>
+            ) : (
+              <table className="t">
+                <thead>
+                  <tr>
+                    <th>Week</th>
+                    <th>Suggested task</th>
                   </tr>
-                ))}
-                <tr>
-                  <td>Then</td>
-                  <td>Once the fixes are live, run a new audit and compare the three scores with these.</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {main.map((f, i) => (
+                    <tr key={f.action}>
+                      <td style={{ width: '14%' }}>Week {i + 1}</td>
+                      <td>{f.action}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td>Then</td>
+                    <td>Once the fixes are live, run a new audit and compare the three scores with these.</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
           </>
         ) : (
           <p>{report.fixesNote ?? 'No recommendation could be tied to evidence in this audit.'}</p>
         )}
-        {uncovered.length > 0 ? (
+        {reasons
+          ? reasons.map((r) => (
+              <div className="nofix" key={r.findings.join()}>
+                <p>{r.text}</p>
+                {r.hypotheses ? (
+                  <ul className="cl">
+                    {r.hypotheses.map((h) => (
+                      <li key={h.text}>
+                        {h.text}
+                        <Fn ns={pc.many(h.evidenceIds, 2)} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))
+          : uncovered.length > 0 ? (
           <p className="nofix">
             No evidence-backed fix yet for {listWords(uncovered.map(findingWord))}. The audit shows where {report.brand} stands on {uncovered.length === 1 ? 'this finding' : 'these findings'}, not why, so no fix is proposed.
           </p>
@@ -769,13 +877,20 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
   {
     const m = report.methodology;
     const s = report.perception.detail.sample.read;
+    const kinds = [...questionKinds(report).values()];
+    const specific = kinds.filter((k) => k === 'brand_specific').length;
+    const market = report.questionPlan?.market;
     const rows: [string, string][] = [
       ['Model', `${m.model} through the Gemini API, one run per question`],
-      ['Questions', `${m.questions.planned} unbranded, ${m.questions.counted} counted, ${m.questions.excluded} excluded`],
-      ['Themes', '2 or more independent sources each'],
-      ['Opinions', `Reddit ${s.discussions} excerpts; ${s.reviews} reviews; YouTube ${s.videos} videos, ${s.comments} comments`],
+      ...(market ? ([['Market', `Market assumed: ${market}; Gemini is asked without a location`]] as [string, string][]) : []),
+      ['Questions', `${m.questions.planned} unbranded${specific ? ` (${kinds.length - specific} generic, ${specific} brand-specific)` : ''}, ${m.questions.counted} counted, ${m.questions.excluded} excluded`],
+      ['Opinions', `Reddit ${s.discussions} excerpt${s.discussions === 1 ? '' : 's'}; ${s.reviews} review${s.reviews === 1 ? '' : 's'}; YouTube ${s.videos} video${s.videos === 1 ? '' : 's'}, ${s.comments} comment${s.comments === 1 ? '' : 's'}. A theme needs 2 or more independent sources`],
       ['Site', `${m.sitePages} pages found through search, not a full crawl`],
       ['Requests', `${m.geminiRequests} Gemini requests, ${m.tavilyCreditsUsed} search credits`],
+      // How each score is calculated, in plain words (lib/scoring). Three separate scores, never combined.
+      ['Visibility', HOW_CALCULATED.visibility],
+      ['Perception', HOW_CALCULATED.perception],
+      ['Content gap', HOW_CALCULATED.contentGap],
     ];
     pages.push(
       <Page n={11} report={report} cites={c} key="p12">
@@ -793,7 +908,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         </table>
         <p className="k">Limits</p>
         <ul className="cl">
-          {m.limitations.slice(0, 4).map((l) => (
+          {/* The market has its own row above, so its limitation line is not repeated here. */}
+          {m.limitations.filter((l) => !(report.questionPlan?.market && /^(Market assumed|The market is assumed)/.test(l))).slice(0, report.questionPlan?.market ? 3 : 4).map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
@@ -834,6 +950,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       ),
     });
   }
+  const moreReasons = report.visibilityDiagnosis?.reasons.slice(3) ?? [];
+  if (moreReasons.length > 0) {
+    appendix.push({ key: 'h-diag', heading: true, node: <p className="k">Why Gemini may not name it (hypothesis), continued from page 10</p> });
+    for (const r of moreReasons) appendix.push({ key: `diag-${r.id}`, node: <p className="apx-line">{reasonText(report, r)}</p> });
+  }
   if (gaps.length > 9) {
     appendix.push({ key: 'h-gaps', heading: true, node: <p className="k">Buyer questions not shown on page 8</p> });
     for (const g of gaps.slice(9)) {
@@ -859,17 +980,63 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             </b>
             <p>{f.why}</p>
             <p className="g">
-              Hypothesis: {f.expectedImpact} Order {i + 1} of {fixes.length}, {f.effort.toLowerCase()} effort. Answers: {findingsOfFix(report, f).map(findingWord).join(', ') || 'no headline finding'}. Rests on: {restsOn(report, f)}.
+              Hypothesis: {f.expectedImpact} Order {i + 1} of {fixes.length}, {f.effort.toLowerCase()} effort. Answers: {answersOf(report, f).map(findingWord).join(', ') || 'no headline finding'}. Rests on: {restsOn(report, f)}.
             </p>
+            {f.where || f.metric || f.nextAuditCheck ? (
+              <p className="g">
+                {f.where ? `Where: ${f.where}. ` : ''}
+                {f.metric ? `Track: ${f.metric}. ` : ''}
+                {f.nextAuditCheck ? `Next audit: ${f.nextAuditCheck}` : ''}
+              </p>
+            ) : null}
           </div>
         ),
       });
     });
     if (report.fixesNote) appendix.push({ key: 'f-note', node: <p className="g">{report.fixesNote}</p> });
   }
+  if (report.claims.length > 0 && /appendix/.test(proofLine(report))) {
+    // Page 3 names the checked statements when they fit; when they do not, it points here.
+    appendix.push({ key: 'h-claims', heading: true, node: <p className="k">Gemini&apos;s statements, checked</p> });
+    for (const x of report.claims) {
+      appendix.push({
+        key: `k-${x.id}`,
+        node: (
+          <p className="apx-line">
+            {statementPhrase(report, x)}: {x.verdict === 'supported' ? 'supported' : x.verdict === 'contradicted' ? 'contradicted' : 'could not be checked'}
+          </p>
+        ),
+      });
+    }
+  }
+  const comp = report.competitors;
+  if (comp.notChosen?.length) {
+    appendix.push({ key: 'h-notchosen', heading: true, node: <p className="k">Brands Gemini named that were not compared</p> });
+    for (const x of comp.notChosen) appendix.push({ key: `nc-${x.name}`, node: <p className="apx-line">{x.name}: {x.reason}</p> });
+  }
+  const plan = report.questionPlan;
+  if (plan?.notAsked.length) {
+    appendix.push({ key: 'h-notasked', heading: true, node: <p className="k">Not asked</p> });
+    plan.notAsked.forEach((x, i) => appendix.push({ key: `na-${i}`, node: <p className="apx-line">&ldquo;{x.text}&rdquo;: {sentenceCase(x.reason)}</p> }));
+  }
+  if (plan?.rejected.length) {
+    appendix.push({ key: 'h-rejected', heading: true, node: <p className="k">Proposed but not used</p> });
+    plan.rejected.forEach((x, i) =>
+      appendix.push({
+        key: `rj-${i}`,
+        node: (
+          <p className="apx-line">
+            &ldquo;{x.text}&rdquo;: {rejectedReason(x.reason)}
+          </p>
+        ),
+      }),
+    );
+  }
   if (answers.length > 0) {
+    const kinds = questionKinds(report);
     appendix.push({ key: 'h-answers', heading: true, node: <p className="k">Gemini&apos;s answers, as saved</p> });
     for (const a of answers) {
+      const kind = a.kind ?? kinds.get(a.questionId);
       appendix.push({
         key: `a-${a.id}`,
         node: (
@@ -877,6 +1044,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <b>
               {a.id}. {a.question}
             </b>
+            {kind ? <p className="g">{KIND_LABEL[kind]} question{a.reason ? `. Why asked: ${a.reason}` : ''}</p> : null}
             <p>{a.answer}</p>
           </div>
         ),

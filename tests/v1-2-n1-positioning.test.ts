@@ -233,8 +233,9 @@ test('N1: "complaint as fact" is unchanged by the positioning fix', () => {
 });
 
 test('N1: no report format change, and stored older reports keep their saved positioning evidence', () => {
-  assert.equal(REPORT_FORMAT_VERSION, 11, 'the format is not bumped for this fix');
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  // N1 itself did not bump the format (it was 11 then); Part 2 later moved new reports to format 12.
+  assert.equal(REPORT_FORMAT_VERSION, 12);
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
   // Reports are built once when an audit finishes and are shown from what was saved. The format-10 fixture keeps the
   // positioning evidence it was saved with.
   const stored = JSON.parse(readFileSync(new URL('./fixtures/report-format-10.json', import.meta.url), 'utf8')) as Report;

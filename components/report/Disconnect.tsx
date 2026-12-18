@@ -2,10 +2,11 @@ import { tallyFor } from '@/lib/report/pages';
 import type { Disagreement, Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
+// Each point is a reading of the evidence, not a finding: labelled and styled as a hypothesis to test.
 const KIND_TEXT: Record<Disagreement['kind'], string> = {
-  disagreement: 'Disagreement',
-  opportunity: 'Opportunity',
-  risk: 'Risk',
+  disagreement: 'Disagreement, a hypothesis to test',
+  opportunity: 'Opportunity, a hypothesis to test',
+  risk: 'Risk, a hypothesis to test',
 };
 
 export function Disconnect({ report }: { report: Report }) {
@@ -31,9 +32,9 @@ export function Disconnect({ report }: { report: Report }) {
           {d.note ?? 'No specific point of difference could be tied to evidence on both sides, so none is shown.'}
         </p>
       ) : (
-        <ul className="mt-6">
+        <ul className="mt-6 grid gap-4">
           {d.disagreements.map((item) => (
-            <li key={item.title} className="border-b border-rule py-5">
+            <li key={item.title} className="si-hyp">
               <p className="ui text-[0.85rem] font-semibold text-ink-soft">{KIND_TEXT[item.kind]}</p>
               <h3 className="mt-1 text-xl font-semibold">{item.title}</h3>
               <div className="mt-3 grid gap-6 md:grid-cols-2">

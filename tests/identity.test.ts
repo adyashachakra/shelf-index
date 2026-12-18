@@ -370,7 +370,7 @@ test('a correctly identified COS fashion brand still proceeds to a full report, 
   const { last } = await runToEnd(id);
   assert.equal(last.status, 'complete');
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 11);
+  assert.equal(report.version, 12);
   assert.equal(report.identity?.status, 'recognised');
   assert.equal(report.visibility.metric.status, 'scored');
   assert.equal(report.competitors.kind, 'competitors');
@@ -442,7 +442,8 @@ test('with the brand not recognised, Gemini\'s recommendations are labelled as s
     officialDomain: undefined,
     reviews: [COS_OWN_PAGE, COS_REVIEW_1, COS_REVIEW_2, COS_REVIEW_3],
     recommends: ['Arket', 'Uniqlo'],
-    fixIds: ['G1', 'GP', 'R1'],
+    // Since format 12 a recommendation needs two or more independent sources: the third cites two reviews on two sites.
+    fixIds: ['G1', 'GP', ['R1', 'R2']],
   });
   const id = await start('COS', 'fashion');
   const { last } = await runToEnd(id);
@@ -476,7 +477,8 @@ test('evidence the reader shows to be about another business is excluded from sc
     reviews: [COS_REVIEW_1, COS_REVIEW_2, COS_REVIEW_3, COS_OWN_PAGE],
     // R1 is judged to be about another business; R2 is unclear (excluded for a short name); R3 is the brand.
     sameBusiness: (id) => (id === 'R1' ? 'no' : id === 'R2' ? 'unclear' : 'yes'),
-    fixIds: ['R1', 'R2', 'R3'],
+    // R3 with a page of the brand's own site: two independent sources (format 12 rule).
+    fixIds: ['R1', 'R2', ['R3', 'S1']],
   });
   const id = await start('COS', 'fashion');
   const { last } = await runToEnd(id);

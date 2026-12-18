@@ -1,7 +1,6 @@
-import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
+import { KIND_LABEL, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
-import { MARKET_DISCLOSURE } from '@/lib/report/disclosures';
-import { Section, SourceLink } from './parts';
+import { EvidenceRefs, Section, SourceLink } from './parts';
 
 function placementText(placement: Placement | undefined): string {
   if (!placement) return 'Not named';
@@ -27,6 +26,9 @@ export function AiVisibility({ report }: { report: Report }) {
   const detail = report.visibility.detail;
   const profile = report.brandProfile;
   const notRecognised = report.visibility.metric.status === 'not_recognised';
+  const kinds = questionKinds(report);
+  const split = splitSentence(report);
+  const plan = report.questionPlan;
   return (
     <Section
       id="ai-recommendations"
@@ -39,7 +41,9 @@ export function AiVisibility({ report }: { report: Report }) {
           {report.visibility.metric.reason} The table shows which brands Gemini recommended. The column for {report.brand} is not a measurement.
         </p>
       ) : null}
-      <p className="ui mb-3 max-w-3xl text-[0.92rem] text-ink-soft">{MARKET_DISCLOSURE}</p>
+      <p className="ui mb-3 max-w-3xl text-[0.92rem] text-ink-soft">
+        {marketLine(report)}
+      </p>
       <p className="ui text-[0.95rem]">
         {detail.counted} of {detail.planned} questions counted.
         {detail.failed > 0 ? ` ${detail.failed} had no answer from Gemini and are treated as missing data, not as zero.` : ''}
@@ -48,6 +52,31 @@ export function AiVisibility({ report }: { report: Report }) {
           ? ` For ${detail.rangeVerdictsNotUsed} more, Gemini judged the question outside the brand's range, but the brand's own site does not state that it does not offer that kind of product, so ${detail.rangeVerdictsNotUsed === 1 ? 'it is' : 'they are'} counted.`
           : ''}
       </p>
+      {split ? (
+        <p className="ui mt-2 max-w-3xl text-[0.95rem]">
+          <span className="font-semibold">{split}</span> {NOT_COMPARABLE} The two counts are shown side by side and never combined.
+        </p>
+      ) : null}
+
+      {report.visibilityDiagnosis && report.visibilityDiagnosis.reasons.length > 0 ? (
+        <div className="si-hyp mt-4 max-w-3xl">
+          <h3 className="ui text-[1.05rem] font-semibold">Why Gemini may not name it (hypothesis)</h3>
+          <p className="ui mt-1 text-[0.9rem] text-ink-soft">Each reason rests on evidence from this audit. None is a tested cause.</p>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            {report.visibilityDiagnosis.reasons.map((r) => (
+              <li key={r.id}>
+                {reasonText(report, r)}
+                <EvidenceRefs ids={r.evidenceIds} report={report} />
+              </li>
+            ))}
+          </ul>
+          {report.visibilityDiagnosis.listCheck ? (
+            <p className="ui mt-2 text-[0.9rem] text-ink-soft">
+              &ldquo;Best of&rdquo; list search ({report.visibilityDiagnosis.listCheck.query}): {report.visibilityDiagnosis.listCheck.naming} of {report.visibilityDiagnosis.listCheck.pages} list pages read name {report.brand}.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-4 overflow-x-auto">
         <table className="ui w-full min-w-[640px] border-collapse text-left text-[0.93rem]">
@@ -64,6 +93,7 @@ export function AiVisibility({ report }: { report: Report }) {
               <tr key={row.answerId} className="border-b border-rule align-top">
                 <td className="py-2.5 pr-4">
                   <a href={`#answer-${row.answerId}`}>{row.question}</a>
+                  {kinds.get(row.questionId) ? <span className="block text-[0.85rem] text-ink-soft">{KIND_LABEL[kinds.get(row.questionId)!]} question</span> : null}
                 </td>
                 <td className="py-2.5 pr-4">
                   {notRecognised && row.state === 'counted' ? 'Not compared' : rowState(row)}
@@ -83,6 +113,36 @@ export function AiVisibility({ report }: { report: Report }) {
           </tbody>
         </table>
       </div>
+
+      {plan && (plan.notAsked.length > 0 || plan.rejected.length > 0) ? (
+        <div className="ui mt-6 max-w-3xl text-[0.93rem]">
+          {plan.notAsked.length > 0 ? (
+            <>
+              <h3 className="text-[1.05rem] font-semibold">Not asked</h3>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {plan.notAsked.map((x, i) => (
+                  <li key={i}>
+                    &ldquo;{x.text}&rdquo;: <span className="text-ink-soft">{sentenceCase(x.reason)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {plan.rejected.length > 0 ? (
+            <>
+              <h3 className="mt-4 text-[1.05rem] font-semibold">Proposed but not used</h3>
+              <p className="text-ink-soft">Questions Gemini proposed in its profile answer that failed a check, so a question built from the profile was asked instead.</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {plan.rejected.map((x, i) => (
+                  <li key={i}>
+                    &ldquo;{x.text}&rdquo;: <span className="text-ink-soft">{rejectedReason(x.reason)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       <div id="gemini-description" className="mt-10 scroll-mt-6">
         <h3 className="text-xl font-semibold">How Gemini describes {report.brand}</h3>
@@ -154,6 +214,7 @@ export function AiVisibility({ report }: { report: Report }) {
           {[...report.answers, ...(report.signatureAnswer ? [report.signatureAnswer] : [])].map((answer) => (
             <div key={answer.id} id={answer.id === 'GS' ? 'signature-answer' : `answer-${answer.id}`} className="scroll-mt-6 bg-surface p-4">
               <p className="ui font-semibold">{answer.question}</p>
+              {answer.kind ? <p className="ui text-[0.85rem] text-ink-soft">{KIND_LABEL[answer.kind]} question{answer.reason ? `. Why asked: ${answer.reason}` : ''}</p> : null}
               {answer.status === 'answered' ? (
                 <p className="mt-2 text-[0.98rem]">{answer.answer}</p>
               ) : (

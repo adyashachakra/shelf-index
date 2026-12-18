@@ -215,6 +215,9 @@ export function outOfRangeQuestions(brand: string, data: JobData): Map<string, R
     for (const question of questions) {
       if (out.size >= MAX_RANGE_EXCLUSIONS) break;
       if (out.has(question.id)) continue;
+      // Format 12: a brand-specific comparison question ("Are cheaper X as good as expensive ones?") weighs both price
+      // levels on purpose, so it is not a question about one tier and the price rule does not leave it out.
+      if (question.kind === 'brand_specific' && question.moment === 'comparison') continue;
       const asked = questionPriceTier(question);
       if (!asked || !tiersConflict(asked, tier)) continue;
       out.set(question.id, {
@@ -393,6 +396,8 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
         });
         continue;
       }
+      // Format 12: the site is checked against the questions a brand's own site should answer, not the shopper questions.
+      if (data.siteQuestions) continue;
       const coverage = analysis.coverage.find((c) => c.itemId === question.id);
       checklist.push({
         id: question.id,
@@ -405,6 +410,20 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
         ...(coverage?.unanswered ? { unanswered: true } : {}),
         ...relevanceFields(coverage),
         geminiNamedBrand: named,
+      });
+    }
+    for (const question of data.siteQuestions ?? []) {
+      const coverage = analysis.coverage.find((c) => c.itemId === question.id);
+      checklist.push({
+        id: question.id,
+        source: 'site_question',
+        text: question.text,
+        level: coverage?.level ?? 'none',
+        ...(coverage?.url ? { url: coverage.url } : {}),
+        ...(coverage?.quote ? { quote: coverage.quote } : {}),
+        ...(coverage?.downgraded ? { downgraded: true } : {}),
+        ...(coverage?.unanswered ? { unanswered: true } : {}),
+        ...relevanceFields(coverage),
       });
     }
     for (const concern of labels?.concerns ?? []) {
@@ -435,6 +454,7 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
           sections,
           analysisAvailable: analysis?.available === true,
           checklist: scoredChecklist,
+          helpPageRead: pages.some((p) => /\/(faq|faqs|help|hc|support|customer-service|customer-care)(\/|\?|$)/i.test(p.url)),
         }),
         leftOut,
         checklist.length,

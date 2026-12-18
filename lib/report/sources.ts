@@ -9,12 +9,35 @@
 
 import type { EvidenceItem } from '../types';
 
-function host(url: string): string {
+/**
+ * Hosts that serve another publisher's articles under a different address (Adyasha Chakra, 18 Dec 2026: the
+ * Independent's pages also appear at indy-web-prod.brightsites.co.uk). Each maps to the publisher's own site.
+ */
+export const MIRROR_HOSTS: Record<string, string> = {
+  'indy-web-prod.brightsites.co.uk': 'the-independent.com',
+  'independent.co.uk': 'the-independent.com',
+};
+
+/** The site an address belongs to, with "www." dropped and a known mirror mapped to its publisher. */
+export function siteOf(url: string): string {
+  let h: string;
   try {
-    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+    h = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
   } catch {
-    return url.toLowerCase();
+    h = url.toLowerCase();
   }
+  return MIRROR_HOSTS[h] ?? h;
+}
+
+const host = siteOf;
+
+/**
+ * The same article published on two sites: a title of 5 or more words, compared without case or punctuation.
+ * Two such items count as one source wherever sources are counted.
+ */
+export function articleKey(title: string | undefined): string | null {
+  const words = (title ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+  return words.length >= 5 ? words.join(' ') : null;
 }
 
 /** The video a YouTube item belongs to: the "v" parameter of its own (video) or parent (comment) address. */
@@ -42,6 +65,21 @@ export function independentSourceKey(item: EvidenceItem, channelOfVideo: Map<str
   return `site:${host(item.url || item.sourceUrl)}`;
 }
 
+/** The source key of each item, with the same article on two sites (same long title) given one key. */
+function sourceKeys(items: readonly EvidenceItem[], channels: Map<string, string>): string[] {
+  const byArticle = new Map<string, string>();
+  return items.map((i) => {
+    const own = independentSourceKey(i, channels);
+    if (!own.startsWith('site:')) return own;
+    const article = articleKey(i.title);
+    if (!article) return own;
+    const first = byArticle.get(article);
+    if (first) return first;
+    byArticle.set(article, own);
+    return own;
+  });
+}
+
 function channelIndex(items: readonly EvidenceItem[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const item of items) if (item.kind === 'youtube_video' && item.channel) out.set(videoKey(item), item.channel);
@@ -57,7 +95,7 @@ export interface SourceTally {
 export function tallyItems(items: readonly EvidenceItem[], all: readonly EvidenceItem[] = items): SourceTally {
   const channels = channelIndex(all);
   const unique = [...new Map(items.map((i) => [i.id, i])).values()];
-  return { excerpts: unique.length, sources: new Set(unique.map((i) => independentSourceKey(i, channels))).size };
+  return { excerpts: unique.length, sources: new Set(sourceKeys(unique, channels)).size };
 }
 
 /** Excerpts and independent sources behind a list of evidence ids. Ids that are not evidence items (Gemini answers) are ignored. */

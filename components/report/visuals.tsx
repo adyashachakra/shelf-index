@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Report } from '@/lib/types';
-import { opinionSources, SENTIMENT_MID, SENTIMENT_MIN } from '@/lib/report/pages';
+import { listWords, opinionSources, SENTIMENT_MID, SENTIMENT_MIN, SMALL_SAMPLE } from '@/lib/report/pages';
 import { tallyText } from '@/lib/report/sources';
 import { opinionSplit, perceptualMap, shareOfVoice } from '@/lib/report/visuals';
 import { Status } from '../site/Status';
@@ -171,31 +171,33 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
     return <p className="si-empty">The brand was not recognised in this category, so brands are not placed against it.</p>;
   }
   if (points.length === 0) {
-    return <p className="si-empty">No brand had both an AI visibility score and a sentiment score, so nothing can be placed on the map.</p>;
+    return <p className="si-empty">No brand had both a Gemini visibility score and a sentiment score, so nothing can be placed on the map.</p>;
   }
+  // Rivals whose sentiment rests on few counted opinions are flagged beside the map (the audited brand has its own sample).
+  const small = points.filter((p) => !p.audited && p.opinions < SMALL_SAMPLE).map((p) => p.name);
   return (
     <figure className="si-fig">
       <div className={`pmap${page ? ' on-page' : ''}`}>
         <span className="mx" aria-hidden="true" />
         <span className="my" aria-hidden="true" />
-        <span className="mlx">AI visibility 50</span>
+        <span className="mlx">Gemini visibility 50</span>
         <span className="mly">
           Sentiment {SENTIMENT_MID} (scale {SENTIMENT_MIN} to 100)
         </span>
         <span className="qz" style={{ left: 14, top: 12 }}>
-          Liked, but unseen
+          Higher sentiment, lower visibility
         </span>
         <span className="qz" style={{ right: 14, top: 12, textAlign: 'right' }}>
-          Liked and recommended
+          Higher on both
         </span>
         <span className="qz" style={{ left: 14, bottom: 34 }}>
-          Unseen and unloved
+          Lower on both
         </span>
         <span className="qz" style={{ right: 14, bottom: 34, textAlign: 'right' }}>
-          Seen, not loved
+          Higher visibility, lower sentiment
         </span>
         <span className="ax" style={{ left: 14, bottom: 10 }}>
-          Named by AI →
+          Named by Gemini →
         </span>
         <span className="ax" style={{ right: 14, bottom: 10 }}>
           0 to 100
@@ -209,8 +211,8 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
               className={`pb${p.audited ? ' me' : ''}${p.visibility > 70 ? ' lft' : ''}`}
               style={{ left: `${pos.left}%`, top: `${pos.top}%`, ['--s' as string]: `${size}px` }}
               tabIndex={compact ? -1 : 0}
-              title={`${p.name}: AI visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
-              aria-label={`${p.name}: AI visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
+              title={`${p.name}: Gemini visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
+              aria-label={`${p.name}: Gemini visibility ${p.visibility}, sentiment ${p.sentiment}, ${p.opinions} opinions read`}
             >
               <i style={{ width: size, height: size }} />
               <span>
@@ -221,8 +223,15 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
           );
         })}
       </div>
+      {page ? null : (
+        // Phones: the labels inside the map are hidden so they never sit on a bubble, and are given here instead.
+        <p className="key pmap-legend">
+          Across: named by Gemini, 0 to 100, midline at 50. Up: sentiment, scale {SENTIMENT_MIN} to 100, midline at {SENTIMENT_MID}. Top left: higher sentiment, lower visibility. Top right: higher on both. Bottom left: lower on both. Bottom right: higher visibility, lower sentiment. A brand within 5 points of a midline is close to it, not on either side.
+        </p>
+      )}
       <p className="key">
-        Bubble size: opinions read. Midlines at AI visibility 50 and sentiment {SENTIMENT_MID}.
+        Bubble size: opinions read. Midlines at Gemini visibility 50 and sentiment {SENTIMENT_MID}.
+        {small.length > 0 ? ` Small sample (under ${SMALL_SAMPLE} opinions): ${listWords(small)}.` : ''}
         {unplaced.length > 0 ? ` ${unplaced.map((u) => u.name).join(', ')}: not placed, a score is missing.` : ''}
         {report.illustrative ? ' Illustrative example.' : ''}
       </p>

@@ -1,4 +1,5 @@
 import 'server-only';
+import { articleKey } from '../report/sources';
 import type { TavilyResult } from '../clients/tavily';
 import {
   brandAttributionOfFields,
@@ -126,7 +127,11 @@ export function resultsToEvidence(options: {
     }
     const key = canonicalUrl(result.url);
     if (options.seenUrls.has(key)) continue;
+    // The same article on a mirror site (same long title) is read once (Adyasha Chakra, 18 Dec 2026).
+    const article = articleKey(title);
+    if (article && options.seenUrls.has(`article:${article}`)) continue;
     options.seenUrls.add(key);
+    if (article) options.seenUrls.add(`article:${article}`);
     const signals = detectSponsorship(`${title} ${text}`);
     items.push({
       id: `${options.prefix}${options.startIndex + items.length + 1}`,

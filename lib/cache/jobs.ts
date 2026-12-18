@@ -7,21 +7,27 @@ import { envKeys } from './keys';
 // Audit state lives in one Redis hash per audit: a small "meta" field plus one field per
 // finished step. Steps are written once, so a retry or refresh never repeats paid work.
 
-const SECTIONS: SectionName[] = [
-  'questions',
-  'answers',
-  'profile',
-  'identity',
-  'audience',
-  'youtube',
-  'labels',
-  'site',
-  'siteAnalysis',
-  'signature',
-  'claims',
-  'competitors',
-  'synthesis',
-];
+// Every section of JobData, listed in a record so a section added to JobData without being listed here fails the type
+// check. (Format 12 added questionPlan, siteQuestions and lists; a plain list had left them saved but never loaded.)
+const SECTION_SET: Record<SectionName, true> = {
+  questions: true,
+  questionPlan: true,
+  siteQuestions: true,
+  lists: true,
+  answers: true,
+  profile: true,
+  identity: true,
+  audience: true,
+  youtube: true,
+  labels: true,
+  site: true,
+  siteAnalysis: true,
+  signature: true,
+  claims: true,
+  competitors: true,
+  synthesis: true,
+};
+const SECTIONS = Object.keys(SECTION_SET) as SectionName[];
 
 // All three are environment-scoped (lib/cache/keys.ts): an audit, its lock and the per-brand in-flight lock never
 // cross between Preview and Production.

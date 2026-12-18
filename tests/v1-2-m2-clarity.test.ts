@@ -184,12 +184,14 @@ describe('a whole audit (simulated services)', () => {
     assert.ok(purposes.includes('Independent reviews, forums and publications'));
     assert.ok(purposes.includes('Checking a statement Gemini made'));
     assert.ok(purposes.some((p) => p.startsWith('Competitor sentiment: ')));
+    assert.ok(purposes.includes('Third-party "best of" lists for the hero product'), 'the format 12 list search ran, and is checked below with the others');
     assert.ok(openWeb.length >= 3);
     for (const body of openWeb) {
       const excluded = body.exclude_domains as string[];
       for (const d of [...SOCIAL_DOMAINS, ...LOW_QUALITY_DOMAINS]) assert.ok(excluded.includes(d), `${String(body.query)} should exclude ${d}`);
     }
-    const reviews = openWeb.find((b) => String(b.query).includes('review honest opinion forum'));
+    // Since format 12 the review search words follow the brand's tier (Glowwell is masstige: "review honest opinion").
+    const reviews = openWeb.find((b) => String(b.query).includes('review honest opinion'));
     assert.ok(reviews);
     assert.ok((reviews.exclude_domains as string[]).includes('reddit.com'));
     assert.ok((reviews.exclude_domains as string[]).includes('youtube.com'));
@@ -207,8 +209,10 @@ describe('a whole audit (simulated services)', () => {
     assert.ok(report.evidence.some((e) => e.domain === 'skinjournal.example.net'));
     assert.equal(report.evidence.some((e) => isSocialDomain(e.domain)), false);
 
-    // E8: the disclosure is in the limitations. (M2 itself changed no format; M3 moved new reports to format 11.)
-    assert.ok(report.methodology.limitations.includes(MARKET_DISCLOSURE));
+    // E8: the market is disclosed in the limitations. Format 12 (Part 2, 17 Dec 2026) states the market it assumes,
+    // which replaces the earlier "no market was specified" line; older reports keep that line.
+    assert.ok(report.methodology.limitations.some((l) => l.startsWith('Market assumed: US English.')));
+    assert.ok(!report.methodology.limitations.includes(MARKET_DISCLOSURE));
     assert.equal(report.version, REPORT_FORMAT_VERSION);
   });
 
@@ -225,7 +229,7 @@ describe('a whole audit (simulated services)', () => {
     assert.equal(state.tavilyCalls, plainTavily);
     assert.equal(state.generateCalls, plainGemini);
     assert.equal(withJunk.methodology.tavilyCreditsUsed, plain.methodology.tavilyCreditsUsed);
-    assert.ok(plain.methodology.tavilyCreditsUsed <= 9, `credits ${plain.methodology.tavilyCreditsUsed}`);
+    assert.ok(plain.methodology.tavilyCreditsUsed <= 10, `credits ${plain.methodology.tavilyCreditsUsed}`); // 10 at full depth since format 12
     assert.ok(plain.methodology.geminiRequests <= GEMINI_REQUESTS_PER_AUDIT);
   });
 });

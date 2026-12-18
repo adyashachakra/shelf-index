@@ -1,5 +1,6 @@
 import type { EvidenceItem, EvidenceKind, MatchedContext, Report } from '@/lib/types';
 import { VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
+import { marketLine } from '@/lib/report/pages';
 import { formatDateTime, Section, SourceLink } from './parts';
 
 const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
@@ -9,6 +10,7 @@ const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
   { kind: 'youtube_comment', title: 'YouTube comments' },
   { kind: 'site_page', title: "The brand's own pages" },
   { kind: 'claim_source', title: 'Sources used to check statements' },
+  { kind: 'list_source', title: '"Best of" list pages' },
 ];
 
 const CONTEXT_RULE_TEXT: Record<MatchedContext['rule'], string> = {
@@ -111,6 +113,12 @@ export function SourcesAndMethod({ report }: { report: Report }) {
             {m.questions.excluded} outside the brand&apos;s range, {m.questions.counted} counted
           </dd>
         </div>
+        {report.questionPlan?.market ? (
+          <div>
+            <dt className="font-semibold">Market</dt>
+            <dd>{marketLine(report)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="font-semibold">Question set version</dt>
           <dd>{m.questionBankVersion}</dd>
