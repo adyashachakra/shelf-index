@@ -242,7 +242,43 @@ project records made at the time. Options are listed only where they were docume
   the link and the PDF still cannot get the report back.
 - **Status:** Implemented on branch `report-link-recovery`, awaiting review. Not in Production.
 
-### PD-24. Show the daily audit limits above the audit form
+### PD-24. Fix the Aesop report: one source rule, whole text, plain verdict, local dates
+- **Context:** the Aesop audit (report `ac678f7a`, 17 Dec 2026 UTC, Preview) showed an impossible count on page 2
+  ("5 of 8 ... 7 of them"), a "Three moves" heading over 2 items, cut-off text, source counts that disagreed between
+  pages, a fix that rested on one source while its theme had four, citations that did not support their sentence, a
+  plan that told the reader to re-audit after the report would be deleted, and UTC dates. Adyasha Chakra wrote a fix
+  brief on 16 Dec 2026 (Part 1, with Part 2 to be planned only).
+- **Decisions (Adyasha Chakra, 16 Dec 2026):**
+  - She approved changing the locked report files (`ReportPages.tsx`, `AppendixPages.tsx`, `ReportReader.tsx`, the
+    print CSS) for the brief's items only.
+  - **One source rule** everywhere: an independent source is a separate author or site, and a video and its comments
+    count as one. Shown as "X excerpts from Y independent sources". She approved keeping this stricter rule for the
+    "established" grading of new audits too.
+  - **Findings without a fix** say "No evidence-backed fix yet" with the reason. The check accepts a fix or that line
+    until Part 2 lands, then becomes strict.
+  - **Page 7** uses "weakest step", never "drop-off".
+  - **Dates** are shown in the visitor's own time zone with the zone name (for example "16 Dec 2026, 10:37 PM EST"),
+    in the report header, save-link line, My audits and the PDF. Exact UTC only in the method section.
+  - After the mockup: the plan ends "Once the fixes are live, run a new audit" (not tied to the 7-day expiry); a fix
+    cites every source behind its theme and shows the same count as the theme; fix order is "1 of 2" out of the fixes
+    shown; every citation must support the claim it sits on, checked automatically; the verdict is one plain line per
+    situation ("People like it. AI recommends it too.", "People like it. AI doesn't bring it up.", "AI recommends it.
+    People have doubts.", "Few people talk about it, and AI doesn't either."), never overstated, the same on the cover
+    and page 2; back-card labels "AI 0%" and "People 86 · Site gap 81 (higher = worse)".
+- **Automatic checks** run on every saved report fixture, including the Aesop report.
+- **From the skeptical review (Claude, 16 Dec 2026):** the page 4 share-of-voice table cut off at 9 rows, so its rows
+  summed to 16 against a stated 17 and the audited brand's own row could drop out; it now shows every brand and the
+  counting rule. Page 8 says "not found on the N site pages read" instead of "go unanswered on the site". Page 9 shows
+  how many opinions each sentiment score rests on. The web perception card no longer shows an old source count beside
+  the new one, and the share tiles wrap on phones instead of cutting names off. Each has an automatic check where text
+  can show it.
+- **Trade-offs:** older stored reports keep their stored sentences, restated at render time; where an old sentence
+  has no evidence ids it says "threads, pages or videos" rather than guess a source count. Thresholds behind the
+  verdict (people like it from perception 60, AI recommends it from visibility 50, few people under 15 counted
+  opinions) are Claude's implementation choices (PROPOSED), open to her review.
+- **Status:** Implemented on branch `aesop-report-fixes`, awaiting review. Not in Production. No report format change.
+
+### PD-26. Show the daily audit limits above the audit form
 - **Context:** visitors learned that an audit could not start only after filling in the form.
 - **Decision:** a counter above the audit form: audits left today for the whole site, whether this visitor has
   used their audit, and when the limits reset (midnight in QUOTA_TIMEZONE, Pacific by default, also shown in the
@@ -255,6 +291,8 @@ project records made at the time. Options are listed only where they were docume
   counter is not shown, so nothing is displayed as 0.
 - **Trade-offs:** each home page view reads a few counters from Redis's free allowance (throttled per visitor).
 - **Status:** Built, in review. Not in Production.
+- **Numbering note (25 Dec 2026):** first written as PD-24 on branch `audit-counter`; renumbered PD-26 when
+  `v1.2-development` was merged in, because PD-24 is the Aesop Part 1 decision and PD-25 is Part 2 (PR #24).
 
 ---
 

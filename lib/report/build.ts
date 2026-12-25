@@ -4,6 +4,7 @@ import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
+import { sourceTally, tallyText } from './sources';
 import { MARKET_DISCLOSURE } from './disclosures';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
@@ -173,8 +174,9 @@ function disconnectSection(data: JobData, core: Core): DisconnectSection {
  */
 export const ESTABLISHED_MIN_SOURCES = 5;
 
-function sourceWord(count: number): string {
-  return `${count} customer or reviewer source${count === 1 ? '' : 's'}`;
+/** The customer and reviewer evidence behind a finding, under the one counting rule (lib/report/sources.ts). */
+function sourceWord(ids: string[], items: EvidenceItem[]): string {
+  return `${tallyText(sourceTally(ids, items))} (customers or reviewers)`;
 }
 
 function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: EvidenceIndex): BetweenLinesCheck[] {
@@ -256,7 +258,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         basis: 'ai_interpretation',
         strength: tentative ? 'tentative' : 'established',
         ...(tentative ? { statusLabel: 'Possible pattern, limited evidence' } : {}),
-        observed: `${insight.observed} The complaint is reported by ${sourceWord(sources)} of the ${sourcesRead} read.`,
+        observed: `${insight.observed} The complaint is reported in ${sourceWord(insight.evidenceIds.filter((id) => index.family(id) === 'audience'), core.items)}.`,
         // Only the matching complaint theme's verified quote is shown as an excerpt (N1); see complaintPassagesFor.
         evidence: insightList(index, insight.evidenceIds, complaintPassagesFor(core.perception.complaints, insight.evidenceIds)),
         whyItMatters: insight.whyItMatters,
@@ -391,7 +393,7 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
       const customers = detail.byVoice.customer;
       const evidence: InsightEvidence[] = [
         { id: 'visibility', label: `Gemini API recommendation visibility: ${v.score} (${core.visibility.detail.counted} questions counted)` },
-        { id: 'discussion', label: `${customers} customer opinions and ${detail.raw.counted} counted opinions in total, from ${detail.uniqueSources} unique sources` },
+        { id: 'discussion', label: `${customers} customer opinions and ${detail.raw.counted} counted opinions in total, from ${detail.uniqueSources} threads, pages or videos` },
       ];
       if (customers >= 15 && v.score < 25) {
         checks.push({
@@ -514,8 +516,8 @@ function betweenTheLines(meta: JobMeta, data: JobData, core: Core, index: Eviden
         strength: tentative ? 'tentative' : 'established',
         ...(tentative ? { statusLabel: 'Potential tension, limited evidence' } : {}),
         observed: tentative
-          ? `${insight.observed} This rests on ${sourceWord(sources)} of the ${sourcesRead} read, so it is a potential tension, not a verified contradiction.`
-          : `${insight.observed} ${sourceWord(sources)} of the ${sourcesRead} read report it.`,
+          ? `${insight.observed} This rests on ${sourceWord(insight.evidenceIds.filter((id) => index.family(id) === 'audience'), core.items)}, so it is a potential tension, not a verified contradiction.`
+          : `${insight.observed} Reported in ${sourceWord(insight.evidenceIds.filter((id) => index.family(id) === 'audience'), core.items)}.`,
         // Only the matching complaint theme's verified quote is shown as an excerpt (N1); see complaintPassagesFor.
         evidence: [...statementEvidence, ...insightList(index, audienceIds, complaintPassagesFor(core.perception.complaints, audienceIds))],
         whyItMatters: "The brand's own site makes a promise that some customers in this sample say their experience did not match.",

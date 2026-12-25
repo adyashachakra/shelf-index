@@ -487,6 +487,12 @@ h3 {
   .si-seg.s6 { background: radial-gradient(130% 130% at 10% 90%, #f35627, #fba7c9); }
   .si-seg.own { background: transparent; box-shadow: inset 0 0 0 1.5px #f35627; color: #f35627; min-width: 96px; flex-grow: 0 !important; }
   .si-sov.compact .si-seg.own { min-width: 64px; }
+  /* Narrow screens (web report only, not the 12 pages): the tiles wrap onto rows so no number or name is cut off. */
+  @media (max-width: 600px) {
+    .si-sov:not(.page .si-sov) { flex-wrap: wrap; height: auto; }
+    .si-sov:not(.page .si-sov) .si-seg { flex: 1 1 30% !important; min-width: 30%; min-height: 76px; }
+    .si-sov:not(.page .si-sov) .si-seg span { white-space: normal; overflow: visible; }
+  }
   /* Web report only: on the box surface (#262626) the clay text falls below AA, so the label uses coral.
      The outline stays clay. Not applied inside the 12-page report (.page), which is locked. */
   .si-box .si-seg.own { color: var(--color-coral); }
@@ -1003,9 +1009,19 @@ body:has(.si-print) .si-skip { display: none; }
 .cvstack { position: relative; width: 34cqi; height: 42cqi; align-self: center; transform: rotateY(-16deg); perspective: 800px; }
 .cvstack i { position: absolute; inset: 0; border-radius: 3cqi; box-shadow: 0 2cqi 4cqi rgba(0, 0, 0, 0.25); overflow: hidden; }
 .cvstack i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background-image: var(--noise); background-size: 160px 160px; opacity: 0.15; mix-blend-mode: soft-light; pointer-events: none; }
-.cvstack i:nth-child(1) { background: #2a2a2a; transform: translate(6cqi, -5cqi); }
-.cvstack i:nth-child(2) { background: #ffceeb; transform: translate(3cqi, -2.5cqi); }
+.cvstack i:nth-child(1) { background: #2a2a2a; transform: translate(6cqi, -7cqi); }
+.cvstack i:nth-child(2) { background: #ffceeb; transform: translate(3cqi, -3.5cqi); }
 .cvstack i:nth-child(3) { background: #1d1d1d; }
+/* The three lenses: small labels on the strips of the back cards that peek out, the verdict on the front card. */
+.cvstack i { font-style: normal; display: flex; flex-direction: column; justify-content: space-between; padding: 0.95cqi 1.6cqi 3cqi; }
+.cvstack .cvlab { font-size: 1.2cqi; line-height: 1.4; letter-spacing: 0.01em; white-space: nowrap; }
+.cvstack i:nth-child(1) .cvlab { color: #f4f2ef; }
+.cvstack i:nth-child(2) .cvlab { color: #1d1d1d; }
+.cvstack i:nth-child(3) { padding: 2.4cqi 2.6cqi 3cqi; }
+.cvstack i:nth-child(3) .cvlab { color: #ffceeb; }
+.cvstack .cvverdict { text-wrap: balance; color: #f4f2ef; font-size: 3.6cqi; font-weight: 400; line-height: 1.05; letter-spacing: -0.12cqi; }
+.page .fixfor { display: block; font-size: max(1.3cqi, 7px); margin-top: 0.6cqi; }
+.page .nofix { font-size: max(1.5cqi, 8px); color: var(--g); border-left: 2px solid var(--clay); padding-left: 1.4cqi; }
 
 /* Evidence appendix: the same page as the report, one fixed sheet each (AppendixPages lays items out per sheet). */
 .page.apx .apx-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.1cqi; overflow: hidden; }

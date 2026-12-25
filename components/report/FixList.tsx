@@ -1,3 +1,4 @@
+import { fixEvidence, restsOn } from '@/lib/report/pages';
 import type { Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
@@ -32,15 +33,17 @@ export function FixList({ report }: { report: Report }) {
                   </p>
                 ) : null}
                 <p className="ui mt-2 text-[0.9rem]">
-                  <span className="font-semibold">Priority {fix.priority}</span>
-                  <span className="text-ink-soft"> of 5 (1 is first). </span>
+                  <span className="font-semibold">
+                    Order {index + 1} of {report.fixes.length}
+                  </span>
+                  <span className="text-ink-soft"> (1 is first). </span>
                   <span className="font-semibold">Effort: {fix.effort}.</span>
                 </p>
                 <p className="ui mt-2 text-[0.9rem]">
                   <span className="font-semibold">Rests on: </span>
-                  {fix.evidenceBase}.
+                  {restsOn(report, fix)}.
                 </p>
-                <EvidenceRefs ids={fix.evidenceIds} report={report} label="Supporting evidence" />
+                <EvidenceRefs ids={fixEvidence(report, fix)} report={report} label="Supporting evidence" />
               </div>
             </li>
           ))}

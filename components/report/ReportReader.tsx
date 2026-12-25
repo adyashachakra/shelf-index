@@ -23,7 +23,7 @@ export function ReportReader({
   pages: ReactNode[];
   appendix: AppendixItem[];
   brand: string;
-  footer: string;
+  footer: ReactNode;
   backHref: string;
   auto: boolean;
 }) {

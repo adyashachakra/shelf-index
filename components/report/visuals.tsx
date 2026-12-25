@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Report } from '@/lib/types';
-import { SENTIMENT_MID, SENTIMENT_MIN } from '@/lib/report/pages';
+import { opinionSources, SENTIMENT_MID, SENTIMENT_MIN } from '@/lib/report/pages';
+import { tallyText } from '@/lib/report/sources';
 import { opinionSplit, perceptualMap, shareOfVoice } from '@/lib/report/visuals';
 import { Status } from '../site/Status';
 import { EvidenceRefs } from './parts';
@@ -141,7 +142,7 @@ export function OpinionUnits({ report, compact = false }: { report: Report; comp
       </p>
       {compact ? null : (
         <figcaption className="si-key">
-          {s.counted} opinions counted from {s.sources} sources, one dot each. Mixed means both positive and negative; neutral means neither, and is
+          {s.counted} opinions counted, one dot each; the opinions read about the brand are {tallyText(opinionSources(report))}. Mixed means both positive and negative; neutral means neither, and is
           not part of the score. The score weighs creators and publications at half, so it is not the share of pink dots.
           {report.illustrative ? ' Every figure here is from the illustrative example.' : ''}
         </figcaption>

@@ -1,3 +1,4 @@
+import { tallyFor } from '@/lib/report/pages';
 import type { Disagreement, Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
@@ -38,7 +39,7 @@ export function Disconnect({ report }: { report: Report }) {
               <div className="mt-3 grid gap-6 md:grid-cols-2">
                 <div>
                   <p className="ui text-[0.9rem] font-semibold">
-                    Reported by {item.audienceSourceCount} {item.audienceSourceCount === 1 ? 'source' : 'sources'}
+                    Reported in {tallyFor(report, item.audienceEvidenceIds)}
                   </p>
                   <p className="mt-1">{item.audienceSays}</p>
                   <EvidenceRefs ids={item.audienceEvidenceIds} report={report} />

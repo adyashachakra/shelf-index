@@ -1,7 +1,18 @@
 import { evidenceClass } from '@/lib/evidence/relevance';
 import { MARKET_DISCLOSURE, VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
+import { opinionSources, restateCounts } from '@/lib/report/pages';
+import { tallyText } from '@/lib/report/sources';
 import type { Metric, Report } from '@/lib/types';
 import { ConfidenceTag, MetricValue } from './parts';
+
+/**
+ * Older stored reasons also say how many threads, pages or videos the opinions were "drawn from", counted under the
+ * old rule. The card already states the count under the one independent-source rule, so the old count is dropped
+ * rather than shown beside a different number.
+ */
+function withoutOldSourceCount(text: string): string {
+  return text.replace(/,? drawn from \d+ threads, pages or videos(?: on \d+ websites?)?/i, '');
+}
 
 function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: string; metric: Metric; reading: string; basis: string; footnote: string; note?: string }) {
   const scored = metric.status === 'scored';
@@ -17,8 +28,8 @@ function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: stri
       <div className="mt-4">
         {metric.status === 'scored' ? <ConfidenceTag level={metric.confidence} /> : null}
         {metric.status === 'scored' ? <p className="ui mt-2 text-[0.88rem] font-semibold">{basis}</p> : null}
-        <p className="mt-2 text-[0.95rem]">{metric.status === 'scored' ? reading : metric.reason}</p>
-        {metric.status === 'scored' ? <p className="ui mt-2 text-[0.85rem] text-ink-faint">{metric.confidenceReason}</p> : null}
+        <p className="mt-2 text-[0.95rem]">{metric.status === 'scored' ? reading : restateCounts(metric.reason, null)}</p>
+        {metric.status === 'scored' ? <p className="ui mt-2 text-[0.85rem] text-ink-faint">{withoutOldSourceCount(restateCounts(metric.confidenceReason, null))}</p> : null}
         {note ? <p className="ui mt-2 text-[0.85rem] text-ink-soft" data-testid="score-note">{note}</p> : null}
       </div>
     </div>
@@ -66,13 +77,13 @@ export function ScoreCards({ report }: { report: Report }) {
           name="Audience perception"
           metric={report.perception.metric}
           footnote="Higher means more positive sentiment in what people say."
-          basis={`Based on ${p.raw.counted} counted opinion${p.raw.counted === 1 ? '' : 's'} from ${p.uniqueSources} source${p.uniqueSources === 1 ? '' : 's'} on ${p.uniqueDomains.length} website${p.uniqueDomains.length === 1 ? '' : 's'}.`}
+          basis={`Based on ${p.raw.counted} counted opinion${p.raw.counted === 1 ? '' : 's'} on ${p.uniqueDomains.length} website${p.uniqueDomains.length === 1 ? '' : 's'}. The opinions read about the brand are ${tallyText(opinionSources(report))}.`}
           reading={`${p.raw.counted} counted opinions: ${p.raw.positive} positive, ${p.raw.mixed} mixed and ${p.raw.negative} negative.`}
         />
         <ScoreTag
-          name="Content gap severity"
+          name="Content gap severity (higher = worse)"
           metric={report.contentGap.metric}
-          footnote="Higher means a more severe gap. Lower is better."
+          footnote="Higher = worse: more of the buyer questions go unanswered on the brand's own pages."
           basis={contentGapBasis(g.checklist, g.pagesRead)}
           reading={contentGapReading(g.checklist, g.domain, g.pagesRead)}
         />

@@ -1,4 +1,6 @@
-import { keptUntil, PAGE_TITLES } from '@/lib/report/pages';
+import { keptUntilIso } from '@/lib/report/dates';
+import { PAGE_TITLES } from '@/lib/report/pages';
+import { LocalTime } from '../site/LocalTime';
 import type { Report } from '@/lib/types';
 import { ReportReader } from './ReportReader';
 import { buildReportPages } from './ReportPages';
@@ -18,8 +20,8 @@ export function ReportDocument({ report, backHref, auto, reportUrl }: { report: 
         brand={report.brand}
         footer={
           reportUrl && !report.illustrative
-            ? `Report kept until ${keptUntil(report)} at ${reportUrl}`
-            : `Report ${report.id.slice(0, 8)}, kept until ${keptUntil(report)}${report.illustrative ? '. Illustrative example' : ''}`
+            ? <>Report kept until <LocalTime iso={keptUntilIso(report.createdAt)} /> at {reportUrl}</>
+            : <>Report {report.id.slice(0, 8)}, kept until <LocalTime iso={keptUntilIso(report.createdAt)} />{report.illustrative ? '. Illustrative example' : ''}</>
         }
         backHref={backHref}
         auto={auto}

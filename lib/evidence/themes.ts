@@ -9,6 +9,7 @@ import type { EvidenceItem, EvidenceLabel, Theme, ThemeScope } from '../types';
 import type { LabelsOutput } from '../validation/model-output';
 import { stripSourceCounts, withoutOverclaim } from './overclaim';
 import { normalizeForMatch, quoteAppearsIn } from './quotes';
+import { tallyItems, tallyText } from '../report/sources';
 
 export type ThemeKind = 'praise' | 'complaint';
 type RawTheme = LabelsOutput['praise_themes'][number];
@@ -57,7 +58,7 @@ export function validateThemes(raw: RawTheme[], kind: ThemeKind, { byId, labelBy
     const stated = stripSourceCounts(theme.summary); // the count shown beside it comes from the code
     const summary =
       kind === 'complaint'
-        ? withoutOverclaim(stated, `${sourceCount} separate source${sourceCount === 1 ? '' : 's'} report this in their own words. See the sources listed here.`)
+        ? withoutOverclaim(stated, `Reported in ${tallyText(tallyItems(cited, [...byId.values()]))}, in their own words. See the sources listed here.`)
         : stated;
     // The same check on the short label: a label is a topic, not a verdict.
     const label = kind === 'complaint' ? withoutOverclaim(theme.label, `Reported experience ${themes.length + 1}`) : theme.label;
