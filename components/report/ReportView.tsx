@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { keptUntilIso } from '@/lib/report/dates';
-import { audienceHeadline, competitiveHeadline, shareHeadline } from '@/lib/report/pages';
+import { audienceHeadline, competitiveHeadline, contrastLine, shareHeadline } from '@/lib/report/pages';
 import { LocalTime } from '../site/LocalTime';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
@@ -121,7 +121,7 @@ function Overview({ report }: { report: Report }) {
           {report.brand}{' '}
           <em>What people say about {report.brand}, what Gemini says about it, and where the two part ways.</em>
         </h1>
-        {report.disconnect.status === 'assessed' && report.disconnect.headline ? <p className="si-headline mark">{report.disconnect.headline}</p> : null}
+        {contrastLine(report) ? <p className="si-headline mark">{contrastLine(report)}</p> : null}
       </header>
 
       <div className="mt-10">

@@ -615,7 +615,103 @@ const SITE_QUESTIONS: Partial<Record<CategoryId, [string, string][]>> = {
     ['where to buy', 'Where can I buy the clothes, in store or online?'],
     ['gifting', 'Are there gift cards or pieces that make a good gift?'],
   ],
+  homeware: [
+    ['materials', 'What are the pieces made from?'],
+    ['sizes', 'What are the sizes and dimensions of each piece?'],
+    ['care', 'How should I clean and care for each piece?'],
+    ['which product', 'Which pieces suit a room, a space or a style?'],
+    ['value', 'Why are the pieces priced as they are, and how long do they last?'],
+    ['sustainability', 'What does the brand do about sustainability and production?'],
+    ['delivery', 'How is delivery handled, and is assembly needed?'],
+    ['returns', 'What is the returns policy?'],
+    ['where to buy', 'Where can I buy the pieces, in store or online?'],
+  ],
+  cookware: [
+    ['materials', 'What are the pans made from, and are the coatings safe?'],
+    ['compatibility', 'Do they work on induction, and are they oven-safe?'],
+    ['care', 'How should I clean them, and are they dishwasher-safe?'],
+    ['which product', 'Which piece or set should I choose for how I cook?'],
+    ['value', 'Why are they priced as they are, and how long do they last?'],
+    ['warranty', 'What warranty comes with them?'],
+    ['returns', 'What is the returns policy?'],
+    ['where to buy', 'Where can I buy them?'],
+  ],
+  agencies: [
+    ['services', 'What services does the agency offer?'],
+    ['clients', 'Which industries and kinds of clients does it work with?'],
+    ['work', 'Where can I see examples of its work or case studies?'],
+    ['pricing', 'How does it price its work, and what does an engagement look like?'],
+    ['process', 'How does a project run, and how long does it take?'],
+    ['team', 'Who is on the team, and where are they based?'],
+    ['getting started', 'How do I start working with the agency?'],
+  ],
 };
+
+/**
+ * Site questions for the categories that run on the written-questions path ("other"), by the form category's noun
+ * (lib/categories.ts). Without these, a restaurant or a travel brand was checked against a product shop's
+ * questions ("What is the returns policy?"). Quality pass, 25 Dec 2026.
+ */
+const SITE_QUESTIONS_BY_NOUN: Record<string, [string, string][]> = {
+  'food and beverage': [
+    ['ingredients', 'What ingredients are in the products, and what allergens do they contain?'],
+    ['dietary needs', 'Which products suit dietary needs such as vegan, gluten-free or low sugar?'],
+    ['nutrition', 'What is the nutrition information for each product?'],
+    ['which product', 'Which flavours or products should I try first?'],
+    ['storage', 'How should the products be stored, and how long do they keep?'],
+    ['value', 'Why are the products priced as they are, and what do I get for the money?'],
+    ['sourcing', 'Where do the ingredients come from, and how are they produced?'],
+    ['where to buy', 'Where can I buy the products?'],
+  ],
+  'restaurant and hospitality': [
+    ['menu', 'What is on the menu, and what does it cost?'],
+    ['dietary needs', 'Are there options for dietary needs or allergies?'],
+    ['booking', 'How do I book a table or a stay, and is booking needed?'],
+    ['locations', 'Where are the locations, and when are they open?'],
+    ['groups', 'Can it host groups, events or private dining?'],
+    ['delivery', 'Is there takeaway or delivery?'],
+    ['accessibility', 'Is the venue accessible?'],
+  ],
+  car: [
+    ['models', 'Which models and versions are available, and at what price?'],
+    ['running costs', 'What does it cost to run, in fuel or charging?'],
+    ['safety', 'How safe is it, and what safety ratings does it have?'],
+    ['warranty', 'What warranty and servicing come with it?'],
+    ['which model', 'Which model suits my needs?'],
+    ['test drive', 'How do I book a test drive or find a dealer?'],
+    ['finance', 'What finance or leasing options are there?'],
+  ],
+  'consumer electronics': [
+    ['specifications', 'What are the specifications of each product?'],
+    ['which product', 'Which model should I choose for my needs?'],
+    ['compatibility', 'What does it work with, and what do I need to set it up?'],
+    ['warranty', 'What warranty and repair support come with it?'],
+    ['updates', 'How long will it get software updates?'],
+    ['value', 'Why is it priced as it is, compared with other models?'],
+    ['returns', 'What is the returns policy?'],
+    ['where to buy', 'Where can I buy it?'],
+  ],
+  'health and wellness': [
+    ['ingredients', 'What is in the products, and in what amounts?'],
+    ['evidence', 'Are the products tested or certified by a third party?'],
+    ['suitability', 'Who are the products for, and who should not use them?'],
+    ['how to use', 'How should each product be used or taken?'],
+    ['which product', 'Which product should I choose for my need?'],
+    ['value', 'Why are the products priced as they are, and is there a subscription?'],
+    ['returns', 'What is the returns or refund policy?'],
+    ['where to buy', 'Where can I buy the products?'],
+  ],
+  'travel and leisure': [
+    ['included', 'What is included in the price?'],
+    ['cancellation', 'What is the cancellation and change policy?'],
+    ['which option', 'Which trip, room or package suits my plans?'],
+    ['locations', 'Where does it operate, and how do I get there?'],
+    ['who for', 'Is it suitable for families, couples or groups?'],
+    ['accessibility', 'Is it accessible for people with reduced mobility?'],
+    ['booking', 'How do I book, and when do I pay?'],
+  ],
+};
+
 
 const GENERIC_SITE_QUESTIONS: [string, string][] = [
   ['materials or ingredients', 'What are the products made from?'],
@@ -629,7 +725,8 @@ const GENERIC_SITE_QUESTIONS: [string, string][] = [
 ];
 
 /** The questions a brand's own site should answer, for the category. Customer concerns from the audit are added to these. */
-export function siteQuestionsFor(category: CategoryId): SiteQuestion[] {
-  const list = category === 'agencies' ? GENERIC_SITE_QUESTIONS.filter(([t]) => !['how to use', 'returns', 'materials or ingredients'].includes(t)) : (SITE_QUESTIONS[category] ?? GENERIC_SITE_QUESTIONS);
+export function siteQuestionsFor(category: CategoryId, categoryNoun?: string): SiteQuestion[] {
+  const byNoun = category === 'other' && categoryNoun ? SITE_QUESTIONS_BY_NOUN[categoryNoun.trim().toLowerCase()] : undefined;
+  const list = byNoun ?? SITE_QUESTIONS[category] ?? GENERIC_SITE_QUESTIONS;
   return list.map(([topic, text], i) => ({ id: `s${i + 1}`, topic, text }));
 }

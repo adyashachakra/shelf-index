@@ -124,7 +124,12 @@ export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis 
     if (sources < FEW_INDEPENDENT_SOURCES || threads === 0) {
       reasons.push({
         id: 'few_reviews',
-        text: `This audit found ${plural(sources, 'independent customer or reviewer source', 'independent customer or reviewer sources')} and ${plural(threads, 'customer discussion thread', 'customer discussion threads')} about ${brand}. With little independent coverage, Gemini may have less to go on when it decides which brands to name.`,
+        // "Little coverage" only when the sources really are few; many sources with no discussion thread say just
+        // that (quality pass, 25 Dec 2026), so the reason never contradicts the source count on page 6.
+        text:
+          sources < FEW_INDEPENDENT_SOURCES
+            ? `This audit found ${plural(sources, 'independent customer or reviewer source', 'independent customer or reviewer sources')} and ${plural(threads, 'customer discussion thread', 'customer discussion threads')} about ${brand}. With little independent coverage, Gemini may have less to go on when it decides which brands to name.`
+            : `This audit found ${plural(sources, 'independent customer or reviewer source', 'independent customer or reviewer sources')} about ${brand} but no customer discussion threads. With little everyday shopper discussion to read, Gemini may have less to go on when it decides which brands to name.`,
         evidenceIds: spreadIds(audience, MAX_AUDIENCE_IDS),
       });
     }

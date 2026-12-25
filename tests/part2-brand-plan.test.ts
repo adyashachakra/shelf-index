@@ -1,6 +1,7 @@
 // Part 2 brand-specific plan (lib/audit/brand-plan.ts), tested with simulated profiles and answers only
 // (tests/fixtures/part2-profiles.ts, TEST DATA). No Gemini call, no search, no network, no storage.
 import assert from 'node:assert/strict';
+import { CATEGORIES } from '../lib/categories';
 import test from 'node:test';
 import {
   categoryDrift,
@@ -360,7 +361,7 @@ test('subredditsFor follows category, tier and profile', () => {
 });
 
 test('siteQuestionsFor: 9 skincare and 9 fashion questions, ids s1.., no brand names', () => {
-  for (const [cat, n] of [['skincare', 9], ['fashion', 9], ['homeware', 8], ['agencies', 5]] as const) {
+  for (const [cat, n] of [['skincare', 9], ['fashion', 9], ['homeware', 9], ['cookware', 8], ['agencies', 7]] as const) {
     const qs = siteQuestionsFor(cat);
     assert.equal(qs.length, n, cat);
     assert.deepEqual(qs.map((q) => q.id), qs.map((_, i) => `s${i + 1}`));
@@ -371,6 +372,27 @@ test('siteQuestionsFor: 9 skincare and 9 fashion questions, ids s1.., no brand n
   }
   assert.ok(siteQuestionsFor('skincare').some((q) => q.topic === 'sensitive skin'));
   assert.ok(siteQuestionsFor('fashion').some((q) => q.topic === 'fit and sizing'));
+});
+
+// Quality pass (25 Dec 2026): a site is checked against questions that fit its kind of business. Before, every
+// category on the written-questions path (food, restaurants, cars, electronics, wellness, travel) got a product
+// shop's list, and an agency was asked which "product" to choose.
+test('siteQuestionsFor: every form category gets questions that fit its kind of business', () => {
+  const generic = siteQuestionsFor('other').map((q) => q.text).join('|');
+  for (const c of CATEGORIES) {
+    const qs = siteQuestionsFor(c.engine, c.noun);
+    assert.ok(qs.length >= 7, `${c.id}: at least 7 questions`);
+    assert.deepEqual(qs.map((q) => q.id), qs.map((_, i) => `s${i + 1}`));
+    assert.equal(new Set(qs.map((q) => q.text)).size, qs.length, `${c.id}: no repeated question`);
+    if (c.id !== 'other') assert.notEqual(qs.map((q) => q.text).join('|'), generic, `${c.id}: its own list, not the generic one`);
+  }
+  // Services and venues are never asked about products, returns or materials.
+  for (const id of ['agencies', 'restaurants', 'travel']) {
+    const c = CATEGORIES.find((x) => x.id === id)!;
+    for (const q of siteQuestionsFor(c.engine, c.noun)) assert.doesNotMatch(q.text, /\bproducts?\b|\breturns\b|made from/i, `${id}: "${q.text}"`);
+  }
+  // A typed-in category still gets the generic product list.
+  assert.equal(siteQuestionsFor('other', 'garden furniture').map((q) => q.text).join('|'), generic);
 });
 
 test('simulated answers match the planned questions one to one', () => {

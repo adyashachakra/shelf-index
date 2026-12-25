@@ -319,6 +319,47 @@ project records made at the time. Options are listed only where they were docume
 - **Numbering note (25 Dec 2026):** first written as PD-24 on branch `audit-counter`; renumbered PD-26 when
   `v1.2-development` was merged in, because PD-24 is the Aesop Part 1 decision and PD-25 is Part 2 (PR #24).
 
+### PD-27. V1.2 quality pass: report wording that never overstates, for every kind of brand (25 Dec 2026)
+- **Asked by Adyasha Chakra, 25 Dec 2026:** read the saved and simulated reports as a senior brand strategist, a CMO
+  and a marketing professor; fix anything inconsistent, overclaimed, empty or generic, for every kind of brand, with
+  general fixes only and a check for each class of mistake. Time-boxed to 2.5 hours, before the V1.2 release.
+- **What was read (DOCUMENTED):** the Aesop report (`ac678f7a`), the format 7 to 10 fixtures, the illustrative
+  example, and five new simulated reports (TEST DATA in `tests/ui/simulated-reports.ts`): a luxury fashion brand, a
+  mass homeware brand, a food brand, a tech brand and a small skincare brand with too few opinions for a score.
+- **Changes (Claude, PROPOSED, for her review in the PR):**
+  - Page 2 no longer subtracts perception from visibility ("Perception is 86 points higher than visibility"). The two
+    scores measure different things, and the sentence repeated the line below it. The web report's headline and its
+    disconnect section show one plain line built from the scores: "Perception 55, visibility 86: the people who
+    discuss the brand are divided on it, and Gemini recommends it often." This replaces stored lines such as "than
+    customer sentiment supports" in older reports too.
+  - The diagnosis said "Gemini's answers rarely put it forward" whatever the count, including 4 of 7. How often
+    Gemini names the brand now comes from the one frequency rule everywhere.
+  - Page 6's lead word ("Mostly positive", "Divided", "Mostly critical") follows the perception score bands (60 and
+    40) used by the verdict. Before, 9 positive, 7 mixed and 7 negative read "Mostly critical". With too few opinions
+    for a score, page 6 says so instead of giving a lead word.
+  - A small brand with too few opinions for a score gets the approved line "Few people talk about it, and Gemini ..."
+    instead of only "Not enough evidence yet", so the verdict still says what Gemini did.
+  - Page 7: when neither step is weaker, the headline names both measures; the site measure reads "answers or touches
+    on 5 of 9", the same words as its table row.
+  - "With little independent coverage" is said only on fewer than 8 independent sources; with more sources and no
+    discussion thread, the reason says exactly that. The example report no longer shows a reason its own rule would
+    not give.
+  - Singular counts ("1 video", not "1 videos"); "No Reddit threads found." instead of "Reddit silent."; the fixes
+    note no longer says "only those are shown" when one more is in the appendix.
+  - Site questions fit the kind of business: new lists for home and living, cookware, agencies, food and beverage,
+    restaurants, cars, consumer electronics, health and wellness, and travel. Before, every category on the
+    written-questions path was checked against a product shop's list (a restaurant was asked for its returns policy,
+    and an agency which "product" to choose). Typed-in categories keep the generic list.
+- **Checks added:** 9 new report checks (18 to 26 in `tests/ui/report-integrity.test.tsx`), run on every saved and
+  simulated report, and one site-question check per form category (`tests/part2-brand-plan.test.ts`).
+- **Not changed:** design, layout, scores, thresholds, opinion classes, report format (still 12), the engine's
+  requests or quota use.
+- **Locked files:** the wording changes touch `components/report/ReportPages.tsx`, locked at `f7ded59`. Claude read
+  her 25 Dec 2026 request (fix anything inconsistent or overclaimed in the reports) as covering wording only; no
+  layout, design or print CSS changed. Her approval of the PR confirms this; if she does not want the locked file
+  changed, the page 2 and page 7 wording changes come out and the rest stands.
+- **Status:** in review on branch `quality-pass-v1.2`. Not in Production.
+
 ---
 
 ## Deferred or rejected, on record

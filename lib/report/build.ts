@@ -190,7 +190,7 @@ function disconnectSection(data: JobData, core: Core): DisconnectSection {
     headline = `People rate this brand better than Gemini recommends it: audience perception is ${p.score}, Gemini API recommendation visibility is ${v.score}.`;
   } else if (gap >= 20) {
     direction = 'ai_over';
-    headline = `Gemini recommends this brand more readily than customer sentiment supports: visibility is ${v.score}, audience perception is ${p.score}.`;
+    headline = `Gemini names this brand more readily than the people who discuss it rate it: visibility is ${v.score}, audience perception is ${p.score}.`;
   }
   return { status: 'assessed', direction, gap, headline, disagreements, note };
 }
@@ -669,7 +669,7 @@ export function buildReport(job: JobMeta, data: JobData): Report {
   // Format 12: a fix must rest on two or more independent sources (lib/audit/stages/synthesis.ts). Nothing is padded.
   else if (fixes.length < MIN_FIXES) fixesNote = fewFixesNote(fixes.length);
   else if (fixes.length < 5) {
-    fixesNote = `Only ${fixes.length} recommendation${fixes.length === 1 ? '' : 's'} passed this audit's rules, so only ${fixes.length === 1 ? 'that one is' : 'those are'} shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.`;
+    fixesNote = `Only ${fixes.length} recommendation${fixes.length === 1 ? '' : 's'} passed this audit's rules. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.`;
   }
 
   // Evidence shown in the report: everything labeled relevant or cited, the site pages, and claim sources.

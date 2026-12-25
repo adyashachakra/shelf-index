@@ -38,7 +38,7 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
   const { meta, data } = ctx;
   // Format 12: the questions a brand's own site should answer (ingredients, sizes, where to buy...), with the
   // concerns customers raised in this audit added below. The shopper questions are no longer the site checklist.
-  if (!data.siteQuestions) await ctx.save('siteQuestions', siteQuestionsFor(meta.categoryId));
+  if (!data.siteQuestions) await ctx.save('siteQuestions', siteQuestionsFor(meta.categoryId, meta.categoryNoun));
 
   // --- 7a. find the official site and read a sample of its pages ---
   if (!data.site) {

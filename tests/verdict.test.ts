@@ -32,5 +32,6 @@ test('it never says more than the numbers', () => {
   assert.equal(executiveHeadline(at(86, 20, 2)), 'People like it. Gemini rarely brings it up.', 'named twice is "rarely"');
   assert.equal(executiveHeadline(at(86, 10, 1)), 'People like it. Gemini rarely brings it up.', 'named once is "rarely"');
   assert.equal(executiveHeadline(at(40, 0, 0, 40)), "People have doubts, and Gemini doesn't bring it up.", 'many opinions is not "few people"');
-  assert.equal(executiveHeadline(at(null, 0, 0)), 'Not enough evidence yet to compare people and Gemini');
+  assert.equal(executiveHeadline(at(null, 0, 0)), "Few people talk about it, and Gemini doesn't either.", 'too few opinions for a score is "few people"');
+  assert.equal(executiveHeadline(at(null, null, 0)), 'Not enough evidence yet to compare people and Gemini', 'neither side measured');
 });
