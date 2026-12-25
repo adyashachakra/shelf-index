@@ -21,13 +21,14 @@ A holistic, secure brand audit that gathers evidence from many websites, not jus
 - V1.2 on `v1.2-development`: integrity, clarity and evidence fixes (M1 to M3, N1), security hygiene, visitor hashing.
 - V2.1 design, the 12-page report with an evidence appendix, and the PDF (PR #16). Pre-release fixes (PR #18).
 - One approved Preview audit (Sulwhasoo, 13 Dec) passed.
-- Report recovery today (VERIFIED in code): each report stays at its own link for 7 days, and "My audits" lists past audits in that browser only.
+- Report recovery (PR #21, PD-23): a Copy link on the report and progress pages, and the report link printed in the PDF, alongside "My audits" in the browser.
 
 ## What's left, in order (times are ESTIMATED, in working days of Claude implementation plus her review)
 1. **Release V1.2 / V2.1** (2 to 4 days): close the readiness must-fix items, one approved Preview audit on the release commit, update DEPLOY.md and run its checks, then her approval. The V1.1 rollback route ends around 30 Dec.
 2. **Report recovery for 7 days** (in review): decided 16 Dec 2026 (PD-23): a Copy link on the report and progress pages, and the report link printed in the PDF. Built in PR #21, awaiting her approval.
 2a. **Aesop report fixes, Part 1** (in review, 16 Dec 2026, PD-24): one source rule, whole text, plain verdict, citations that fit their claim, local dates, automatic checks on every report. Merged in PR #23 (17 Dec 2026).
 2b. **Aesop report fixes, Part 2** (in review, 17 Dec 2026, PD-25): brand profile first, 3 generic and 5 brand-specific questions, tier-matched rivals with sister brands flagged, "best of" list search, site questions, a visibility diagnosis as a hypothesis, fixes on 2+ independent sources, report format 12. Next: her review of the PR, then one approved Preview audit to see it on real data.
+2c. **Daily audit counter on the home page** (in review, PR #22, PD-26): shows before typing whether an audit can start today, read from the existing limit counters. Awaiting her approval.
 3. **Safe evidence-gathering foundation** (2 to 3 days): review and finish PRs #13 (safe fetcher), #14 (robots parser), #15 (page metadata).
 4. **Evidence from the brand's own site** (1 to 2 weeks): F1 AI-crawler access check, then F2 product page facts check.
 5. **Richer use of AI answers** (1 to 2 weeks): F4 retailers and products named, then F3 why rivals get named, F5 caution mentions, F6 extraction accuracy.
