@@ -1,6 +1,6 @@
 import { evidenceClass } from '@/lib/evidence/relevance';
-import { MARKET_DISCLOSURE, VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
-import { opinionSources, restateCounts } from '@/lib/report/pages';
+import { VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
+import { HOW_CALCULATED, marketLine, NOT_COMPARABLE, opinionSources, restateCounts, splitSentence } from '@/lib/report/pages';
 import { tallyText } from '@/lib/report/sources';
 import type { Metric, Report } from '@/lib/types';
 import { ConfidenceTag, MetricValue } from './parts';
@@ -14,7 +14,7 @@ function withoutOldSourceCount(text: string): string {
   return text.replace(/,? drawn from \d+ threads, pages or videos(?: on \d+ websites?)?/i, '');
 }
 
-function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: string; metric: Metric; reading: string; basis: string; footnote: string; note?: string }) {
+function ScoreTag({ name, metric, reading, basis, footnote, note, how, split }: { name: string; metric: Metric; reading: string; basis: string; footnote: string; note?: string; how: string; split?: string | null }) {
   const scored = metric.status === 'scored';
   return (
     <div className={`si-score-panel ${scored ? '' : 'no-data'}`}>
@@ -30,6 +30,15 @@ function ScoreTag({ name, metric, reading, basis, footnote, note }: { name: stri
         {metric.status === 'scored' ? <p className="ui mt-2 text-[0.88rem] font-semibold">{basis}</p> : null}
         <p className="mt-2 text-[0.95rem]">{metric.status === 'scored' ? reading : restateCounts(metric.reason, null)}</p>
         {metric.status === 'scored' ? <p className="ui mt-2 text-[0.85rem] text-ink-faint">{withoutOldSourceCount(restateCounts(metric.confidenceReason, null))}</p> : null}
+        {metric.status === 'scored' && split ? (
+          <p className="ui mt-2 text-[0.88rem]" data-testid="visibility-split">
+            <span className="font-semibold">{split}</span> {NOT_COMPARABLE}
+          </p>
+        ) : null}
+        <p className="ui mt-2 text-[0.85rem] text-ink-soft" data-testid="how-calculated">
+          <span className="font-semibold text-ink">How it is calculated: </span>
+          {how}
+        </p>
         {note ? <p className="ui mt-2 text-[0.85rem] text-ink-soft" data-testid="score-note">{note}</p> : null}
       </div>
     </div>
@@ -71,7 +80,9 @@ export function ScoreCards({ report }: { report: Report }) {
           footnote="Higher means Gemini recommends the brand more often and earlier."
           basis={`Based on ${v.counted} counted question${v.counted === 1 ? '' : 's'}${v.excluded > 0 ? `, ${v.excluded} left out` : ''}${v.failed > 0 ? `, ${v.failed} without an answer` : ''}.`}
           reading={`Named in ${v.appearances} of ${v.counted} counted answers${v.averagePosition !== null ? `, at average position ${v.averagePosition} when recommended` : ''}.`}
-          note={MARKET_DISCLOSURE}
+          note={marketLine(report)}
+          how={HOW_CALCULATED.visibility}
+          split={splitSentence(report)}
         />
         <ScoreTag
           name="Audience perception"
@@ -79,6 +90,7 @@ export function ScoreCards({ report }: { report: Report }) {
           footnote="Higher means more positive sentiment in what people say."
           basis={`Based on ${p.raw.counted} counted opinion${p.raw.counted === 1 ? '' : 's'} on ${p.uniqueDomains.length} website${p.uniqueDomains.length === 1 ? '' : 's'}. The opinions read about the brand are ${tallyText(opinionSources(report))}.`}
           reading={`${p.raw.counted} counted opinions: ${p.raw.positive} positive, ${p.raw.mixed} mixed and ${p.raw.negative} negative.`}
+          how={HOW_CALCULATED.perception}
         />
         <ScoreTag
           name="Content gap severity (higher = worse)"
@@ -86,6 +98,7 @@ export function ScoreCards({ report }: { report: Report }) {
           footnote="Higher = worse: more of the buyer questions go unanswered on the brand's own pages."
           basis={contentGapBasis(g.checklist, g.pagesRead)}
           reading={contentGapReading(g.checklist, g.domain, g.pagesRead)}
+          how={HOW_CALCULATED.contentGap}
         />
       </div>
       <p className="ui mt-4 text-[0.92rem] text-ink-soft">

@@ -888,6 +888,14 @@ h3 {
   .pmap .pb.me { color: #fff; }
   .pmap .pb span { position: absolute; top: 0; left: calc(var(--s) / 2 + 6px); transform: translateY(-50%); z-index: 3; white-space: nowrap; }
   .pmap .pb.lft span { left: auto; right: calc(var(--s) / 2 + 6px); }
+  /* Phones: labels inside the map are hidden so none sits on a bubble; the legend under the map gives them instead. */
+  .key.pmap-legend { display: none; }
+  @media (max-width: 640px) {
+    .pmap:not(.on-page) .mlx, .pmap:not(.on-page) .mly, .pmap:not(.on-page) .qz, .pmap:not(.on-page) .ax { display: none; }
+    .key.pmap-legend { display: block; }
+  }
+  /* A hypothesis, not a finding (Part 2): a dashed outline in the existing rule colour, no new colour. */
+  .si-hyp { border: 1px dashed var(--color-ink-faint); border-radius: 4px; padding: 16px 20px; }
   .key { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--color-ink-faint); margin: 10px 0 0; }
 
   /* Named by AI bars */
@@ -1022,6 +1030,10 @@ body:has(.si-print) .si-skip { display: none; }
 .cvstack .cvverdict { text-wrap: balance; color: #f4f2ef; font-size: 3.6cqi; font-weight: 400; line-height: 1.05; letter-spacing: -0.12cqi; }
 .page .fixfor { display: block; font-size: max(1.3cqi, 7px); margin-top: 0.6cqi; }
 .page .nofix { font-size: max(1.5cqi, 8px); color: var(--g); border-left: 2px solid var(--clay); padding-left: 1.4cqi; }
+.page .nofix .cl { margin-top: 0.6cqi; gap: 0.4cqi; }
+/* Page 10: a disagreement or a diagnosis is a hypothesis, not a finding: dashed outline, no fill. */
+.page .sbox.hyp { background: transparent; border: 1px dashed var(--g); }
+.page .sbox .cl { gap: 0.5cqi; }
 
 /* Evidence appendix: the same page as the report, one fixed sheet each (AppendixPages lays items out per sheet). */
 .page.apx .apx-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.1cqi; overflow: hidden; }

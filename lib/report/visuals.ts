@@ -87,7 +87,7 @@ export function perceptualMap(report: Report): { points: MapPoint[]; unplaced: {
     const sent = row.sentiment.status === 'scored' ? row.sentiment.score : null;
     if (vis === null || sent === null) {
       const missing = vis === null ? row.visibility : row.sentiment;
-      const reason = 'reason' in missing && missing.reason ? missing.reason : vis === null ? 'No AI visibility score.' : 'No sentiment score.';
+      const reason = 'reason' in missing && missing.reason ? missing.reason : vis === null ? 'No Gemini visibility score.' : 'No sentiment score.';
       unplaced.push({ name: row.name, reason });
       continue;
     }

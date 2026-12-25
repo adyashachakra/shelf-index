@@ -114,8 +114,8 @@ test('report pages: entry points read the named-first brand from the saved rows'
 
 test('report pages: the perceptual-map midline is the prototype sentiment midpoint, and readings follow it', () => {
   assert.equal(SENTIMENT_MID, 72);
-  assert.equal(mapReading(30, 80), 'Liked, but rarely put forward by AI');
-  assert.equal(mapReading(80, 60), 'Put forward by AI more than it is liked');
+  assert.equal(mapReading(30, 80), 'Sentiment above its midline; Gemini visibility below its midline');
+  assert.equal(mapReading(80, 60), 'Sentiment below its midline; Gemini visibility above its midline');
   assert.match(competitiveHeadline(EXAMPLE_REPORT), /of \d brands placed$/);
 });
 

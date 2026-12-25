@@ -141,7 +141,7 @@ function Overview({ report }: { report: Report }) {
             <a href="#audience">Open Audience</a>
           </p>
         </Box>
-        <Box className="s7" title="Seen by AI against liked by people" tag={<DataTag report={report} />}>
+        <Box className="s7" title="Seen by Gemini against liked by people" tag={<DataTag report={report} />}>
           <PerceptualMap report={report} compact />
           <p className="si-key">
             <a href="#competitor-map">Open Competitors</a>
@@ -306,7 +306,7 @@ export function ReportView({ report, pdfHref, linkPath }: { report: Report; pdfH
       label: 'Competitors',
       node: (
         <>
-          <ModuleHead cap="Competitors" title={`${competitiveHeadline(report)}.`} em="Seen by AI against liked by people." status={<Status kind="live" />} />
+          <ModuleHead cap="Competitors" title={`${competitiveHeadline(report)}.`} em="Seen by Gemini against liked by people." status={<Status kind="live" />} />
           {report.competitors.kind === 'recommended_brands' ? null : (
             <div className="si-grid12">
               <div className="si-box s5">

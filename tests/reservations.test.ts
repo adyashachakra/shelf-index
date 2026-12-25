@@ -43,11 +43,12 @@ test('reserve claims the daily slot, the visitor slot and the credits together',
   const outcome = await reserveAudit('job1', 'visitorA');
   const keys = keysOf(outcome);
   assert.equal(outcome.ok && outcome.tier, 'full');
-  assert.equal(outcome.ok && outcome.credits, 9);
+  // Full depth is 10 credits since format 12 (the tenth is the "best of" list search).
+  assert.equal(outcome.ok && outcome.credits, 10);
   assert.equal(await getNumber(keys.day), 1);
   assert.equal(await getNumber(keys.visitor), 1);
-  assert.equal(await getNumber(keys.month), 9);
-  assert.deepEqual(await reservationState('job1'), { reserved: 9, spent: 0, state: 'active' });
+  assert.equal(await getNumber(keys.month), 10);
+  assert.deepEqual(await reservationState('job1'), { reserved: 10, spent: 0, state: 'active' });
 });
 
 test('a refused reservation writes nothing at all', async () => {
@@ -56,14 +57,14 @@ test('a refused reservation writes nothing at all', async () => {
   const second = await reserveAudit('job2', 'visitorA');
   assert.deepEqual(second, { ok: false, reason: 'visitor' });
   assert.equal(await getNumber(first.day), 1, 'the daily counter must not move');
-  assert.equal(await getNumber(first.month), 9, 'the monthly counter must not move');
+  assert.equal(await getNumber(first.month), 10, 'the monthly counter must not move');
   assert.equal(await reservationState('job2'), null);
 
   keysOf(await reserveAudit('job3', 'visitorB'));
   const fourth = await reserveAudit('job4', 'visitorC');
   assert.deepEqual(fourth, { ok: false, reason: 'daily' });
   assert.equal(await getNumber(first.day), 2);
-  assert.equal(await getNumber(first.month), 18);
+  assert.equal(await getNumber(first.month), 20);
   assert.equal(await reservationState('job4'), null);
 });
 
@@ -74,7 +75,7 @@ test('simultaneous visitors cannot exceed the daily limit', async () => {
   assert.ok(attempts.filter((a) => !a.ok).every((a) => !a.ok && a.reason === 'daily'));
   const keys = keysOf(winners[0]);
   assert.equal(await getNumber(keys.day), 2);
-  assert.equal(await getNumber(keys.month), 18);
+  assert.equal(await getNumber(keys.month), 20);
 });
 
 test('simultaneous visitors cannot exceed the monthly credit ceiling', async () => {
@@ -101,42 +102,42 @@ test('near the ceiling a smaller research depth is chosen before refusing', asyn
 
 test('spending can never exceed the reservation, and unused credits are returned exactly once', async () => {
   const keys = keysOf(await reserveAudit('job1', 'visitorA'));
-  for (let i = 0; i < 9; i += 1) assert.equal(await spendCredits('job1', 1), true);
-  assert.equal(await spendCredits('job1', 1), false, 'the tenth credit must be refused');
+  for (let i = 0; i < 10; i += 1) assert.equal(await spendCredits('job1', 1), true);
+  assert.equal(await spendCredits('job1', 1), false, 'the eleventh credit must be refused');
   await unspendCredits('job1', 4);
-  assert.deepEqual(await reservationState('job1'), { reserved: 9, spent: 5, state: 'active' });
+  assert.deepEqual(await reservationState('job1'), { reserved: 10, spent: 6, state: 'active' });
 
   const settled = await settleReservation('job1', keys, false);
   assert.deepEqual(settled, { settled: true, creditsReturned: 4, slotsReturned: false });
-  assert.equal(await getNumber(keys.month), 5, 'the month now holds only what was actually spent');
+  assert.equal(await getNumber(keys.month), 6, 'the month now holds only what was actually spent');
   assert.equal(await getNumber(keys.day), 1, 'the daily slot stays used');
 
   const again = await settleReservation('job1', keys, false);
   assert.deepEqual(again, { settled: false, creditsReturned: 0, slotsReturned: false });
-  assert.equal(await getNumber(keys.month), 5, 'settling twice must not return credits twice');
+  assert.equal(await getNumber(keys.month), 6, 'settling twice must not return credits twice');
   assert.equal(await spendCredits('job1', 1), false, 'a settled reservation cannot be spent from');
 });
 
 test('a failed audit that spent nothing gives back its slots; one that spent keeps them', async () => {
   const unspent = keysOf(await reserveAudit('job1', 'visitorA'));
-  assert.deepEqual(await settleReservation('job1', unspent, true), { settled: true, creditsReturned: 9, slotsReturned: true });
+  assert.deepEqual(await settleReservation('job1', unspent, true), { settled: true, creditsReturned: 10, slotsReturned: true });
   assert.equal(await getNumber(unspent.day), 0);
   assert.equal(await getNumber(unspent.visitor), 0);
   assert.equal(await getNumber(unspent.month), 0);
 
   const spent = keysOf(await reserveAudit('job2', 'visitorA'));
   await spendCredits('job2', 2);
-  assert.deepEqual(await settleReservation('job2', spent, true), { settled: true, creditsReturned: 7, slotsReturned: false });
+  assert.deepEqual(await settleReservation('job2', spent, true), { settled: true, creditsReturned: 8, slotsReturned: false });
   assert.equal(await getNumber(spent.day), 1);
   assert.equal(await getNumber(spent.month), 2);
 });
 
 test('an overcharge by the provider is recorded immediately', async () => {
   const keys = keysOf(await reserveAudit('job1', 'visitorA'));
-  for (let i = 0; i < 9; i += 1) await spendCredits('job1', 1);
+  for (let i = 0; i < 10; i += 1) await spendCredits('job1', 1);
   await recordOverage('job1', keys.month, 2);
-  assert.deepEqual(await reservationState('job1'), { reserved: 11, spent: 11, state: 'active' });
-  assert.equal(await getNumber(keys.month), 11, 'reality wins: the month reflects what was charged');
+  assert.deepEqual(await reservationState('job1'), { reserved: 12, spent: 12, state: 'active' });
+  assert.equal(await getNumber(keys.month), 12, 'reality wins: the month reflects what was charged');
 });
 
 test('abandoned reservations are swept and their unused credits returned', async () => {
@@ -149,9 +150,9 @@ test('abandoned reservations are swept and their unused credits returned', async
   keysOf(await reserveAudit('fresh', 'visitorB', now));
   const swept = await sweepStaleReservations(now);
   assert.equal(swept, 1);
-  // Before the sweep the month held 9 (stale, of which 3 spent) + 9 (fresh) = 18.
-  // The sweep returns the stale audit's 6 unused credits: 3 spent + 9 still reserved = 12.
-  assert.equal(await getNumber(keys.month), 12);
+  // Before the sweep the month held 10 (stale, of which 3 spent) + 10 (fresh) = 20.
+  // The sweep returns the stale audit's 7 unused credits: 3 spent + 10 still reserved = 13.
+  assert.equal(await getNumber(keys.month), 13);
   assert.equal((await reservationState('stale'))?.state, 'settled');
   assert.equal((await reservationState('fresh'))?.state, 'active');
 });

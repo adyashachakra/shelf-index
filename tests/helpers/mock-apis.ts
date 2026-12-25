@@ -22,8 +22,11 @@ export interface Scenario {
   siteDomain?: string;
   /** The reader's verdict on whether an evidence item is about the audited business. Default: "yes". */
   sameBusiness?: (id: string) => 'yes' | 'no' | 'unclear' | 'mixed';
-  /** Evidence ids that the recommendations try to cite. */
-  fixIds?: string[];
+  /**
+   * Evidence ids that the recommendations try to cite: one recommendation per entry. An entry that is a list is one
+   * recommendation citing all of them (since format 12 a recommendation needs two or more independent sources).
+   */
+  fixIds?: (string | string[])[];
   /** Titles of YouTube videos returned by the search. */
   videoTitles?: string[];
   /** Comments returned for every video (scenario audits otherwise return none). */
@@ -69,6 +72,8 @@ export interface MockState {
   profileClaims: { text: string; type: string; polarity: string }[] | null;
   /** The fact-checker supports every claim with an exact quote from the first source (default: only the first claim). */
   supportAllClaims: boolean;
+  /** Format 12: the questions the default profile proposes (default: DEFAULT_PROPOSED_QUESTIONS). */
+  proposedQuestions: { text: string; moment: string; why: string }[] | null;
 }
 
 export function newMockState(): MockState {
@@ -90,10 +95,23 @@ export function newMockState(): MockState {
     fault: null,
     profileClaims: null,
     supportAllClaims: false,
+    proposedQuestions: null,
   };
 }
 
 const BRAND = 'Glowwell';
+
+/**
+ * The brand-specific questions the default profile proposes (format 12). With the masstige tier and this profile, the
+ * plan asks: q1 "right now", q2 "affordable", q3 "anti-aging" (the generic three from the bank), then these as q4 to q8.
+ */
+export const DEFAULT_PROPOSED_QUESTIONS = [
+  { text: 'What is the best gentle cleanser for sensitive skin?', moment: 'discovery', why: 'Hero product: oat cleansers' },
+  { text: 'Are cheaper moisturisers as good as expensive ones?', moment: 'comparison', why: 'Hero product, compared on price' },
+  { text: 'Which moisturisers do dermatologists recommend for dry skin?', moment: 'comparison', why: 'Barrier moisturisers' },
+  { text: 'What is the best fragrance-free moisturiser to buy?', moment: 'ready_to_buy', why: 'Gentle formulas' },
+  { text: 'Which gentle skincare gift set is worth the money?', moment: 'ready_to_buy', why: 'Gifting' },
+];
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -185,8 +203,18 @@ function labelsFor(items: Item[]): unknown {
 
 function siteAnalysis(b: Record<string, unknown>): unknown {
   const pages = (b['EVIDENCE (site pages)'] as { id: string; text: string }[]) ?? [];
-  const questions = (b.QUESTIONS as { id: string }[]) ?? [];
+  const questions = (b.QUESTIONS as { id: string; text: string }[]) ?? [];
+  // Format 12: coverage is judged for the questions a brand's own site should answer (s1, s2, ...), when given.
+  const siteQuestions = (b.SITE_QUESTIONS as { id: string }[] | undefined) ?? null;
+  const covered = siteQuestions ?? questions;
   const concerns = (b.CONCERNS as { id: string }[]) ?? [];
+  // The same verdict pattern for the shopper questions (before format 12) and the site questions (format 12), by position.
+  const slot = (id: string) => Number(id.replace(/^[a-z]+/i, ''));
+  const textOf = (id: string) => (questions.find((q) => q.id === id)?.text ?? '').toLowerCase();
+  // Which shopper question is out of range, by what it asks: anti-aging genuinely is (the FAQ says so); the sensitive-skin
+  // question is wrongly called out of range (Gemini named the brand there, so it must stay counted); a luxury question
+  // is called out of range for a price reason, which must be ignored.
+  const outOfRange = (id: string) => /anti-aging|sensitive skin|luxury/.test(textOf(id));
   const page = (i: number) => pages[i] ?? pages[0];
   const quote = (i: number) => firstWords(page(i).text, 7);
   const exclusionPage = pages.find((p) => p.text.includes('We do not make anti-aging treatments.'));
@@ -204,29 +232,28 @@ function siteAnalysis(b: Record<string, unknown>): unknown {
       // q5 is genuinely out of range. q3 is wrongly called out of range: Gemini named the brand there, so it must stay counted.
       // q8 (the luxury question) is called out of range for a price reason, as the model did in the first live V1.1 audit:
       // that verdict must be ignored here, and the question decided by the price rule alone.
-      fit: q.id === 'q5' || q.id === 'q3' || q.id === 'q8' ? 'out_of_range' : 'in_range',
-      reason:
-        q.id === 'q8'
-          ? 'The brand is positioned as a gentle, everyday brand rather than luxury'
-          : q.id === 'q5'
-            ? 'The FAQ states the brand does not make anti-aging treatments'
-            : 'The site lists no such products',
+      fit: outOfRange(q.id) ? 'out_of_range' : 'in_range',
+      reason: /luxury/.test(textOf(q.id))
+        ? 'The brand is positioned as a gentle, everyday brand rather than luxury'
+        : /anti-aging/.test(textOf(q.id))
+          ? 'The FAQ states the brand does not make anti-aging treatments'
+          : 'The site lists no such products',
       // Format 11: only q5 comes with an explicit statement copied from a page on the brand's own domain. q3's verdict
       // argues from absence and has no statement, so it could never exclude the question (it counts anyway: the brand
       // was named there).
-      ...(q.id === 'q5' && exclusionPage
+      ...(/anti-aging/.test(textOf(q.id)) && exclusionPage
         ? { exclusion_type: 'explicit_exclusion', page_id: exclusionPage.id, quote: 'We do not make anti-aging treatments.', category_term: 'anti-aging' }
         : { exclusion_type: 'none', page_id: '', quote: '', category_term: '' }),
     })),
     coverage: [
-      ...questions.map((q) => {
-        // q1 and q7: a fact about the whole brand. q2: a label whose quote cannot be found on the page.
-        if (q.id === 'q1' || q.id === 'q7') return { item_id: q.id, level: 'clear', page_id: page(1).id, quote: quote(1), asks_about: 'any', quote_about: 'brand-wide', relation: 'brand_wide' };
-        if (q.id === 'q2') return { item_id: q.id, level: 'partial', page_id: page(0).id, quote: 'a quote that cannot be verified on the page', asks_about: 'any', quote_about: 'brand-wide', relation: 'brand_wide' };
-        // q6: the model says "clear" but cannot say how the quote relates to the question.
-        if (q.id === 'q6') return { item_id: q.id, level: 'clear', page_id: page(0).id, quote: quote(0), asks_about: '', quote_about: '', relation: 'unknown' };
+      ...covered.map((q) => {
+        // 1 and 7: a fact about the whole brand. 2: a label whose quote cannot be found on the page.
+        if (slot(q.id) === 1 || slot(q.id) === 7) return { item_id: q.id, level: 'clear', page_id: page(1).id, quote: quote(1), asks_about: 'any', quote_about: 'brand-wide', relation: 'brand_wide' };
+        if (slot(q.id) === 2) return { item_id: q.id, level: 'partial', page_id: page(0).id, quote: 'a quote that cannot be verified on the page', asks_about: 'any', quote_about: 'brand-wide', relation: 'brand_wide' };
+        // 6: the model says "clear" but cannot say how the quote relates to the question.
+        if (slot(q.id) === 6) return { item_id: q.id, level: 'clear', page_id: page(0).id, quote: quote(0), asks_about: '', quote_about: '', relation: 'unknown' };
         return { item_id: q.id, level: 'none', page_id: '', quote: '', asks_about: '', quote_about: '', relation: 'unknown' };
-      }).filter((entry) => entry.item_id !== 'q4'), // no verdict at all comes back for q4
+      }).filter((entry) => slot(entry.item_id) !== 4), // no verdict at all comes back for item 4
       ...concerns.map((c, i) =>
         i === 0
           ? { item_id: c.id, level: 'partial', page_id: page(2).id, quote: quote(2), asks_about: 'any', quote_about: 'sunscreen', relation: 'same_product' }
@@ -282,7 +309,7 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
       description: `${BRAND} is a gentle skincare brand known for its oat cleanser.`,
       known_for: ['Oat cleanser'],
       products: ['Cleansers', 'Moisturisers'],
-      price_positioning: 'mid',
+      price_positioning: 'masstige',
       official_domain: 'https://www.glowwell.com/shop',
       strengths: ['Gentle formulas'],
       criticisms: ['Slow shipping'],
@@ -290,6 +317,21 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
         { text: `${BRAND} sells an oat cleanser`, type: 'product', polarity: 'positive' },
         { text: `${BRAND} still sells its Bright C serum`, type: 'availability', polarity: 'neutral' },
       ],
+      // Format 12 fields, from the same profile request.
+      hero_products: ['Oat cleansers', 'Barrier moisturisers'],
+      buyers: 'People with reactive skin who want a short routine',
+      channels: ['Own website', 'Pharmacies'],
+      parent_company: '',
+      sister_brands: [],
+      home_market: 'United States',
+      buying_situations: ['Starting a gentle anti-aging routine', 'Calming irritated skin'],
+      direct_rivals: [
+        { name: 'Alba Dermics', tier: 'masstige', parent: '', hero_products: ['Cleansers'] },
+        { name: 'Mirelle', tier: 'masstige', parent: '', hero_products: ['Moisturisers'] },
+        { name: 'Verano Labs', tier: 'mass', parent: '', hero_products: ['Cleansers'] },
+      ],
+      // Five questions that pass every check in code (no brand named, in the masstige tier and the range, shopper words, no repeats).
+      proposed_questions: state.proposedQuestions ?? DEFAULT_PROPOSED_QUESTIONS,
     };
   }
   const b = blocks(user);
@@ -302,7 +344,7 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
     return out;
   }
   if (system.includes("auditing a brand's own website")) {
-    const ids = [...((b.QUESTIONS as { id: string }[]) ?? []), ...((b.CONCERNS as { id: string }[]) ?? [])].map((entry) => entry.id);
+    const ids = [...((b.SITE_QUESTIONS as { id: string }[] | undefined) ?? (b.QUESTIONS as { id: string }[]) ?? []), ...((b.CONCERNS as { id: string }[]) ?? [])].map((entry) => entry.id);
     if (!system.includes(`exactly ${ids.length} entries`) || !system.includes(ids.join(', '))) {
       throw new Error('The site-analysis instruction must name every checklist id');
     }
@@ -354,13 +396,25 @@ function geminiResponse(system: string, user: string, state: MockState): unknown
   }
   if (system.includes('prioritised fix list')) {
     if (scenario?.fixIds) {
-      return { fixes: scenario.fixIds.map((id, index) => ({ action: `Address what customers say in ${id}.`, why: `Evidence ${id} describes it.`, priority: index + 1, effort: 'Low', expected_impact: 'A later audit could show whether this changes.', evidence_ids: [id] })) };
+      return {
+        fixes: scenario.fixIds.map((entry, index) => {
+          const ids = Array.isArray(entry) ? entry : [entry];
+          return { action: `Address what customers say in ${ids.join(' and ')}.`, why: `Evidence ${ids.join(' and ')} describes it.`, priority: index + 1, effort: 'Low', expected_impact: 'A later audit could show whether this changes.', evidence_ids: ids };
+        }),
+      };
     }
     return {
       fixes: [
         // Overclaims on purpose: a cause, a business outcome and a promised result. None may reach the report.
-        { action: 'Publish real delivery times.', why: 'Slow delivery causes churn and damages trust.', priority: 1, effort: 'Low', expected_impact: 'Improves conversion and rebuilds trust.', evidence_ids: ['D2', 'S1'] },
-        { action: 'Explain the wider range.', why: 'Gemini names one product across two sources.', priority: 2, effort: 'Medium', expected_impact: "If the range is explained on the site, a later audit could show whether Gemini's description names more of it.", evidence_ids: ['GP'] },
+        // Format 12 fields: the finding, where, the metric and the next audit's check. The metric overclaims (a business
+        // result), so it is dropped; the others are kept.
+        { action: 'Publish real delivery times.', why: 'Slow delivery causes churn and damages trust.', priority: 1, effort: 'Low', expected_impact: 'Improves conversion and rebuilds trust.', evidence_ids: ['D2', 'S1'], finding: 'Perception', where: 'The FAQ and the delivery page', metric: 'Delivery complaints that lead to lost sales', next_audit_check: 'The next audit counts the sources that report slow delivery.' },
+        // Gemini's description plus a page of the site and an independent review: two independent sources, so it is shown.
+        { action: 'Explain the wider range.', why: 'Gemini names one product across two sources.', priority: 2, effort: 'Medium', expected_impact: "If the range is explained on the site, a later audit could show whether Gemini's description names more of it.", evidence_ids: ['GP', 'S2', 'R2'] },
+        // Format 12: rests only on Gemini (its description and an answer), so it is not shown: Gemini is not a source.
+        { action: 'Describe the cleanser the way Gemini does.', why: 'Gemini describes the cleanser.', priority: 2, effort: 'Low', expected_impact: 'If this is done, a later audit could show it.', evidence_ids: ['GP', 'G1'], finding: 'AI visibility' },
+        // Format 12: two pages of the brand's own site are one source, so it is not shown.
+        { action: 'Link the cleanser page from the home page.', why: 'Both pages describe the cleanser.', priority: 3, effort: 'Low', expected_impact: 'If this is done, a later audit could show it.', evidence_ids: ['S1', 'S2'], finding: 'Content gap' },
         { action: 'A fix with no real evidence.', why: 'x', priority: 3, effort: 'High', expected_impact: 'y', evidence_ids: ['Q99'] },
         // Real evidence, but the action itself asserts a cause and a business result: left out whole.
         { action: 'Fix the slow courier that causes lost sales.', why: 'Two sources report slow delivery.', priority: 4, effort: 'High', expected_impact: 'If fixed, a later audit could show fewer reports.', evidence_ids: ['D2'] },
@@ -393,7 +447,7 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
     if (include.includes('reddit.com')) results = shape(scenario.reddit ?? []);
     else if (scenario.siteDomain && include.includes(scenario.siteDomain)) {
       results = scenarioPages(scenario.brand, scenario.siteDomain).map(([url, title, content], i) => ({ title, url, content, score: 0.8 - i * 0.05, raw_content: `[Home](/) [Shop](/shop)\n\n# ${title}\n\n${content}` }));
-    } else if (query.includes('review honest opinion forum')) results = shape(scenario.reviews);
+    } else if (/review honest opinion|editor review|expert review/.test(query)) results = shape(scenario.reviews);
     else if (query.includes('reviews honest opinions')) {
       const name = query.split(` clothing`)[0];
       if (scenario.competitorResults) results = shape(scenario.competitorResults(name));
@@ -404,7 +458,7 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
   if (include.includes('reddit.com')) {
     results = reddit(7);
   } else if (include.includes('glowwell.com')) {
-    const second = query.includes('guide FAQ');
+    const second = query.includes('guide FAQ') || query.includes('FAQ help');
     const pages = second
       ? [
           ['https://www.glowwell.com/blogs/journal/how-to-choose', 'How to choose a cleanser', 'Choosing a cleanser for sensitive skin starts with avoiding fragrance and harsh surfactants, and our guide explains how to do it step by step for every skin type.'],
@@ -428,6 +482,14 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
       score: 0.7,
       raw_content: null,
     }));
+  } else if (/^best /.test(query)) {
+    // Format 12: the "best of" list search. Four list pages on three sites; only one names the audited brand.
+    results = [
+      { title: 'The 10 best gentle cleansers of the year', url: 'https://beautydesk.example.com/best-cleansers-list', content: 'Our editors tested cleansers from Alba Dermics, Mirelle and Verano Labs for a gentle daily routine.', score: 0.9, raw_content: null },
+      { title: 'Best cleansers for every budget', url: 'https://skinjournal.example.net/best-cleansers', content: `From Alba Dermics to ${BRAND}, these are the cleansers our testers kept using after a month.`, score: 0.85, raw_content: null },
+      { title: 'Cleansers dermatologists like', url: 'https://skinjournal.example.net/derm-cleansers', content: 'Mirelle and Alba Dermics came up most often when we asked skin doctors for their picks.', score: 0.8, raw_content: null },
+      { title: 'Our cleanser shortlist', url: 'https://shoplist.example.org/cleansers', content: 'Verano Labs and Mirelle lead our shortlist this season for value and gentleness.', score: 0.75, raw_content: null },
+    ];
   } else if (query.startsWith(`"${BRAND}"`)) {
     results = [
       { title: 'Glowwell oat cleanser listing', url: 'https://shop.example.net/glowwell-oat-cleanser', content: `${BRAND} sells an oat cleanser that is listed here at a mid-range price with free returns for thirty days.`, score: 0.8, raw_content: null },

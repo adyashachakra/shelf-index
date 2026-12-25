@@ -412,6 +412,8 @@ test('P12: retention of the identifier: visitor counter up to 3 days, audit prog
 test('P13: "Other" category questions: cached for 30 days with an automatic expiry, holding only the questions, and reads do not extend it', async () => {
   const started = await startAudit(input('Glowwell', 'other', 'Pet Hammocks'), IP);
   assert.equal(started.body.status, 'started');
+  // Since format 12 the brand profile runs first and the questions second, so two steps reach the questions.
+  await advanceJob(started.body.status === 'started' ? started.body.id : '');
   await advanceJob(started.body.status === 'started' ? started.body.id : '');
   const key = envKeys.questions(QUESTION_BANK_VERSION, brandKey('Pet Hammocks'));
   assert.equal(key, `si:questions:${QUESTION_BANK_VERSION}:pet-hammocks`, 'the key holds the normalised category text');
@@ -427,6 +429,7 @@ test('P13: "Other" category questions: cached for 30 days with an automatic expi
   await shim.raw('EXPIRE', key, '1000');
   const second = await startAudit(input('Another Brand', 'other', 'pet hammocks'), '198.51.100.77');
   await advanceJob(second.body.status === 'started' ? second.body.id : '');
+  await advanceJob(second.body.status === 'started' ? second.body.id : '');
   const after = Number(await shim.raw('TTL', key));
   assert.ok(after > 0 && after <= 1000, `ttl after reuse ${after}`);
 });
@@ -434,6 +437,8 @@ test('P13: "Other" category questions: cached for 30 days with an automatic expi
 test('P14: on Preview, the visitor counter and the "Other" questions are kept under the Preview namespace', async () => {
   process.env.SI_KEY_NAMESPACE = 'preview';
   const started = await startAudit(input('Glowwell', 'other', 'Pet Hammocks'), IP);
+  // The profile step, then the questions step (format 12 order).
+  await advanceJob(started.body.status === 'started' ? started.body.id : '');
   await advanceJob(started.body.status === 'started' ? started.body.id : '');
   const keys = await allKeys();
   assert.ok(keys.some((key) => key.startsWith('si:preview:visitor:')));

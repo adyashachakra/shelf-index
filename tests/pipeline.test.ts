@@ -79,7 +79,7 @@ test('a full audit runs stage by stage to a finished report', async () => {
   resetGeminiFeatureMemory();
   state.rejectJsonSchemaOnce = true; // the API rejects the newest JSON field once
   state.rateLimitOnce = true; // and returns one per-minute rate limit
-  state.failQuestionContaining = 'luxury skincare'; // and never answers question 8
+  state.failQuestionContaining = 'gift set'; // and never answers question 8 (the gift question, brand-specific)
 
   const started = await startAudit(input('Glowwell'), '203.0.113.9');
   assert.equal(started.body.status, 'started');
@@ -100,20 +100,27 @@ test('a full audit runs stage by stage to a finished report', async () => {
   assert.equal(report.model, 'gemini-3.5-flash-lite', 'the model name comes from what the API reported');
   assert.equal(report.methodology.modelConfigured, 'gemini-3.5-flash-lite');
   assert.ok(report.methodology.modelNote.includes('free tier'));
-  assert.equal(report.version, 11);
+  assert.equal(report.version, 12);
+  // Format 12: 3 generic questions from the bank and 5 brand-specific ones from the profile, each with its kind and reason.
+  assert.deepEqual(report.answers.map((a) => a.questionId), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']);
+  assert.ok(report.questionPlan, 'how the questions were chosen is in the report');
+  assert.equal(report.questionPlan?.market, 'US English');
+  assert.ok(report.questionPlan?.notAsked.some((n) => n.text.includes('luxury') && n.reason.includes('outside the masstige tier')), 'the luxury question is not asked of a masstige brand, and the report says why');
+  assert.ok(report.questionPlan?.notAsked.some((n) => n.text.includes('acne') && n.reason.includes('does not list')), 'nor a need the profile never mentions');
 });
 
 test('visibility: failed answers are missing data, range exclusions need evidence', () => {
   const d = report.visibility.detail;
   assert.equal(d.planned, 8);
   assert.equal(d.failed, 1, 'question 8 never got an answer');
-  assert.equal(d.excluded, 1, 'only q5 is excluded');
+  assert.equal(d.excluded, 1, 'only q3 (anti-aging) is excluded');
   assert.equal(d.counted, 6);
   assert.equal(d.rows.find((r) => r.questionId === 'q8')?.state, 'no_answer');
-  assert.equal(d.rows.find((r) => r.questionId === 'q5')?.state, 'excluded');
-  assert.equal(d.rows.find((r) => r.questionId === 'q3')?.state, 'counted', 'the brand was named there, so it cannot be excluded');
+  assert.equal(d.rows.find((r) => r.questionId === 'q3')?.state, 'excluded');
+  assert.equal(d.rows.find((r) => r.questionId === 'q4')?.state, 'counted', 'the brand was named there, so it cannot be excluded');
+  assert.equal(d.rows.find((r) => r.questionId === 'q5')?.state, 'counted', 'a brand-specific comparison question weighs both price levels, so the price rule does not leave it out');
   assert.deepEqual(d.rows.find((r) => r.questionId === 'q7')?.placement, { kind: 'recommended', position: 3 }, 'a listed brand absent from the answer text is ignored');
-  // credits: q1 2nd 0.85, q2 0, q3 1st 1.00, q4 0, q6 named 0.20, q7 3rd 0.70 = 2.75 over 6
+  // credits: q1 2nd 0.85, q2 0, q4 1st 1.00, q5 0, q6 named 0.20, q7 3rd 0.70 = 2.75 over 6
   assert.equal(d.creditSum, 2.75);
   assert.deepEqual(report.visibility.metric.status === 'scored' && [report.visibility.metric.score, report.visibility.metric.confidence], [46, 'medium']);
 });
@@ -160,62 +167,54 @@ test('content gap: relevance check, verified quotes, downgrade when a quote cann
   const g = report.contentGap;
   assert.equal(g.detail.domain, 'glowwell.com');
   assert.equal(g.detail.pagesRead, 6, 'a too-short page and a page from another domain are not counted');
-  // q5: the site sells nothing of that kind. q8: a luxury question, and an independent source calls the brand a drugstore brand.
-  assert.deepEqual(g.detail.excluded.map((e) => [e.questionId, e.kind]), [['q5', 'product_range'], ['q8', 'price_tier']]);
-  // The simulated model also called q8 "out of range" for a positioning reason. That reason must not appear:
-  // the luxury question is left out on the price rule, with the source's words.
-  assert.ok(!g.detail.excluded[1].reason.includes('positioned as'), 'the model\'s own price judgement is not used as the reason');
-  const priceExclusion = g.detail.excluded[1];
-  assert.ok(priceExclusion.reason.includes('affordable drugstore'), 'the exclusion quotes the words that establish the price tier');
-  assert.ok(priceExclusion.reason.includes('beautydesk.example.com') && priceExclusion.sourceUrl?.startsWith('https://beautydesk.example.com'));
+  // q3 (anti-aging): the brand's FAQ explicitly says it does not make anti-aging treatments. The luxury question is not
+  // asked at all since format 12 (outside the masstige tier), so the price rule has nothing to leave out.
+  assert.deepEqual(g.detail.excluded.map((e) => [e.questionId, e.kind]), [['q3', 'product_range']]);
+  assert.equal(g.detail.excluded[0].quote, 'We do not make anti-aging treatments.');
+  // The price position is still read from two independent sources, with the price words quoted.
   assert.deepEqual([g.detail.pricePosition?.tier, g.detail.pricePosition?.origin], ['budget', 'independent_source']);
   assert.equal(g.detail.pricePosition?.evidenceId, 'R2', 'the claimed "premium" from the site had no price word in its quote and was rejected');
   assert.deepEqual(g.detail.productLines.map((l) => l.name), ['Cleansers', 'Moisturisers', 'Sunscreen'], 'a product line with an unverifiable quote is dropped');
   const byId = new Map(g.detail.checklist.map((c) => [c.id, c]));
-  assert.equal(g.detail.checklist.length, 8, '6 questions in range + 2 customer concerns');
-  // Patch 6: "best skincare brands" is a claim question and the quote is the brand describing itself, so a verdict of "clear" is "touched on, brand claim".
-  assert.deepEqual([byId.get('q1')?.level, byId.get('q1')?.brandClaim], ['partial', true]);
-  assert.match(byId.get('q1')?.relevanceNote ?? '', /brand's own statement on its website/);
-  assert.deepEqual([byId.get('q2')?.level, byId.get('q2')?.downgraded], ['none', true]);
-  assert.equal(byId.get('q3')?.geminiNamedBrand, true);
-  assert.equal(byId.has('q8'), false, 'a brand is not marked down for failing to answer a question outside its price tier');
+  // Format 12: the site is checked against the 9 questions a skincare brand's own site should answer, plus 2 concerns.
+  assert.equal(g.detail.checklist.length, 11, '9 site questions + 2 customer concerns');
+  assert.ok(g.detail.checklist.every((c) => c.source === 'site_question' || c.source === 'customer_concern'), 'the shopper questions are not the site checklist');
+  assert.equal(byId.get('s1')?.text, 'What ingredients are in the products, and what does each do?');
+  assert.deepEqual([byId.get('s1')?.level, byId.get('s1')?.relevance], ['clear', 'brand_wide'], 'a fact about the whole brand answers a question about the brand');
+  assert.deepEqual([byId.get('s2')?.level, byId.get('s2')?.downgraded], ['none', true], 'a quote that cannot be found on the page is downgraded');
   assert.equal(byId.get('c1')?.source, 'customer_concern');
-  // No verdict came back for q4: it is left out of the score (a missing answer is not proof the site fails to address it), flagged and reported.
-  assert.deepEqual([byId.get('q4')?.level, byId.get('q4')?.unanswered], ['none', true]);
-  assert.equal(byId.get('q6')?.unanswered, undefined, 'an explicit "none" is not a missing verdict');
-  assert.ok(report.warnings.some((w) => w.includes('returned no verdict for 1 of the 8 checklist items') && w.includes('left out of the content gap score')));
+  // No verdict came back for s4: it is left out of the score (a missing answer is not proof the site fails to address it), flagged and reported.
+  assert.deepEqual([byId.get('s4')?.level, byId.get('s4')?.unanswered], ['none', true]);
+  assert.equal(byId.get('s6')?.unanswered, undefined, 'an explicit verdict is not a missing verdict');
+  assert.ok(report.warnings.some((w) => w.includes('returned no verdict for 1 of the 11 checklist items') && w.includes('left out of the content gap score')));
   // ...and the runtime log says how many verdicts were asked for, how many came back and which were missing.
   const coverageLine = logged.find((line) => line.includes('"event":"site_coverage"'));
   assert.ok(coverageLine, 'the site-analysis step logs its verdict counts');
   assert.deepEqual(
     (({ asked, returned, missing }) => ({ asked, returned, missing }))(JSON.parse(coverageLine) as { asked: number; returned: number; missing: string }),
-    { asked: 10, returned: 9, missing: 'q4' },
+    { asked: 11, returned: 10, missing: 's4' },
   );
-  // Patch 3: two independent domains (a review title and an article) state the price tier, so q8 is still left out.
+  // Patch 3: two independent domains (a review title and an article) state the price tier.
   assert.equal(g.detail.priceSupport?.status, 'established');
   assert.equal(g.detail.priceSupport?.sources.length, 2);
-  assert.ok(priceExclusion.sources?.length === 2, 'the exclusion lists both sources');
   // Patch 3: a verdict whose link to the question is not confirmed, and evidence about a different product.
-  assert.deepEqual([byId.get('q6')?.level, byId.get('q6')?.relevance], ['none', 'uncertain'], 'the model said "clear" but not how the quote relates to the question');
+  assert.deepEqual([byId.get('s6')?.level, byId.get('s6')?.relevance], ['none', 'uncertain'], 'the model said "clear" but not how the quote relates to the question');
   assert.deepEqual([byId.get('c2')?.level, byId.get('c2')?.relevance, byId.get('c2')?.evidenceAbout], ['none', 'different_product', 'sunscreen'], 'a sunscreen quote does not answer a cleanser concern');
   assert.equal(byId.get('c2')?.quote, undefined, 'the unrelated quote is not shown as support');
-  assert.deepEqual([byId.get('q1')?.level, byId.get('q1')?.relevance], ['partial', 'brand_wide']);
   // Patch 6: a question of fact ("how long does shipping take?") is not a claim question, so it is not marked as a brand claim.
   assert.equal(byId.get('c1')?.brandClaim, undefined);
-  assert.equal(byId.get('q7')?.level, 'partial', 'q7 was clear before patch 6; "best clean or fragrance-free brands" asks for a claim');
-  assert.equal(byId.get('q7')?.brandClaim, true);
+  assert.deepEqual([byId.get('s7')?.level, byId.get('s7')?.brandClaim], ['clear', undefined], 'a site question about sustainability asks for facts, not a claim');
   assert.ok(report.warnings.some((w) => w.includes('could not be tied to the question')), 'the uncertain item is reported');
   const loggedCoverage = JSON.parse(coverageLine) as { different: string; uncertain: string };
-  assert.deepEqual([loggedCoverage.different, loggedCoverage.uncertain], ['c2', 'q6'], 'ids only, never page text');
+  assert.deepEqual([loggedCoverage.different, loggedCoverage.uncertain], ['c2', 's6'], 'ids only, never page text');
   // Product range: three lines confirmed, one candidate that could not be, and the real page count.
   assert.deepEqual([g.detail.productRange?.status, g.detail.productRange?.linesIdentified, g.detail.productRange?.unverified, g.detail.productRange?.pagesRead], ['identified', 3, 1, 6]);
-  // Left out of the score (q4: no verdict, q6: not tied to the question). Assessed: q1 q7 partial as brand claims (1),
-  // c1 partial (0.5), q2 q3 c2 not addressed (3) -> 4.5 / 6 = 75. Same formula as before. (Before patch 6, q1 and q7 were
-  // "clear" and this was 3.5 / 6 = 58; had the sunscreen quote been accepted as a clear answer, 2.5 / 6 = 42.)
-  // Six pages across two sections is "medium"; two items were left out, so it drops to "low".
-  assert.deepEqual(g.metric.status === 'scored' && [g.metric.score, g.metric.confidence], [75, 'low']);
-  assert.ok(g.metric.status === 'scored' && g.metric.confidenceReason.includes('2 of the 8 checklist items could not be assessed'));
-  assert.equal(g.detail.points, 4.5);
+  // Left out of the score (s4: no verdict, s6: not tied to the question). Assessed: s1 s7 clear (0), c1 partial (0.5),
+  // s2 s3 s5 s8 s9 c2 not addressed (6) -> 6.5 / 9 = 72. Same formula as before.
+  // Six pages is "medium" at most (high needs 12+ pages); two items were left out, so it drops to "low".
+  assert.deepEqual(g.metric.status === 'scored' && [g.metric.score, g.metric.confidence], [72, 'low']);
+  assert.ok(g.metric.status === 'scored' && g.metric.confidenceReason.includes('2 of the 11 checklist items could not be assessed'));
+  assert.equal(g.detail.points, 6.5);
 });
 
 test('claims: a verdict stands only when its quote is found in the source', () => {
@@ -267,12 +266,25 @@ test('insights and fixes without traceable evidence are discarded', () => {
   for (const check of report.betweenTheLines) {
     if (check.status === 'observed') assert.ok(check.evidence.length >= 2, `${check.id} must show its evidence`);
   }
-  assert.deepEqual(report.fixes.map((f) => f.priority), [1, 2]);
+  // Format 12: a fix must rest on two or more independent sources (Gemini answers do not count; the brand's own pages
+  // count as one). Two model fixes pass; the one resting only on Gemini and the one resting only on two site pages do not.
+  // No model fix answers AI visibility, and the list check found the brand on 1 of 4 list pages from 3 sites, so one
+  // fix is written in code from the list check, after the model's fixes.
+  assert.deepEqual(report.fixes.map((f) => f.priority), [1, 2, 3]);
   assert.deepEqual(
     report.fixes.map((f) => f.evidenceBase),
-    ["1 independent source (customers or reviewers), 1 page of the brand's own site", '1 Gemini answer'],
+    ["1 independent source (customers or reviewers), 1 page of the brand's own site", "1 independent source (customers or reviewers), 1 Gemini answer, 1 page of the brand's own site", '4 pages from 3 other web sources'],
     'the evidence behind each recommendation is counted in code',
   );
+  assert.ok(!report.fixes.some((f) => f.action.startsWith('Describe the cleanser')), 'Gemini is not an independent source');
+  assert.ok(!report.fixes.some((f) => f.action.startsWith('Link the cleanser page')), "two pages of the brand's own site are one source");
+  // The strategist's fields are stored; a metric that names a business result is dropped.
+  assert.deepEqual([report.fixes[0].finding, report.fixes[0].where, report.fixes[0].metric, report.fixes[0].nextAuditCheck], ['Perception', 'The FAQ and the delivery page', undefined, 'The next audit counts the sources that report slow delivery.']);
+  const listFix = report.fixes[2];
+  assert.equal(listFix.action, "Seek coverage in the third-party lists that show up for 'best good-value oat cleansers 2026': Glowwell appears in 1 of the 4 pages found.".replace('2026', String(new Date().getUTCFullYear())));
+  assert.deepEqual([listFix.finding, listFix.effort, listFix.evidenceIds], ['AI visibility', 'Medium', ['L1', 'L2', 'L3', 'L4']]);
+  assert.equal(listFix.expectedImpact, 'If more of these lists name the brand, Gemini may name it more often in a later audit.');
+  for (const id of listFix.evidenceIds) assert.ok(report.evidence.some((e) => e.id === id && e.kind === 'list_source'), `${id} is in the report's evidence`);
   // The model overclaimed on purpose in the simulated answers. None of it reaches the report.
   assert.ok(report.fixes[0].why.startsWith('The explanation written for this recommendation claimed more than the evidence shows'), 'a cause or outcome in "why" is not displayed');
   assert.ok(report.fixes[0].expectedImpact.startsWith('If this is done, a later audit could show'), 'a promised result becomes a neutral hypothesis');
@@ -283,7 +295,7 @@ test('insights and fixes without traceable evidence are discarded', () => {
   assert.equal(report.disconnect.disagreements[0].audienceSourceCount, 1, 'the model said three; the cited evidence comes from one source');
   assert.equal(report.disconnect.disagreements[0].implication, '', 'a predicted business outcome is removed');
   assert.ok(!/churn|trust|conversion|loyalty|sales/i.test(JSON.stringify([report.fixes, report.disconnect.disagreements])));
-  assert.ok(report.fixesNote?.includes('Only 2'));
+  assert.ok(report.fixesNote?.includes('Only 3'));
   assert.ok(!report.fixes.some((f) => f.action.includes('courier')), 'an action that asserts a cause or a business result is left out');
   assert.equal(report.disconnect.status, 'assessed');
   assert.equal(report.disconnect.direction, 'ai_under', 'perception 67 vs visibility 46: people rate it better than Gemini recommends it');
@@ -293,7 +305,8 @@ test('insights and fixes without traceable evidence are discarded', () => {
 
 test('competitors: visibility from the same questions; nothing invented', () => {
   const rows = report.competitors.rows;
-  assert.deepEqual(rows.map((r) => r.name), ['Glowwell', 'Alba Dermics', 'Verano Labs', 'Mirelle']);
+  // Alba Dermics and Mirelle share Glowwell's masstige tier (direct); Verano Labs is mass, one tier away (indirect, after them).
+  assert.deepEqual(rows.map((r) => r.name), ['Glowwell', 'Alba Dermics', 'Mirelle', 'Verano Labs']);
   for (const row of rows.slice(1)) {
     assert.equal(row.visibility.status, 'scored');
     assert.equal(row.contentCoverage.status, 'not_measured');
@@ -301,15 +314,36 @@ test('competitors: visibility from the same questions; nothing invented', () => 
   }
 });
 
+test('AI visibility diagnosis: hypotheses worked out in code, each citing evidence from this audit', () => {
+  const d = report.visibilityDiagnosis;
+  assert.ok(d, 'visibility 46 is below 50, and reasons rest on evidence');
+  assert.deepEqual(d.reasons.map((r) => r.id), ['best_of_lists', 'site_answers', 'question_fit']);
+  assert.deepEqual(d.listCheck && [d.listCheck.pages, d.listCheck.naming], [4, 1]);
+  const lists = d.reasons[0];
+  assert.match(lists.text, /^Glowwell appears in 1 of the 4 "best of" pages found for 'best good-value oat cleansers \d{4}'\./);
+  assert.match(d.reasons[1].text, /answer or touch on 3 of 11 questions a shopper may ask/);
+  assert.match(d.reasons[2].text, /named Glowwell in 1 of 2 generic questions and 3 of 4 brand-specific questions/, "q3 is excluded and q8 was not answered, so neither is counted");
+  // Each reason is a hypothesis: nothing is stated as a cause.
+  for (const r of d.reasons) assert.match(r.text, /may|possible/);
+  // Every cited id is in this audit: list pages and site pages in the report's evidence, answer ids among the answers.
+  const evidenceIds = new Set(report.evidence.map((e) => e.id));
+  const answerIds = new Set(report.answers.map((a) => a.id));
+  for (const r of d.reasons) for (const id of r.evidenceIds) assert.ok(evidenceIds.has(id) || answerIds.has(id), `${r.id} cites ${id}, which is not in this audit`);
+  // Perception rests on 11 independent sources and 5 Reddit threads, so "few reviews" is not offered.
+  assert.ok(!d.reasons.some((r) => r.id === 'few_reviews'));
+});
+
 test('credits: every search is accounted for and unused credits are returned', async () => {
   const m = report.methodology;
-  assert.equal(m.searches.length, 9);
-  assert.equal(m.tavilyCreditsUsed, 9);
-  assert.equal(state.tavilyCalls, 9, 'no search was repeated across retries');
+  // Format 12: full depth is 10 credits, the tenth for the "best of" list search.
+  assert.equal(m.searches.length, 10);
+  assert.ok(m.searches.some((x) => x.purpose.includes('"best of" lists')), 'the list search is accounted for');
+  assert.equal(m.tavilyCreditsUsed, 10);
+  assert.equal(state.tavilyCalls, 10, 'no search was repeated across retries');
   const resv = await reservationState(firstId);
-  assert.deepEqual(resv, { reserved: 9, spent: 9, state: 'settled' });
+  assert.deepEqual(resv, { reserved: 10, spent: 10, state: 'settled' });
   const monthKeys = (await shim.raw('KEYS', 'si:tavily:20*')) as string[];
-  assert.equal(await getNumber(monthKeys[0]), 9);
+  assert.equal(await getNumber(monthKeys[0]), 10);
   assert.equal(m.questions.failed, 1);
   assert.equal(m.youtube.videos, 2);
   assert.equal(m.youtube.comments, 6);

@@ -12,6 +12,7 @@ import { readablePages, resultsToSitePages } from '../evidence-builders';
 import type { SiteAnalysisData, SiteData } from '../job';
 import { askQuestionPrompt, siteAnalysisPrompt } from '../prompts';
 import { MIN_READABLE_PAGES } from '../../scoring/content-gap';
+import { siteQuestionsFor } from '../brand-plan';
 
 const NO_ANALYSIS: SiteAnalysisData = {
   available: false,
@@ -35,6 +36,9 @@ function lower(level: CoverageLevel): CoverageLevel {
  */
 export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'> {
   const { meta, data } = ctx;
+  // Format 12: the questions a brand's own site should answer (ingredients, sizes, where to buy...), with the
+  // concerns customers raised in this audit added below. The shopper questions are no longer the site checklist.
+  if (!data.siteQuestions) await ctx.save('siteQuestions', siteQuestionsFor(meta.categoryId));
 
   // --- 7a. find the official site and read a sample of its pages ---
   if (!data.site) {
@@ -95,12 +99,13 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
   if (site.domain && !site.secondSearchDone) {
     if (meta.tier !== 'minimal') {
       if (ctx.timeLeft() < 12_000) return 'continue';
-      const topics = (data.questions ?? [])
-        .map((q) => q.intent)
+      // FAQ, help centre and product guidance: where a site answers the questions on its checklist.
+      const topics = (data.siteQuestions ?? [])
+        .map((q) => q.topic)
         .slice(0, 5)
         .join(', ');
-      const outcome = await ctx.search("The brand's own site: guides, FAQ and blog", site.domain, {
-        query: `${meta.brand} guide FAQ how to choose ${topics}`,
+      const outcome = await ctx.search("The brand's own site: FAQ, help and guides", site.domain, {
+        query: `${meta.brand} FAQ help ${topics}`,
         maxResults: 8,
         includeDomains: [site.domain],
         rawContent: true,
@@ -132,6 +137,7 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
           questions: questions.map((q) => ({ id: q.id, text: q.text })),
           concerns: concerns.map((c) => ({ id: c.id, text: c.label })),
           geminiProducts: data.profile?.products ?? [],
+          ...(data.siteQuestions ? { siteQuestions: data.siteQuestions.map((q) => ({ id: q.id, text: q.text })) } : {}),
         }),
         'site_analysis',
       );
@@ -203,8 +209,9 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
           }
           analysis.relevance.push(entry);
         }
-        const checklistIds = [...questions.map((q) => q.id), ...concerns.map((c) => c.id)];
-        const itemText = new Map<string, string>([...questions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
+        const checkedQuestions = data.siteQuestions ?? questions;
+        const checklistIds = [...checkedQuestions.map((q) => q.id), ...concerns.map((c) => c.id)];
+        const itemText = new Map<string, string>([...checkedQuestions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
         for (const itemId of checklistIds) {
           const found = out.coverage.find((c) => c.item_id.toLowerCase() === itemId.toLowerCase());
           if (!found) {

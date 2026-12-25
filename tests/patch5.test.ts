@@ -150,6 +150,7 @@ function index(): EvidenceIndex {
     family: (id) => families[id] ?? null,
     toInsight: () => null,
     audienceSources: (ids) => new Set(ids.map((id) => sourceOf[id]).filter(Boolean)).size,
+    otherSources: (ids) => ids.length,
   };
 }
 

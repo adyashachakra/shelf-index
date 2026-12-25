@@ -12,6 +12,13 @@
 //  9. a fix shows the same independent-source count as the theme it answers;
 // 10. fix order is counted out of the fixes shown, never out of a fixed scale;
 // 11. the verdict is one plain line, the same on the cover and page 2, and never overstates.
+// Added with Part 2 (Adyasha Chakra, 17 Dec 2026):
+// 12. the verdict and headlines name Gemini, not "AI";
+// 13. scores within 5 points are called similar, never ranked, and readings near a midline say so;
+// 14. a rival sentiment score on fewer than 15 opinions is marked "small sample";
+// 15. when brand-specific questions were asked, the visibility split and the comparability sentence are shown;
+// 16. format 12 is strict: every headline finding has a fix or a specific reason from the audit;
+// 17. the market is stated when the report holds it; page 3 names the checked statements and has no repeated row.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -20,7 +27,30 @@ import { ReportDocument } from '@/components/report/ReportDocument';
 import { ReportView } from '@/components/report/ReportView';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import { CLAIM_ACCEPTS } from '@/components/report/ReportPages';
-import { discoverability, executiveHeadline, findingsOfFix, HEADLINE_FINDINGS, opinionSplit, rankedGaps, suggestedOrder, tallyFor, themeOfFix } from '@/lib/report/pages';
+import {
+  answersOf,
+  competitiveHeadline,
+  discoverability,
+  executiveHeadline,
+  FREQUENCY_PHRASE,
+  geminiFrequency,
+  findingsWithoutFix,
+  HEADLINE_FINDINGS,
+  mapReading,
+  NOT_COMPARABLE,
+  opinionSplit,
+  perceptualMap,
+  rankedGaps,
+  reasonText,
+  SENTIMENT_MID,
+  SIMILAR_WITHIN,
+  SMALL_SAMPLE,
+  splitSentence,
+  statementPhrase,
+  suggestedOrder,
+  tallyFor,
+  themeOfFix,
+} from '@/lib/report/pages';
 import type { Report } from '@/lib/types';
 
 const fixtureDir = new URL('../fixtures/', import.meta.url);
@@ -30,8 +60,25 @@ function load(name: string): Report {
   return (raw.report ?? raw) as Report;
 }
 
+/** Format 12 with no fix at all: every finding needs its reason, AI visibility from the visibility diagnosis. */
+const NO_FIXES: Report = { ...structuredClone(EXAMPLE_REPORT), fixes: [], fixesNote: 'Recommendations could not be generated for this audit.' };
+/** Format 12 with close sentiment scores, one fix, no diagnosis and no note on the fixes. */
+const CLOSE: Report = (() => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  for (const row of r.competitors.rows) {
+    if (row.name === 'Ovalis Labs' && row.sentiment.status === 'scored') row.sentiment.score = 70;
+    if (row.name === 'Kindra & Co' && row.sentiment.status === 'scored') row.sentiment.score = 75;
+  }
+  r.fixes = r.fixes.slice(0, 1);
+  delete r.fixesNote;
+  delete r.visibilityDiagnosis;
+  return r;
+})();
+
 const REPORTS: [string, Report][] = [
   ['example', EXAMPLE_REPORT],
+  ['format 12, no fixes', NO_FIXES],
+  ['format 12, close scores', CLOSE],
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => [`format ${v}`, load(`report-format-${v}.json`)] as [string, Report]),
   // The report that prompted these checks. Real audit output; see aesop-ac678f7a.README.md.
   ...(existsSync(new URL('aesop-ac678f7a.json', fixtureDir)) ? [['aesop', load('aesop-ac678f7a.json')] as [string, Report]] : []),
@@ -107,7 +154,7 @@ for (const [name, report] of REPORTS) {
     const n = h11.match(/^(\d+) fix/);
     if (n) {
       const shown = (pageHtml(html, 11).match(/<td style="width:27%"><b>/g) ?? []).length;
-      const more = prose(pageHtml(html, 11)).match(/(\d+) more fixes in the appendix/);
+      const more = prose(pageHtml(html, 11)).match(/(\d+) more fix(?:es)? in the appendix/);
       assert.equal(Number(n[1]), shown + (more ? Number(more[1]) : 0), `"${h11}" matches the fixes shown plus those in the appendix`);
     }
   });
@@ -131,16 +178,26 @@ for (const [name, report] of REPORTS) {
   });
 
   test(`${name}: every headline finding has a fix, or says it has none yet`, () => {
-    // Her decision (16 Dec 2026): until Part 2 (diagnosis) is built, a finding may instead carry the explicit
-    // "No evidence-backed fix yet" line. Once Part 2 lands, this becomes strict: a fix for every finding.
+    // Her decision (16 Dec 2026): reports before format 12 may carry the explicit "No evidence-backed fix yet" line.
+    // Format 12 (Part 2) is strict: a fix for every finding, or a specific reason from this audit for each one without.
     const p11 = prose(pageHtml(html, 11));
-    const covered = new Set(report.fixes.flatMap((f) => findingsOfFix(report, f)));
+    const covered = new Set(report.fixes.flatMap((f) => answersOf(report, f)));
     const none = p11.match(/No evidence-backed fix yet for ([^.]+)\./)?.[1] ?? '';
+    const strict = report.version >= 12;
+    if (strict) assert.doesNotMatch(p11, /No evidence-backed fix yet/, 'format 12 gives a reason, not the older allowance');
     for (const finding of HEADLINE_FINDINGS) {
       const word = finding.startsWith('AI') ? finding : finding.toLowerCase();
       if (covered.has(finding)) assert.match(p11, new RegExp(`Answers: [^\\n]*${word}`), `${finding} is linked to a fix`);
-      else assert.ok(none.includes(word), `${finding} has no fix and the page says so`);
+      else if (!strict) assert.ok(none.includes(word), `${finding} has no fix and the page says so`);
+      else {
+        const line = p11.match(new RegExp(`No fix for ([^.:]*\\b${word}\\b[^.:]*)(?: met this audit's rules: a fix must rest on at least two independent sources from this audit\\.|\\. \\S)`));
+        assert.ok(line, `${finding}: no fix, and no specific reason on page 11`);
+        if (finding === 'AI visibility' && report.visibilityDiagnosis?.reasons.length) {
+          for (const r of report.visibilityDiagnosis.reasons) { const t = reasonText(report, r); assert.ok(p11.includes(t.replace(/'/g, '&#x27;')) || p11.includes(t), `the diagnosis reason "${t}" is given`); }
+        }
+      }
     }
+    if (strict) assert.deepEqual(findingsWithoutFix(report).filter((f) => !p11.includes(`No fix for`)), []);
   });
 
   test(`${name}: "higher = worse" appears with every content gap score`, () => {
@@ -153,7 +210,7 @@ for (const [name, report] of REPORTS) {
         const label = /^content gap/i.test(line) && (/^(?:\d{1,3}|n\/a)$/.test(lines[i - 1] ?? '') || /^(?:\d{1,3}|n\/a)$/.test(lines[i + 1] ?? ''));
         if (!inline && !label) return;
         const near = lines.slice(Math.max(0, i - 2), i + 3).join(' ');
-        assert.match(near, /higher = worse/, `${where}: "${line}" without "higher = worse"`);
+        assert.match(near, /higher (=|is) worse/, `${where}: "${line}" without "higher = worse"`);
       });
     }
   });
@@ -211,14 +268,119 @@ for (const [name, report] of REPORTS) {
     const v = executiveHeadline(report);
     assert.match(
       v,
-      /^(People like it\. AI recommends it too\.|People like it\. AI (doesn't|rarely) brings? it up\.|AI recommends it\. People have doubts\.|Few people talk about it, and AI (doesn't either|rarely brings it up)\.|People have doubts, and AI (doesn't|rarely) brings? it up\.|Not enough evidence yet to compare people and AI)$/,
+      /^(People like it\. Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up)\.|Not enough evidence yet to compare people and Gemini)$/,
     );
+    // Until other AIs are added, the verdict and the headlines name Gemini (her decision, 17 Dec 2026).
+    assert.doesNotMatch(v, /\bAI\b/);
+    assert.doesNotMatch(competitiveHeadline(report), /\bAI\b/);
+    for (const n of [1, 2, 4, 7, 9, 10]) assert.doesNotMatch(text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? ''), /\bAI\b/, `page ${n} headline`);
+    assert.doesNotMatch(prose(pageHtml(html, 1)), /\bAI\b/, 'cover');
     assert.doesNotMatch(v, /lov|rave|adore|everyone/i);
     const cover = prose(pageHtml(html, 1));
     const p2 = prose(pageHtml(html, 2));
     const esc = v.replace(/'/g, '&#x27;');
     assert.ok(cover.includes(v) || cover.includes(esc), 'cover verdict');
     assert.ok(p2.includes(v) || p2.includes(esc), 'page 2 headline');
+  });
+}
+
+for (const [name, report] of REPORTS) {
+  const html = pdfHtml(report);
+  const web = renderToStaticMarkup(<ReportView report={report} />);
+  const { points } = perceptualMap(report);
+  const me = points.find((p) => p.audited);
+
+  test(`${name}: close scores are called similar, never ranked`, () => {
+    const head = competitiveHeadline(report);
+    if (!me) return;
+    const rivals = points.filter((p) => !p.audited);
+    const near = rivals.filter((p) => Math.abs(p.sentiment - me.sentiment) <= SIMILAR_WITHIN);
+    if (near.length > 0) assert.doesNotMatch(head, /^(Best|Least|First|Second|Third|Fourth|Fifth) (most )?liked/, `"${head}" ranks a score within ${SIMILAR_WITHIN} points`);
+    if (rivals.length > 0 && near.length === rivals.length) assert.match(head, /^Liked about as much as rivals/);
+    const p9 = prose(pageHtml(html, 9));
+    for (const p of points) {
+      const reading = mapReading(p.visibility, p.sentiment);
+      assert.ok(p9.includes(reading), `page 9 reads ${p.name} as "${reading}"`);
+      // Position words only: never "liked", which could contradict the cover verdict's own thresholds.
+      assert.doesNotMatch(reading, /liked/i, `${p.name}: "${reading}"`);
+      if (Math.abs(p.sentiment - SENTIMENT_MID) <= SIMILAR_WITHIN) assert.match(reading, /^Close to both|^Sentiment close to/, `${p.name}: sentiment ${p.sentiment} is near the midline`);
+      else assert.doesNotMatch(reading, /^Sentiment close to|^Close to both/);
+    }
+  });
+
+  test(`${name}: a rival sentiment score on a small sample is marked`, () => {
+    const p9 = pageHtml(html, 9);
+    for (const p of points.filter((x) => !x.audited && x.opinions < SMALL_SAMPLE)) {
+      const row = p9.slice(p9.indexOf(`<td>${p.name.replace(/&/g, '&amp;')}`));
+      assert.match(row.slice(0, row.indexOf('</tr>')), /small sample/, `page 9: ${p.name} (${p.opinions} opinions)`);
+      const section = web.slice(web.indexOf('id="competitors"'));
+      const webRow = section.slice(section.indexOf(`>${p.name.replace(/&/g, '&amp;')}</span>`));
+      assert.match(webRow.slice(0, webRow.indexOf('</tr>')), /small sample/, `web: ${p.name}`);
+    }
+  });
+
+  test(`${name}: the visibility split and the comparability sentence go together`, () => {
+    const split = splitSentence(report);
+    const p4 = prose(pageHtml(html, 4));
+    const esc = (t: string) => t.replace(/'/g, '&#x27;');
+    if (split) {
+      for (const [where, t] of [['page 4', p4], ['web report', prose(web)]] as const) {
+        assert.ok(t.includes(split), `${where}: "${split}"`);
+        assert.ok(t.includes(NOT_COMPARABLE) || t.includes(esc(NOT_COMPARABLE)), `${where}: the comparability sentence`);
+      }
+    } else {
+      assert.ok(!prose(html).includes(esc(NOT_COMPARABLE)) && !prose(web).includes(esc(NOT_COMPARABLE)), 'no comparability sentence without brand-specific questions');
+      assert.doesNotMatch(text(html) + text(web), /Brand-specific question|Generic question/, 'no question kinds on a report without them');
+    }
+  });
+
+  test(`${name}: the market is stated only when the report holds it`, () => {
+    const market = report.questionPlan?.market;
+    const p12 = prose(pageHtml(html, 12));
+    if (market) {
+      assert.ok(p12.includes(`Market assumed: ${market}`), 'page 12');
+      const method = web.slice(web.indexOf('id="method"'));
+      assert.ok(prose(method).includes(`Market assumed: ${market}`), 'web method section');
+    } else assert.doesNotMatch(prose(html) + prose(web), /Market assumed/);
+  });
+
+  test(`${name}: page 3 names the checked statements and repeats no row`, () => {
+    const p3 = prose(pageHtml(html, 3));
+    assert.doesNotMatch(p3, /Category demand/);
+    const lenses = [...pageHtml(html, 3).matchAll(/<tr[^>]*><td>([^<]+)<\/td>/g)].map((m) => m[1]);
+    assert.equal(new Set(lenses).size, lenses.length, 'one row per lens');
+    if (report.claims.length > 0) {
+      const named = report.claims.filter((c) => c.verdict !== 'unverified').every((c) => p3.includes(statementPhrase(report, c).replace(/'/g, '&#x27;')) || p3.includes(statementPhrase(report, c)));
+      assert.ok(named || /listed in the evidence appendix/.test(p3), 'page 3 names each checked statement or points to the appendix');
+      // A statement is never shortened: each phrase is the whole statement less its subject.
+      for (const c of report.claims) {
+        const words = statementPhrase(report, c).split(/\s+/).length;
+        assert.ok(words >= c.text.trim().split(/\s+/).length - 3, `"${c.text}" is shortened`);
+      }
+    }
+  });
+
+  // Display review (17 Dec 2026): the format 12 fields are shown where they exist.
+  test(`${name}: format 12 fix fields, hypothesis labels and rival notes are shown`, () => {
+    const all = prose(html) + prose(web);
+    for (const f of report.fixes) {
+      if (f.where) assert.ok(all.includes('Where:'), 'fix "where"');
+      if (f.metric) assert.ok(all.includes('Track:') || all.includes(f.metric), 'fix metric');
+      if (f.nextAuditCheck) assert.ok(all.includes('Next audit') || all.includes(f.nextAuditCheck), 'fix next-audit check');
+    }
+    const p10 = pageHtml(html, 10);
+    for (const d of report.disconnect.disagreements ?? []) if (d) assert.match(p10, /a hypothesis to test/, 'page 10 disagreement is a hypothesis');
+    if (report.visibilityDiagnosis) assert.match(prose(p10), /Why Gemini may not name it \(hypothesis\)/);
+    const p9 = prose(pageHtml(html, 9));
+    for (const r of report.competitors.rows.filter((x) => x.reason)) assert.ok((p9.includes(r.name) || p9.includes(r.name.replace(/&/g, '&amp;'))) && (p9.includes(r.reason!) || p9.includes(r.reason!.replace(/'/g, '&#x27;'))), `page 9 shows why ${r.name} was chosen`);
+    if (report.competitors.sisterBrands?.length) assert.match(p9, /Sister brands/);
+    if (report.version >= 12 && report.fixes.length < 3 && report.fixesNote) assert.ok(all.includes(report.fixesNote) || all.includes(report.fixesNote.replace(/'/g, '&#x27;')), 'the honest fewer-fixes line is shown');
+  });
+
+  test(`${name}: score explanations are shown with each score`, () => {
+    assert.equal((web.match(/data-testid="how-calculated"/g) ?? []).length, 3, 'three score cards, each with how it is calculated');
+    const p12 = prose(pageHtml(html, 12));
+    for (const w of ['1st 1.00', 'half of mixed', 'touched on 0.5']) assert.ok(p12.includes(w), `page 12: "${w}"`);
   });
 }
 
@@ -246,4 +408,65 @@ test('report components never cut text with short() or clip()', () => {
     const src = readFileSync(new URL(file, dir), 'utf8');
     assert.doesNotMatch(src, /\b(short|clip)\(/, `${file} cuts text`);
   }
+});
+
+// Page fit (17 Dec 2026): page 10 shows at most 3 diagnosis reasons; a 4th goes to the appendix.
+test('a diagnosis with 4 reasons shows 3 on page 10 and the 4th in the appendix', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  r.visibilityDiagnosis!.reasons.push({ id: 'question_fit', text: 'Gemini named it in 1 of 2 generic questions and 3 of 5 brand-specific questions; a fourth possible reason.', evidenceIds: ['G1'] });
+  const html = pdfHtml(r);
+  const p10 = pageHtml(html, 10);
+  assert.ok(!p10.includes('a fourth possible reason'), 'the 4th reason is not on page 10');
+  assert.match(p10, /1 more possible reason is listed in the evidence appendix/);
+  assert.ok(html.includes('a fourth possible reason'), 'the 4th reason is in the appendix');
+});
+
+// Adyasha Chakra, 18 Dec 2026: the verdict, the page 4 headline and the page 7 headline must never disagree.
+for (const [name, report] of REPORTS) {
+  test(`${name}: the verdict, page 4 and page 7 agree on how often Gemini names the brand`, () => {
+    const f = geminiFrequency(report);
+    const html = pdfHtml(report);
+    const h = (n: number) => text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '');
+    const verdict = executiveHeadline(report);
+    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")), `verdict "${verdict}" uses the ${f} wording`);
+    if (f === 'never' || f === 'rarely') assert.doesNotMatch(h(4), /leads the recommendations/, `page 4 "${h(4)}" contradicts "${verdict}"`);
+    const v = report.visibility.detail;
+    const p7 = h(7);
+    const named = p7.match(/names .+? in (\d+) of (\d+) answers/);
+    if (named) assert.deepEqual([Number(named[1]), Number(named[2])], [v.appearances, v.counted], 'page 7 counts the same answers');
+    for (const [word, fs] of [['rarely', ['sometimes', 'often']], ['often', ['never', 'rarely']], ["doesn't", ['rarely', 'sometimes', 'often']]] as const) {
+      if (f && (fs as readonly string[]).includes(f)) for (const n of [2, 4, 7]) assert.ok(!new RegExp(`Gemini ${word}`).test(h(n)), `page ${n} says "${word}" but the verdict is ${f}`);
+    }
+  });
+}
+
+// Adyasha Chakra, 18 Dec 2026: the same buyer questions give the same count on pages 7, 8 and 10.
+for (const [name, report] of REPORTS) {
+  test(`${name}: pages 7, 8 and 10 give one count for the buyer questions`, () => {
+    const html = pdfHtml(report);
+    const counts = new Set<string>();
+    for (const n of [7, 8, 10]) {
+      const t = text(pageHtml(html, n));
+      for (const m of t.matchAll(/(?:answers? or touch(?:es)? on|answers \d+ and touches on) (\d+) of (\d+) (?:buyer )?questions/g)) counts.add(`of ${m[2]}`);
+      for (const m of t.matchAll(/touches on \d+ of (\d+) buyer questions/g)) counts.add(`of ${m[1]}`);
+    }
+    assert.ok(counts.size <= 1, `different totals: ${[...counts].join(', ')}`);
+  });
+
+  test(`${name}: page 8 shows no column that is the same on every row`, () => {
+    const p8 = pageHtml(pdfHtml(report), 8);
+    const rows = [...p8.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].slice(1).map((m) => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1])));
+    if (rows.length < 2) return;
+    for (let col = 1; col < rows[0].length - 1; col++) assert.ok(new Set(rows.map((r) => r[col])).size > 1, `page 8 column ${col + 1} repeats "${rows[0][col]}" on every row`);
+  });
+}
+
+// Adyasha Chakra, 18 Dec 2026: every sister brand the report names is flagged.
+test('a known sister brand named in the report is flagged on page 9, even if the stored list missed it', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  r.competitors.parentCompany = "L'Oréal";
+  r.competitors.sisterBrands = ['CeraVe'];
+  r.answers[0].recommendations!.push({ brand: 'La Roche-Posay', why: 'test' });
+  const p9 = text(pageHtml(pdfHtml(r), 9));
+  assert.match(p9, /Sister brands under L'Oréal, not rivals: CeraVe and La Roche-Posay/);
 });

@@ -2,11 +2,12 @@
 
 import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import { useState } from 'react';
+import type { ChecklistItem } from '@/lib/types';
 
 export interface DiscoverabilityItem {
   id: string;
   text: string;
-  source: 'category_question' | 'customer_concern';
+  source: ChecklistItem['source'];
   state: 'answered' | 'partial' | 'missing' | 'uncertain';
   url?: string;
   quote?: string;
