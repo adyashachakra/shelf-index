@@ -316,8 +316,8 @@ project records made at the time. Options are listed only where they were docume
   counter is not shown, so nothing is displayed as 0.
 - **Trade-offs:** each home page view reads a few counters from Redis's free allowance (throttled per visitor).
 - **Status:** Built, in review. Not in Production.
-- **Numbering note (25 Dec 2026):** first written as PD-24 on branch `audit-counter`; renumbered PD-26 when merged
-  with Part 2, because PD-24 is the Aesop Part 1 decision.
+- **Numbering note (25 Dec 2026):** first written as PD-24 on branch `audit-counter`; renumbered PD-26 when
+  `v1.2-development` was merged in, because PD-24 is the Aesop Part 1 decision and PD-25 is Part 2 (PR #24).
 
 ---
 
