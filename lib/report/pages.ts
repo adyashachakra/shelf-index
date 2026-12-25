@@ -114,6 +114,11 @@ export function countWord(n: number, noun: string, plural = `${noun}s`): string 
   return `${NUMBER_WORDS[n] ?? String(n)} ${n === 1 ? noun : plural}`;
 }
 
+/** "1 video", "4 videos": a number with its noun in the right number (quality pass, 25 Dec 2026). */
+export function nOf(n: number, noun: string, plural = `${noun}s`): string {
+  return `${n} ${n === 1 ? noun : plural}`;
+}
+
 /**
  * Whole sentences only, up to about `max` characters. The first sentence is always kept whole, however long:
  * the report never shows a sentence cut short. A stored text that an earlier step already cut ("…") loses its
@@ -232,10 +237,13 @@ export const FREQUENCY_PHRASE: Record<GeminiFrequency, string> = {
 export function executiveHeadline(report: Report): string {
   const per = scoreOf(report.perception.metric);
   const f = geminiFrequency(report);
-  if (per === null || f === null) return 'Not enough evidence yet to compare people and Gemini';
+  // Too few opinions for a score is itself the finding "few people talk about it": the approved line is used, so a
+  // small brand's verdict still says what Gemini did instead of only "not enough evidence" (quality pass, 25 Dec 2026).
+  const fewForScore = per === null && report.perception.metric.status === 'insufficient';
+  if (f === null || (per === null && !fewForScore)) return 'Not enough evidence yet to compare people and Gemini';
   const phrase = FREQUENCY_PHRASE[f];
-  if (per >= LIKED_FROM) return `People like it. Gemini ${phrase}.`;
-  if (report.perception.detail.raw.counted < FEW_OPINIONS) {
+  if (per !== null && per >= LIKED_FROM) return `People like it. Gemini ${phrase}.`;
+  if (fewForScore || report.perception.detail.raw.counted < FEW_OPINIONS) {
     if (f === 'never') return "Few people talk about it, and Gemini doesn't either.";
     return f === 'often' ? 'Few people talk about it, but Gemini recommends it often.' : `Few people talk about it, and Gemini ${phrase}.`;
   }
@@ -268,12 +276,8 @@ export function diagnosis(report: Report): string[] {
   const d = discoverability(report);
   if (per !== null) out.push(`${report.brand} scores ${per} of 100 with the people who discuss it: ${o.positive} of ${o.counted} counted opinions are positive.`);
   if (vis !== null) out.push(`Gemini named it in ${v.appearances} of ${v.counted} counted shopper questions (visibility ${vis}).`);
-  if (per !== null && vis !== null) {
-    // The measured gap only, with no cause word (skeptical review, Part 2).
-    if (per - vis >= 20) out.push(`Perception is ${per - vis} points higher than visibility: the people who talk about the brand mostly like it, but Gemini's answers rarely put it forward.`);
-    else if (vis - per >= 20) out.push(`Visibility is ${vis - per} points higher than perception: Gemini's answers put the brand forward more readily than the people who discuss it rate it.`);
-    else out.push('Visibility and perception are within 20 points of each other.');
-  }
+  // The contrast between perception and visibility is stated once, on its own line (contrastLine), never as a
+  // difference in points: the two scores measure different things on different scales (quality pass, 25 Dec 2026).
   if (d.rows.length > 0) {
     // Counted among the unanswered questions only, so the second number can never exceed the first.
     const rivalFirst = rankedGaps(report).filter((g) => g.state === 'missing' && g.rival).length;
@@ -282,6 +286,20 @@ export function diagnosis(report: Report): string[] {
   }
   out.push('These are single-audit estimates from public samples; nothing here measures sales or conversion.');
   return out;
+}
+
+/**
+ * Perception and visibility side by side, in plain words, worked out from the scores at render time so that older
+ * stored headlines ("than customer sentiment supports", "broadly in line") are not shown. The two scores are never
+ * subtracted or matched in the text: they measure different things on different scales (quality pass, 25 Dec 2026).
+ */
+export function contrastLine(report: Report): string | null {
+  const vis = scoreOf(report.visibility.metric);
+  const per = scoreOf(report.perception.metric);
+  const f = geminiFrequency(report);
+  if (vis === null || per === null || f === null) return null;
+  const people = per >= LIKED_FROM ? 'mostly like it' : per >= 40 ? 'are divided on it' : 'mostly have doubts about it';
+  return `Perception ${per}, visibility ${vis}: the people who discuss the brand ${people}, and Gemini ${FREQUENCY_PHRASE[f]}. The two scores measure different things, so they are set side by side, never subtracted.`;
 }
 
 export interface GapRow {
@@ -354,14 +372,26 @@ export function complaintsFromMixedOnly(report: Report): boolean {
   return opinionSplit(report).negative === 0 && shownThemes(report).complaints.length > 0;
 }
 
+/**
+ * The page 6 lead word, from the perception score with the same bands as the verdict and the contrast line (60 and
+ * 40), so the pages agree. Before the quality pass it used the share of positive opinions alone, and called 9
+ * positive, 7 mixed and 7 negative "Mostly critical".
+ */
+export function audienceLead(report: Report): 'Mostly positive' | 'Divided' | 'Mostly critical' | null {
+  const per = scoreOf(report.perception.metric);
+  if (per === null) return null;
+  return per >= LIKED_FROM ? 'Mostly positive' : per >= 40 ? 'Divided' : 'Mostly critical';
+}
+
 export function audienceHeadline(report: Report): string {
   const o = opinionSplit(report);
   if (o.counted === 0) return 'Too few opinions to read';
-  const share = pct(o.positive, o.counted);
+  // No score, no reading: "Divided" or "Mostly positive" on a handful of opinions overstates them (quality pass).
+  if (report.perception.metric.status !== 'scored') return `Too few opinions for a reading: ${nOf(o.counted, 'opinion')} counted`;
   const { praise: p, complaints: c } = shownThemes(report);
   const praise = p[0]?.label;
   const complaint = c[0]?.label;
-  const lead = share >= 60 ? 'Mostly positive' : share >= 40 ? 'Divided' : 'Mostly critical';
+  const lead = audienceLead(report)!;
   if (praise && complaint && complaintsFromMixedOnly(report)) return `${lead}: praise for ${lc(praise)}; the complaint about ${lc(complaint)} comes from mixed opinions`;
   if (praise && complaint) return `${lead}: praise for ${lc(praise)}, complaints about ${lc(complaint)}`;
   if (praise) return `${lead}: praise centres on ${lc(praise)}`;
@@ -447,12 +477,14 @@ export function journeyHeadline(report: Report): string {
   const discover = v.counted > 0 ? v.appearances / v.counted : null;
   const consider = d.rows.length > 0 ? (d.answered + d.partial) / d.rows.length : null;
   const discoverText = `Gemini names ${report.brand} in ${v.appearances} of ${v.counted} answers`;
-  const considerText = `the site answers ${d.answered} and touches on ${d.partial} of ${d.rows.length} buyer questions`;
+  const considerText = `the site answers or touches on ${d.answered + d.partial} of ${d.rows.length} buyer questions`;
   if (discover === null && consider === null) return 'The decision journey could not be measured in this audit';
+  // When neither step is clearly weaker, both measures are named, so the headline never singles one out by accident.
+  if (discover !== null && consider !== null && Math.min(discover, consider) >= 0.5) return `Neither step is clearly weaker: ${discoverText}, and ${considerText}`;
   if (consider === null || (discover !== null && discover <= consider)) {
     return discover! >= 0.5 ? `Neither step is clearly weaker: ${discoverText}` : `Discovery is the weakest step: ${discoverText}`;
   }
-  return consider >= 0.5 ? `Neither step is clearly weaker: ${considerText}` : `The site is the weakest step: ${considerText}`;
+  return `The site is the weakest step: ${considerText}`;
 }
 
 export const HEADLINE_FINDINGS = ['AI visibility', 'Perception', 'Content gap', 'Competitors'] as const;

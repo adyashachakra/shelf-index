@@ -312,7 +312,7 @@ export const EXAMPLE_REPORT: Report = {
     { action: 'Add a page on what to do if a pump fails, and look into the two reports.', why: 'Two customers report pumps failing, and the site does not address it.', priority: 3, effort: 'Medium', expectedImpact: 'If the page exists, a later audit could show this concern as answered on the site.', evidenceIds: ['D2', 'C2'], evidenceBase: '2 customer or reviewer sources', finding: 'Content gap', where: 'The help centre or FAQ', metric: 'Whether the site answers the pump question', nextAuditCheck: 'Check the buyer question "What happens if the pump breaks?" against the site pages read.' },
     { action: "Seek coverage in the third-party lists that show up for 'best gentle cleanser for sensitive skin': Northmere Skin appears in 0 of the 4 pages found.", why: `A search for 'best gentle cleanser for sensitive skin' found 4 "best of" pages, and none of them names ${BRAND}.`, priority: 4, effort: 'Medium', expectedImpact: 'If more of these lists name the brand, Gemini may name it more often in a later audit.', evidenceIds: ['L1', 'L2', 'L3', 'L4'], evidenceBase: '3 other web sources', finding: 'AI visibility', where: 'Third-party publications and retailers that publish "best of" lists', metric: 'How many of the "best of" pages found name the brand', nextAuditCheck: 'The next audit repeats the same list search and counts the pages that name the brand.' },
   ],
-  fixesNote: "Only 4 recommendations passed this audit's rules, so only those are shown. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.",
+  fixesNote: "Only 4 recommendations passed this audit's rules. A recommendation must cite evidence found in this audit and must not assert a cause or a business result.",
   questionPlan: {
     market: 'US English',
     notAsked: [
@@ -328,7 +328,6 @@ export const EXAMPLE_REPORT: Report = {
     reasons: [
       { id: 'best_of_lists', text: `${BRAND} appears in 0 of the 4 "best of" pages found for 'best gentle cleanser for sensitive skin'. AI models learn from public pages like these, so few mentions there may be one reason Gemini names the brand less often; this audit cannot show whether it drew on them.`, evidenceIds: ['L1', 'L2', 'L3', 'L4'] },
       { id: 'site_answers', text: "The brand's own pages answer or touch on 5 of 9 questions a shopper may ask. One possible reason Gemini names the brand less often is that its site leaves the other 4 unanswered.", evidenceIds: ['S1', 'S2', 'S3'] },
-      { id: 'few_reviews', text: `This audit found 8 independent customer or reviewer sources and 3 customer discussion threads about ${BRAND}. With little independent coverage, Gemini may have less to go on when it decides which brands to name.`, evidenceIds: ['D1', 'D2', 'D3', 'R1', 'C1'] },
     ],
     listCheck: { query: 'best gentle cleanser for sensitive skin', pages: 4, naming: 0 },
   },

@@ -6,6 +6,7 @@ import {
   competitiveHeadline,
   complaintsFromMixedOnly,
   countWord,
+  nOf,
   diagnosisParts,
   discoverability,
   fixEvidence,
@@ -232,8 +233,6 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
   {
     const pc = new PageCites(c);
     const parts = diagnosisParts(report);
-    const people = parts.find((p) => p.claim === 'people')?.ids ?? [];
-    const asked = parts.find((p) => p.claim === 'ai')?.ids ?? [];
     const top3 = fixes.slice(0, 3);
     pages.push(
       <Page n={1} report={report} cites={c} pc={pc} key="p2" note="Three separate scores, never combined. Fixes are hypotheses, tested by a second audit.">
@@ -254,12 +253,6 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
           <Sbox cap="Perception" n={per === null ? 'n/a' : String(per)} sub={report.perception.metric.status === 'scored' ? `of 100, ${report.perception.metric.confidence} confidence` : 'insufficient data'} />
           <Sbox cap="Content gap" n={gap === null ? 'n/a' : String(gap)} sub={`severity, ${HIGHER_WORSE}; ${d.rows.length} buyer questions`} />
         </div>
-        {report.disconnect.status === 'assessed' && report.disconnect.headline ? (
-          <p>
-            {report.disconnect.headline}
-            <Fn ns={[...pc.many(people, 1), ...pc.many(asked, 1)]} claim="people+ai" c={c} />
-          </p>
-        ) : null}
         {top3.length > 0 ? (
           <>
             <p className="k">{countWord(top3.length, 'move')}</p>
@@ -292,7 +285,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     const rows: [string, string, string][] = [
       ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstPart}`, 'Live, Gemini only'],
       ['People', per === null ? 'Too few opinions for a score' : `${per} perception; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
-      ['Proof', `${proofLine(report)}${t.discussions === 0 ? ' Reddit silent.' : ''}`, 'Live'],
+      ['Proof', `${proofLine(report)}${t.discussions === 0 ? ' No Reddit threads found.' : ''}`, 'Live'],
       ['Product pages', d.rows.length ? `${d.missing} of ${d.rows.length} buyer questions unanswered; content gap ${gap === null ? 'n/a' : gap}, ${HIGHER_WORSE}` : 'Site not checked', 'Live'],
       ['Rivals', competitiveHeadline(report), 'Live'],
       ['Search and SEO', 'Not checked', 'Planned'],
@@ -493,7 +486,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               <td>Validate</td>
               <td>Looks for reviews and talk</td>
               <td>
-                {t.reviews} reviews, {t.videos} videos, {t.discussions} Reddit threads read
+                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.discussions, 'Reddit thread')} read
               </td>
             </tr>
           </tbody>
@@ -516,12 +509,12 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <tr>
               <td>Social proof</td>
               <td>
-                {t.reviews} reviews, {t.videos} videos, {t.comments} comments read{t.sponsored ? `; ${t.sponsored} sponsored or affiliate items flagged` : ''}
+                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.comments, 'comment')} read{t.sponsored ? `; ${t.sponsored} sponsored or affiliate items flagged` : ''}
               </td>
             </tr>
             <tr>
               <td>Community</td>
-              <td>{t.discussions ? `Reddit: ${t.discussions} thread excerpts read` : 'Reddit: 0 threads. Unavailable, not negative'}</td>
+              <td>{t.discussions ? `Reddit: ${nOf(t.discussions, 'thread excerpt')} read` : 'Reddit: 0 threads. Unavailable, not negative'}</td>
             </tr>
           </tbody>
         </table>

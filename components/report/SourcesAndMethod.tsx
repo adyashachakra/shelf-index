@@ -1,6 +1,6 @@
 import type { EvidenceItem, EvidenceKind, MatchedContext, Report } from '@/lib/types';
 import { VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
-import { marketLine } from '@/lib/report/pages';
+import { marketLine, nOf } from '@/lib/report/pages';
 import { formatDateTime, Section, SourceLink } from './parts';
 
 const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
@@ -128,7 +128,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
           <dd>
             {m.youtube.status === 'unavailable' || m.youtube.status === 'skipped'
               ? `Not available${m.youtube.note ? `: ${m.youtube.note}` : ''}`
-              : `${m.youtube.videos} videos and ${m.youtube.comments} comments read${m.youtube.note ? `. ${m.youtube.note}` : ''}`}
+              : `${nOf(m.youtube.videos, 'video')} and ${nOf(m.youtube.comments, 'comment')} read${m.youtube.note ? `. ${m.youtube.note}` : ''}`}
           </dd>
         </div>
         <div>

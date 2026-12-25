@@ -1,4 +1,4 @@
-import { tallyFor } from '@/lib/report/pages';
+import { contrastLine, tallyFor } from '@/lib/report/pages';
 import type { Disagreement, Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
@@ -15,7 +15,7 @@ export function Disconnect({ report }: { report: Report }) {
     <Section id="disconnect" title="The disconnect">
       {d.status === 'assessed' ? (
         <p className="max-w-3xl text-[1.3rem] leading-snug">
-          <span className="mark">{d.headline}</span>
+          <span className="mark">{contrastLine(report) ?? d.headline}</span>
         </p>
       ) : (
         <p className="max-w-3xl text-[1.1rem]">{d.reason}</p>

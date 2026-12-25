@@ -19,6 +19,17 @@
 // 15. when brand-specific questions were asked, the visibility split and the comparability sentence are shown;
 // 16. format 12 is strict: every headline finding has a fix or a specific reason from the audit;
 // 17. the market is stated when the report holds it; page 3 names the checked statements and has no repeated row.
+// Added with the V1.2 quality pass (25 Dec 2026), each for a class of mistake found reading the reports as a brand
+// strategist, a CMO and a marketing professor, and run on simulated luxury, mass, fashion, food, tech and small brands:
+// 18. a count of one takes the singular ("1 video", never "1 videos");
+// 19. two scores are never subtracted or matched in points: they measure different things;
+// 20. how often Gemini names the brand is said in one way everywhere (never "rarely" for 4 of 7);
+// 21. the page 6 lead word agrees with the perception score, and there is no lead word without a score;
+// 22. "little independent coverage" only on fewer than 8 independent sources;
+// 23. no causal, guaranteed or jargon wording ("will increase", "drives sales", "supports", "Reddit silent");
+// 24. the voices on page 6 add up to the opinions counted;
+// 25. when neither journey step is weaker, page 7 names both measures;
+// 26. "why Gemini may not name it" appears only when visibility is below 50.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -27,8 +38,13 @@ import { ReportDocument } from '@/components/report/ReportDocument';
 import { ReportView } from '@/components/report/ReportView';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import { CLAIM_ACCEPTS } from '@/components/report/ReportPages';
+import { FEW_INDEPENDENT_SOURCES } from '@/lib/report/diagnosis';
+import { SIMULATED_REPORTS } from './simulated-reports';
 import {
   answersOf,
+  audienceLead,
+  contrastLine,
+  journeyHeadline,
   competitiveHeadline,
   discoverability,
   executiveHeadline,
@@ -79,6 +95,8 @@ const REPORTS: [string, Report][] = [
   ['example', EXAMPLE_REPORT],
   ['format 12, no fixes', NO_FIXES],
   ['format 12, close scores', CLOSE],
+  // Simulated brands of every kind (TEST DATA, see simulated-reports.ts).
+  ...SIMULATED_REPORTS,
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => [`format ${v}`, load(`report-format-${v}.json`)] as [string, Report]),
   // The report that prompted these checks. Real audit output; see aesop-ac678f7a.README.md.
   ...(existsSync(new URL('aesop-ac678f7a.json', fixtureDir)) ? [['aesop', load('aesop-ac678f7a.json')] as [string, Report]] : []),
@@ -236,7 +254,7 @@ for (const [name, report] of REPORTS) {
     const sum = rows.reduce((n, m) => n + Number(m[2]), 0);
     const total = Number(text(p4).match(/(\d+) mentions across/)?.[1]);
     assert.equal(sum, total, `page 4 rows sum to ${sum}, the note says ${total}`);
-    assert.ok(rows.some((m) => m[1] === report.brand), 'the audited brand has a row');
+    assert.ok(rows.some((m) => decode(m[1]) === report.brand), 'the audited brand has a row');
   });
 
   test(`${name}: the perception card states one source count, not an old one beside it`, () => {
@@ -355,7 +373,8 @@ for (const [name, report] of REPORTS) {
       // A statement is never shortened: each phrase is the whole statement less its subject.
       for (const c of report.claims) {
         const words = statementPhrase(report, c).split(/\s+/).length;
-        assert.ok(words >= c.text.trim().split(/\s+/).length - 3, `"${c.text}" is shortened`);
+        // Less only the subject (the brand's name, however many words), a verb and "also".
+        assert.ok(words >= c.text.trim().split(/\s+/).length - report.brand.split(/\s+/).length - 2, `"${c.text}" is shortened`);
       }
     }
   });
@@ -413,6 +432,7 @@ test('report components never cut text with short() or clip()', () => {
 // Page fit (17 Dec 2026): page 10 shows at most 3 diagnosis reasons; a 4th goes to the appendix.
 test('a diagnosis with 4 reasons shows 3 on page 10 and the 4th in the appendix', () => {
   const r = structuredClone(EXAMPLE_REPORT);
+  r.visibilityDiagnosis!.reasons.push({ id: 'few_reviews', text: 'This audit found 5 independent customer or reviewer sources and 1 customer discussion thread about Northmere Skin. With little independent coverage, Gemini may have less to go on when it decides which brands to name.', evidenceIds: ['D1', 'R1'] });
   r.visibilityDiagnosis!.reasons.push({ id: 'question_fit', text: 'Gemini named it in 1 of 2 generic questions and 3 of 5 brand-specific questions; a fourth possible reason.', evidenceIds: ['G1'] });
   const html = pdfHtml(r);
   const p10 = pageHtml(html, 10);
@@ -470,3 +490,76 @@ test('a known sister brand named in the report is flagged on page 9, even if the
   const p9 = text(pageHtml(pdfHtml(r), 9));
   assert.match(p9, /Sister brands under L'Oréal, not rivals: CeraVe and La Roche-Posay/);
 });
+
+// ---------- V1.2 quality pass (25 Dec 2026): checks 18 to 25 ----------
+const PLURAL_ONLY = /\b1 (reviews|videos|comments|threads|thread excerpts|Reddit threads|sources|independent sources|excerpts|pages|site pages|questions|buyer questions|answers|opinions|counted opinions|mentions|brands|fixes|recommendations)\b/;
+const OVERCLAIM = /\bwill (increase|improve|boost|drive|grow|raise|lift)\b|\bdrives? (sales|growth|revenue|conversion)\b|\bboosts? (sales|revenue|conversion)\b|\bguarantee|\bproves?\b|than customer sentiment supports|Reddit silent/i;
+const LEADS = ['Mostly positive', 'Divided', 'Mostly critical'] as const;
+
+for (const [name, report] of REPORTS) {
+  const html = pdfHtml(report);
+  const web = renderToStaticMarkup(<ReportView report={report} />);
+  const all = [prose(html), prose(web)];
+
+  test(`${name}: a count of one takes the singular`, () => {
+    for (const t of all) {
+      const m = t.match(PLURAL_ONLY);
+      assert.equal(m, null, `"${m?.[0]}"`);
+    }
+  });
+
+  test(`${name}: scores are never subtracted or matched in points`, () => {
+    for (const t of all) assert.doesNotMatch(t, /\b\d+ points (higher|lower) than (visibility|perception)\b|Visibility and perception are within|broadly in line/);
+  });
+
+  test(`${name}: how often Gemini names the brand is said one way`, () => {
+    const f = geminiFrequency(report);
+    if (!f) return;
+    const others = (Object.keys(FREQUENCY_PHRASE) as (keyof typeof FREQUENCY_PHRASE)[]).filter((k) => k !== f).map((k) => FREQUENCY_PHRASE[k]);
+    const said = [prose(pageHtml(html, 1)), prose(pageHtml(html, 2)), contrastLine(report) ?? ''].join(' ');
+    for (const phrase of others) assert.ok(!said.includes(`Gemini ${phrase}`), `says "Gemini ${phrase}" but Gemini named it in ${report.visibility.detail.appearances} of ${report.visibility.detail.counted}`);
+    if (f !== 'rarely') assert.doesNotMatch(said, /\brarely (put|puts|recommend|name)/, 'no stray "rarely"');
+  });
+
+  test(`${name}: the page 6 lead word agrees with the perception score`, () => {
+    const h = text(pageHtml(html, 6)).split('\n').slice(0, 4).join(' ');
+    const lead = audienceLead(report);
+    for (const l of LEADS) {
+      if (l === lead) continue;
+      assert.ok(!h.includes(`${l}:`) && !h.includes(`${l};`), `page 6 says "${l}" but the reading is ${lead ?? 'no score'}`);
+    }
+  });
+
+  test(`${name}: "little independent coverage" only on few sources`, () => {
+    for (const t of all) {
+      for (const m of t.matchAll(/found (\d+) independent customer or reviewer sources?[^.]*\. With little independent coverage/g)) {
+        assert.ok(Number(m[1]) < FEW_INDEPENDENT_SOURCES, `"little coverage" on ${m[1]} sources`);
+      }
+    }
+  });
+
+  test(`${name}: no causal, guaranteed or jargon wording`, () => {
+    for (const t of all) {
+      const m = t.match(OVERCLAIM);
+      assert.equal(m, null, `"${m?.[0]}"`);
+    }
+  });
+
+  test(`${name}: the voices on page 6 add up to the opinions counted`, () => {
+    const m = prose(pageHtml(html, 6)).match(/(\d+) opinions counted; voices: (\d+) customer, (\d+) creator, (\d+) publication/);
+    if (!m) return;
+    const [counted, ...voices] = m.slice(1).map(Number);
+    assert.ok(voices.reduce((a, b) => a + b, 0) <= counted, `voices ${voices.join(' + ')} exceed ${counted} counted`);
+  });
+
+  test(`${name}: "why Gemini may not name it" appears only when visibility is below 50`, () => {
+    const vis = report.visibility.metric.status === 'scored' ? report.visibility.metric.score : null;
+    if (vis !== null && vis >= 50) for (const t of all) assert.doesNotMatch(t, /Why Gemini may not name it/);
+  });
+
+  test(`${name}: when neither journey step is weaker, page 7 names both`, () => {
+    const h = journeyHeadline(report);
+    if (!h.startsWith('Neither step') || report.contentGap.detail.checklist.length === 0 || report.visibility.detail.counted === 0) return;
+    assert.match(h, /Gemini names .* in \d+ of \d+ answers, and the site answers or touches on \d+ of \d+ buyer questions/);
+  });
+}

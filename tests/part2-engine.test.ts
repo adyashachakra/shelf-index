@@ -130,7 +130,8 @@ test('diagnosis: few reviews counts independent customer and reviewer sources an
   // Many sources but no discussion threads at all: offered, and at most 8 items are cited.
   const noThreads = Array.from({ length: 12 }, (_, i) => item(`R${i + 1}`, 'review', `https://site${i}.example.com/r`));
   const reason = visibilityDiagnosis(input({ items: noThreads }))?.reasons.find((r) => r.id === 'few_reviews');
-  assert.match(reason?.text ?? '', /12 independent customer or reviewer sources and 0 customer discussion threads/);
+  assert.match(reason?.text ?? '', /12 independent customer or reviewer sources about Glowwell but no customer discussion threads/);
+  assert.doesNotMatch(reason?.text ?? '', /little independent coverage/, 'never "little coverage" on 8 or more sources');
   assert.equal(reason?.evidenceIds.length, 8);
   // No audience evidence at all: nothing to cite, so no reason.
   assert.ok(!visibilityDiagnosis(input({ items: [] }))?.reasons.some((r) => r.id === 'few_reviews'));
