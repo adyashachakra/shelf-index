@@ -481,6 +481,7 @@ export function journeyHeadline(report: Report): string {
   if (discover === null && consider === null) return 'The decision journey could not be measured in this audit';
   // When neither step is clearly weaker, both measures are named, so the headline never singles one out by accident.
   if (discover !== null && consider !== null && Math.min(discover, consider) >= 0.5) return `Neither step is clearly weaker: ${discoverText}, and ${considerText}`;
+  if (discover !== null && consider !== null && discover === consider) return `Both steps are equally weak: ${discoverText}, and ${considerText}`;
   if (consider === null || (discover !== null && discover <= consider)) {
     return discover! >= 0.5 ? `Neither step is clearly weaker: ${discoverText}` : `Discovery is the weakest step: ${discoverText}`;
   }

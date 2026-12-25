@@ -354,6 +354,10 @@ project records made at the time. Options are listed only where they were docume
   simulated report, and one site-question check per form category (`tests/part2-brand-plan.test.ts`).
 - **Not changed:** design, layout, scores, thresholds, opinion classes, report format (still 12), the engine's
   requests or quota use.
+- **Locked files:** the wording changes touch `components/report/ReportPages.tsx`, locked at `f7ded59`. Claude read
+  her 25 Dec 2026 request (fix anything inconsistent or overclaimed in the reports) as covering wording only; no
+  layout, design or print CSS changed. Her approval of the PR confirms this; if she does not want the locked file
+  changed, the page 2 and page 7 wording changes come out and the rest stands.
 - **Status:** in review on branch `quality-pass-v1.2`. Not in Production.
 
 ---

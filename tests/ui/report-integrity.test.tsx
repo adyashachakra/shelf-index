@@ -516,7 +516,8 @@ for (const [name, report] of REPORTS) {
     const f = geminiFrequency(report);
     if (!f) return;
     const others = (Object.keys(FREQUENCY_PHRASE) as (keyof typeof FREQUENCY_PHRASE)[]).filter((k) => k !== f).map((k) => FREQUENCY_PHRASE[k]);
-    const said = [prose(pageHtml(html, 1)), prose(pageHtml(html, 2)), contrastLine(report) ?? ''].join(' ');
+    const head = (n: number) => text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '');
+    const said = [prose(pageHtml(html, 1)), prose(pageHtml(html, 2)), head(4), head(7), contrastLine(report) ?? '', prose(web).split('\n').slice(0, 30).join(' ')].join(' ');
     for (const phrase of others) assert.ok(!said.includes(`Gemini ${phrase}`), `says "Gemini ${phrase}" but Gemini named it in ${report.visibility.detail.appearances} of ${report.visibility.detail.counted}`);
     if (f !== 'rarely') assert.doesNotMatch(said, /\brarely (put|puts|recommend|name)/, 'no stray "rarely"');
   });
@@ -528,6 +529,14 @@ for (const [name, report] of REPORTS) {
       if (l === lead) continue;
       assert.ok(!h.includes(`${l}:`) && !h.includes(`${l};`), `page 6 says "${l}" but the reading is ${lead ?? 'no score'}`);
     }
+  });
+
+  test(`${name}: the verdict and the page 6 lead word never pull apart`, () => {
+    const verdict = executiveHeadline(report);
+    const lead = audienceLead(report);
+    if (verdict.startsWith('People like it')) assert.equal(lead, 'Mostly positive', `verdict "${verdict}" with page 6 "${lead}"`);
+    if (lead === 'Mostly positive') assert.match(verdict, /^People like it/, `page 6 "Mostly positive" with verdict "${verdict}"`);
+    if (lead === 'Mostly critical') assert.doesNotMatch(verdict, /like it/);
   });
 
   test(`${name}: "little independent coverage" only on few sources`, () => {
@@ -563,3 +572,20 @@ for (const [name, report] of REPORTS) {
     assert.match(h, /Gemini names .* in \d+ of \d+ answers, and the site answers or touches on \d+ of \d+ buyer questions/);
   });
 }
+
+// Quality pass review (25 Dec 2026): equal, low shares name both steps instead of singling out discovery.
+test('page 7: equal shares below half name both steps', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  // 3 of 9 site questions answered or touched on, and Gemini names the brand in 1 of 3 counted answers.
+  const v = r.visibility.detail;
+  let kept = 0;
+  for (const row of v.rows) if (row.state === 'counted' && kept++ >= 3) row.state = 'excluded';
+  v.counted = 3;
+  v.appearances = 1;
+  let touched = 0;
+  for (const c of r.contentGap.detail.checklist) {
+    if (c.level === 'partial' || c.level === 'clear') c.level = touched++ < 3 ? c.level : 'none';
+  }
+  const h = journeyHeadline(r);
+  assert.match(h, /^Both steps are equally weak: Gemini names Northmere Skin in 1 of 3 answers, and the site answers or touches on 3 of 9 buyer questions$/, h);
+});
