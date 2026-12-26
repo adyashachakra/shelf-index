@@ -380,6 +380,12 @@ she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to
 9. **A pull request** from `v1.2-development` into `main`. Before merging it must show both checks
    passing: **Verify on Node 26** and **Vercel**. The "Protect main" ruleset enforces this, requires a
    pull request and blocks direct pushes, force-pushes and deletion.
+10. **Browsers (done 25 Dec 2026, PD-28).** You checked the Preview in Safari. Firefox and WebKit (Safari's
+    engine) were checked by Claude with Playwright on a local production build of the same code, at 1440 px
+    and 390 px. The checks covered the home page, the sample report tabs, the report page, the 12-page reader,
+    the print layout on A4 and US Letter, and Copy link. Safari prints on the paper chosen in its print dialog
+    (US Letter in the US) and ignores the A4 request. The sheets are sized to fit both papers, so nothing is
+    cut off either way.
 
 **C. Merge and deployment (you merge after approving; Claude can guide)**
 
