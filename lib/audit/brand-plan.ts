@@ -532,7 +532,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
       notChosen.push({ name: e.display, reason: `tier not known and named in only ${e.specific} brand-specific answer` });
       continue;
     }
-    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} answers in all)${d === null ? '; tier not checked' : ''}` });
+    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} ${e.all === 1 ? 'answer' : 'answers'} in all)${d === null ? '; tier not checked' : ''}` });
   }
 
   for (const e of named.values()) {

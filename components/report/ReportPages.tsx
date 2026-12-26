@@ -6,7 +6,9 @@ import {
   competitiveHeadline,
   complaintsFromMixedOnly,
   countWord,
+  namedOnlyInBrandSpecific,
   nOf,
+  rivalReason,
   diagnosisParts,
   discoverability,
   fixEvidence,
@@ -278,10 +280,11 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
 
   /* 3 Brand at a glance */
   {
-    const firstFor = ownFirst[0]?.intent;
+    // The situation is named only when there is one; "named first in 5, for X" used to name the first of five.
+    const firstFor = ownFirst.length === 1 ? (ownFirst[0].specific ? ownFirst[0].question : ownFirst[0].intent) : undefined;
     // One row for AI visibility: how often Gemini named the brand and how often first (the separate "category demand"
     // row repeated the same count, Adyasha Chakra, 17 Dec 2026).
-    const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}`;
+    const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}${namedOnlyInBrandSpecific(report) ? '; all in brand-specific questions, none in the generic ones' : ''}`;
     const rows: [string, string, string][] = [
       ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstPart}`, 'Live, Gemini only'],
       ['People', per === null ? 'Too few opinions for a score' : `${per} perception; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
@@ -389,7 +392,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             {entries.map((e) => (
               <tr key={e.question} className={e.own ? 'me' : e.counted ? '' : 'hatch'}>
                 <td>
-                  {e.intent.charAt(0).toUpperCase() + e.intent.slice(1)}
+                  {e.label}
                   <Fn ns={[pc.ev(e.answerId)]} />
                 </td>
                 <td>{e.first ?? 'No brand named'}</td>
@@ -509,7 +512,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <tr>
               <td>Social proof</td>
               <td>
-                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.comments, 'comment')} read{t.sponsored ? `; ${t.sponsored} sponsored or affiliate items flagged` : ''}
+                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.comments, 'comment')} read{t.sponsored ? `; ${nOf(t.sponsored, 'sponsored or affiliate item')} flagged` : ''}
               </td>
             </tr>
             <tr>
@@ -621,7 +624,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                   {!p.audited && rowOf(p.name)?.relation ? (
                     <span className="g fixfor">
                       {rowOf(p.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}
-                      {rowOf(p.name)!.reason ? `. ${rowOf(p.name)!.reason}` : ''}
+                      {rowOf(p.name)!.reason ? `. ${rivalReason(rowOf(p.name)!.reason)}` : ''}
                     </span>
                   ) : null}
                 </td>
@@ -639,9 +642,9 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
               <tr key={u.name} className="hatch">
                 <td>
                   {u.name}
-                  {rowOf(u.name)?.relation ? <span className="g fixfor">{rowOf(u.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}{rowOf(u.name)!.reason ? `. ${rowOf(u.name)!.reason}` : ''}</span> : null}
+                  {rowOf(u.name)?.relation ? <span className="g fixfor">{rowOf(u.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}{rivalReason(rowOf(u.name)!.reason) ? `. ${rivalReason(rowOf(u.name)!.reason)}` : ''}</span> : null}
                 </td>
-                <td colSpan={4}>Not placed: {u.reason}</td>
+                <td colSpan={4}>{/^not (placed|searched)/i.test(u.reason) ? u.reason : `Not placed: ${u.reason}`}</td>
               </tr>
             ))}
           </tbody>

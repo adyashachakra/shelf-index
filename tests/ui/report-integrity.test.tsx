@@ -43,6 +43,9 @@ import { SIMULATED_REPORTS } from './simulated-reports';
 import {
   answersOf,
   audienceLead,
+  entryRows,
+  namedOnlyInBrandSpecific,
+  SPECIFIC_ONLY_PHRASE,
   contrastLine,
   journeyHeadline,
   competitiveHeadline,
@@ -286,7 +289,7 @@ for (const [name, report] of REPORTS) {
     const v = executiveHeadline(report);
     assert.match(
       v,
-      /^(People like it\. Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up)\.|Not enough evidence yet to compare people and Gemini)$/,
+      /^(People like it\. Gemini (names it only for questions about its specialties|doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up)\.|Not enough evidence yet to compare people and Gemini)$/,
     );
     // Until other AIs are added, the verdict and the headlines name Gemini (her decision, 17 Dec 2026).
     assert.doesNotMatch(v, /\bAI\b/);
@@ -448,7 +451,7 @@ for (const [name, report] of REPORTS) {
     const html = pdfHtml(report);
     const h = (n: number) => text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '');
     const verdict = executiveHeadline(report);
-    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")), `verdict "${verdict}" uses the ${f} wording`);
+    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")) || (namedOnlyInBrandSpecific(report) && verdict.includes(SPECIFIC_ONLY_PHRASE)), `verdict "${verdict}" uses the ${f} wording`);
     if (f === 'never' || f === 'rarely') assert.doesNotMatch(h(4), /leads the recommendations/, `page 4 "${h(4)}" contradicts "${verdict}"`);
     const v = report.visibility.detail;
     const p7 = h(7);
@@ -492,7 +495,7 @@ test('a known sister brand named in the report is flagged on page 9, even if the
 });
 
 // ---------- V1.2 quality pass (25 Dec 2026): checks 18 to 25 ----------
-const PLURAL_ONLY = /\b1 (reviews|videos|comments|threads|thread excerpts|Reddit threads|sources|independent sources|excerpts|pages|site pages|questions|buyer questions|answers|opinions|counted opinions|mentions|brands|fixes|recommendations)\b/;
+const PLURAL_ONLY = /\b1 (items|sponsored or affiliate items|answers in all|brand-specific questions|reviews|videos|comments|threads|thread excerpts|Reddit threads|sources|independent sources|excerpts|pages|site pages|questions|buyer questions|answers|opinions|counted opinions|mentions|brands|fixes|recommendations)\b/;
 const OVERCLAIM = /\bwill (increase|improve|boost|drive|grow|raise|lift)\b|\bdrives? (sales|growth|revenue|conversion)\b|\bboosts? (sales|revenue|conversion)\b|\bguarantee|\bproves?\b|than customer sentiment supports|Reddit silent/i;
 const LEADS = ['Mostly positive', 'Divided', 'Mostly critical'] as const;
 
@@ -537,6 +540,21 @@ for (const [name, report] of REPORTS) {
     if (verdict.startsWith('People like it')) assert.equal(lead, 'Mostly positive', `verdict "${verdict}" with page 6 "${lead}"`);
     if (lead === 'Mostly positive') assert.match(verdict, /^People like it/, `page 6 "Mostly positive" with verdict "${verdict}"`);
     if (lead === 'Mostly critical') assert.doesNotMatch(verdict, /like it/);
+  });
+
+  // Aesop acceptance audit (25 Dec 2026): named in 0 of 3 generic and 5 of 5 brand-specific questions, the cover said
+  // "Gemini recommends it often" and page 4 "Aesop leads the recommendations".
+  test(`${name}: naming only in brand-specific questions is never called "often" or "leads"`, () => {
+    if (!namedOnlyInBrandSpecific(report)) return;
+    const said = [prose(pageHtml(html, 1)), prose(pageHtml(html, 2)), prose(pageHtml(html, 3)), prose(pageHtml(html, 4)), prose(pageHtml(html, 9)), prose(web)].join(' ');
+    assert.doesNotMatch(said, /recommends it often|sometimes brings it up|leads the recommendations/);
+    assert.match(executiveHeadline(report), /only for questions about its specialties/);
+  });
+
+  test(`${name}: no situation label repeats on page 5`, () => {
+    const labels = entryRows(report).map((e) => e.label);
+    const specific = entryRows(report).filter((e) => e.specific).map((e) => e.label);
+    assert.equal(new Set(specific).size, specific.length, `repeated: ${labels.join(', ')}`);
   });
 
   test(`${name}: "little independent coverage" only on few sources`, () => {

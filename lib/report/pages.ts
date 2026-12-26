@@ -181,7 +181,11 @@ export function entryRows(report: Report) {
       else if (r.placement?.kind === 'mentioned') status = 'Mentioned, not recommended';
       else if (r.placement?.kind === 'cautioned') status = 'Cautioned against';
       else status = 'Not named';
-      return { question: r.question, intent: r.intent, first, status, own: first !== null && lc(first) === lc(report.brand), counted: r.state === 'counted', answerId: r.answerId };
+      // A brand-specific question's intent is only its shopping moment ("discovery"), which says little and repeats, so
+      // the situation shown is the question itself (Aesop acceptance audit, 25 Dec 2026).
+      const kind = report.answers.find((a) => a.id === r.answerId)?.kind;
+      const label = kind === 'brand_specific' ? r.question : r.intent.charAt(0).toUpperCase() + r.intent.slice(1);
+      return { question: r.question, intent: r.intent, label, specific: kind === 'brand_specific', first, status, own: first !== null && lc(first) === lc(report.brand), counted: r.state === 'counted', answerId: r.answerId };
     });
 }
 
@@ -195,7 +199,12 @@ export function owns(report: Report): Map<string, string[]> {
   for (const r of entryRows(report)) {
     if (!r.counted || !r.first) continue;
     const key = lc(r.first);
-    out.set(key, [...(out.get(key) ?? []), r.intent]);
+    out.set(key, [...(out.get(key) ?? []), r.specific ? 'brand-specific' : r.intent]);
+  }
+  // Brand-specific questions are counted, not listed one by one under the same word.
+  for (const [key, list] of out) {
+    const n = list.filter((x) => x === 'brand-specific').length;
+    if (n > 0) out.set(key, [...list.filter((x) => x !== 'brand-specific'), nOf(n, 'brand-specific question')]);
   }
   return out;
 }
@@ -234,14 +243,35 @@ export const FREQUENCY_PHRASE: Record<GeminiFrequency, string> = {
   often: 'recommends it often',
 };
 
+/**
+ * True when Gemini named the brand in brand-specific questions only, and in none of the generic ones. The
+ * brand-specific questions are built from the brand's own profile, so being named there is not the same as Gemini
+ * recommending the brand in general (Aesop acceptance audit, 25 Dec 2026: 0 of 3 generic, 5 of 5 brand-specific).
+ */
+export function namedOnlyInBrandSpecific(report: Report): boolean {
+  const s = visibilitySplitOf(report);
+  return !!s && s.generic.counted > 0 && s.generic.named === 0 && s.specific.named > 0;
+}
+export const SPECIFIC_ONLY_PHRASE = 'names it only for questions about its specialties';
+
+/** How often Gemini names the brand, as the words after "Gemini", qualified when only brand-specific questions did. */
+export function geminiPhrase(report: Report): string | null {
+  const f = geminiFrequency(report);
+  if (f === null) return null;
+  return namedOnlyInBrandSpecific(report) ? SPECIFIC_ONLY_PHRASE : FREQUENCY_PHRASE[f];
+}
+
 export function executiveHeadline(report: Report): string {
   const per = scoreOf(report.perception.metric);
-  const f = geminiFrequency(report);
+  const f0 = geminiFrequency(report);
+  // Named only in brand-specific questions is never called "often" (or "sometimes"): it reads as its own case.
+  const specificOnly = namedOnlyInBrandSpecific(report);
+  const f = specificOnly && f0 ? 'rarely' : f0;
   // Too few opinions for a score is itself the finding "few people talk about it": the approved line is used, so a
   // small brand's verdict still says what Gemini did instead of only "not enough evidence" (quality pass, 25 Dec 2026).
   const fewForScore = per === null && report.perception.metric.status === 'insufficient';
   if (f === null || (per === null && !fewForScore)) return 'Not enough evidence yet to compare people and Gemini';
-  const phrase = FREQUENCY_PHRASE[f];
+  const phrase = specificOnly ? SPECIFIC_ONLY_PHRASE : FREQUENCY_PHRASE[f];
   if (per !== null && per >= LIKED_FROM) return `People like it. Gemini ${phrase}.`;
   if (fewForScore || report.perception.detail.raw.counted < FEW_OPINIONS) {
     if (f === 'never') return "Few people talk about it, and Gemini doesn't either.";
@@ -299,7 +329,7 @@ export function contrastLine(report: Report): string | null {
   const f = geminiFrequency(report);
   if (vis === null || per === null || f === null) return null;
   const people = per >= LIKED_FROM ? 'mostly like it' : per >= 40 ? 'are divided on it' : 'mostly have doubts about it';
-  return `Perception ${per}, visibility ${vis}: the people who discuss the brand ${people}, and Gemini ${FREQUENCY_PHRASE[f]}. The two scores measure different things, so they are set side by side, never subtracted.`;
+  return `Perception ${per}, visibility ${vis}: the people who discuss the brand ${people}, and Gemini ${geminiPhrase(report)}. The two scores measure different things, so they are set side by side, never subtracted.`;
 }
 
 export interface GapRow {
@@ -336,6 +366,7 @@ export function shareHeadline(report: Report): string {
   if (own.mentions === 0) return 'Rivals take every mention';
   // "Leads" only when Gemini names the brand at least sometimes, so page 4 never contradicts the verdict.
   const f = geminiFrequency(report);
+  if (own.mentions >= top.mentions && namedOnlyInBrandSpecific(report)) return `${report.brand} gets the most mentions, all in the brand-specific questions`;
   if (own.mentions >= top.mentions && (f === 'sometimes' || f === 'often')) return `${report.brand} leads the recommendations`;
   if (own.mentions >= top.mentions) return `Gemini rarely brings up ${report.brand}, though no rival gets more mentions`;
   return `${top.brand} takes ${top.pct}% of mentions, ${report.brand} ${own.pct}%`;
@@ -439,7 +470,9 @@ export function competitiveHeadline(report: Report): string {
     : named === 'bottom-level' ? 'among the least named by Gemini'
     : named === 'middle-level' ? 'in the middle for Gemini mentions'
     : `${ordinalWord(named as number).toLowerCase()} most named by Gemini`;
-  return `${likedText}, ${namedText}, of ${n} brands placed`;
+  // Named only in brand-specific questions: the visibility ranking says so, since those questions were built around it.
+  const qualifier = namedOnlyInBrandSpecific(report) && (named === 'top' || named === 'top-level') ? ' (all in brand-specific questions)' : '';
+  return `${likedText}, ${namedText}${qualifier}, of ${n} brands placed`;
 }
 
 function ordinalWord(n: number): string {
@@ -669,6 +702,11 @@ export function visibilitySplitOf(report: Report): { generic: { named: number; c
 export function marketLine(report: Report): string {
   const market = report.questionPlan?.market;
   return market ? `Market assumed: ${market}. Gemini is asked without a location, so it answers for its default market.` : MARKET_DISCLOSURE;
+}
+
+/** A stored rival reason, with the count of one made singular for reports saved before the fix ("(1 answers in all)"). */
+export function rivalReason(t: string | undefined): string {
+  return (t ?? '').replace(/\(1 answers in all\)/g, '(1 answer in all)');
 }
 
 /** A stored reason shown as a sentence: first letter capitalised, one full stop. */

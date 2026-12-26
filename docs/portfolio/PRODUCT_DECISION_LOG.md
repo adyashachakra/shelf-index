@@ -360,6 +360,33 @@ project records made at the time. Options are listed only where they were docume
   changed, the page 2 and page 7 wording changes come out and the rest stands.
 - **Status:** in review on branch `quality-pass-v1.2`. Not in Production.
 
+### PD-28. Fixes from the V1.2 acceptance audit (Aesop, 25 Dec 2026)
+- **The audit:** approved by Adyasha Chakra for 25 Dec 2026 and run by her on the `v1.2-development` Preview: Aesop,
+  Skincare & Beauty, report `052e770aab28dfad25d00305` (format 12). 19 Gemini requests, 10 search credits
+  (DOCUMENTED, page 12 of the report). Claude read the PDF she saved, all 12 pages and the appendix.
+- **What it showed (DOCUMENTED):** perception 100 (17 of 17 counted opinions positive, no Reddit thread found),
+  visibility 63 (named in 5 of 8: 0 of 3 generic, 5 of 5 brand-specific), content gap 55, no fix passed the
+  two-source rule.
+- **Fixed (Claude, PROPOSED, for her review in the PR):**
+  - The cover said "Gemini recommends it often" and page 4 "Aesop leads the recommendations", although Gemini named
+    Aesop in none of the generic questions; every mention came from the brand-specific questions, which are built from
+    Aesop's own profile. When that happens the verdict now says "Gemini names it only for questions about its
+    specialties", page 4 says the mentions are all in the brand-specific questions, page 3 says "all in
+    brand-specific questions, none in the generic ones", and page 9 adds "(all in brand-specific questions)" when it
+    ranks the brand first for visibility. This is new wording users see, so it needs her approval.
+  - Page 5 labelled three brand-specific rows "Discovery" (their shopping moment). Brand-specific rows now show the
+    question itself; page 9's "Owns" counts them ("5 brand-specific questions"); page 3 names a situation only when
+    there is one.
+  - "1 sponsored or affiliate items", "(1 answers in all)" and "Not placed: Not searched:" corrected, including in
+    stored reports at render time.
+- **Checks added:** a simulated report with the Aesop shape (TEST DATA), a check that brand-specific-only naming is
+  never called "often" or "leads", a check that page 5 repeats no brand-specific label, and wider plural checks.
+- **Seen, not changed (for her decision):** perception 100 on 17 opinions with no Reddit thread is shown with medium
+  confidence (the score and confidence rules are hers); page 11 has no recommendation because none rests on two
+  independent sources, although two customer questions raised by two sources each are unanswered on the site (a
+  code-written fix for that case would be new engine work).
+- **Status:** in review on branch `acceptance-fixes-v1.2`. Not in Production.
+
 ---
 
 ## Deferred or rejected, on record

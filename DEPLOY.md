@@ -367,7 +367,8 @@ she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to
    before continuing. Do not delete any key.
 7. **The Preview is healthy.** `/api/health` on the `v1.2-development` Preview shows `"ok": true` and
    `keyNamespace` `"preview"`. The V1.2 acceptance audits: Sulwhasoo (Skincare, 13 December 2026, report
-   `868d378b4e31dcdf1f75c493`, before Part 2) and ACCEPTANCE_AUDIT_PLACEHOLDER. No further audit is needed
+   `868d378b4e31dcdf1f75c493`, before Part 2) and Aesop (Skincare & Beauty, 25 December 2026, report
+   `052e770aab28dfad25d00305`, format 12, read on all 12 pages; the fixes it prompted are in PD-28). No further audit is needed
    before release.
 
 **B. Checks on GitHub (Claude prepares, you approve)**
