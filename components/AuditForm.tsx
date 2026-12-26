@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { BRAND_MAX_LENGTH, CATEGORIES, CUSTOM_CATEGORY_MAX_LENGTH } from '@/lib/categories';
+import { BRAND_MAX_LENGTH, CATEGORIES, COVERAGE_TEXT, CUSTOM_CATEGORY_MAX_LENGTH, getCategory } from '@/lib/categories';
+import { rememberAudit } from '@/lib/history';
 import { reviewAuditDetails } from '@/lib/form-review';
 import type { StartResponse } from '@/lib/types';
 
@@ -56,6 +57,8 @@ export function AuditForm() {
         setBusy(false);
         return;
       }
+      // Kept on this device only, so the visitor can find the report again under "My audits".
+      rememberAudit({ id: result.id, brand: brand.trim(), category: categoryName });
       // A cached audit opens as a finished report; a new or running one opens its progress page.
       router.push(result.status === 'cached' ? `/report/${result.id}` : `/audit/${result.id}`);
     } catch {
@@ -65,19 +68,19 @@ export function AuditForm() {
   }
 
   const inputClass =
-    'ui mt-1 block w-full rounded-none border-2 border-ink bg-surface px-3 py-2.5 text-[1.05rem] text-ink placeholder:text-ink-faint';
+    'si-field mt-2 block w-full';
 
   return (
     <form
-      className="shelf bg-surface p-5 sm:p-7"
+      className="si-form"
       onSubmit={(event) => {
         // Return, or the button below, only opens the review step. It never starts an audit.
         event.preventDefault();
         review();
       }}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <label className="ui block text-[0.95rem] font-semibold">
+      <div className="grid gap-8 sm:grid-cols-2">
+        <label className="si-label">
           Brand name
           <input
             className={inputClass}
@@ -92,9 +95,13 @@ export function AuditForm() {
             required
           />
         </label>
-        <label className="ui block text-[0.95rem] font-semibold">
+        <label className="si-label">
           Category
-          <select className={inputClass} name="category" value={category} disabled={reviewing} required onChange={(event) => setCategory(event.target.value)}>
+          <select className={inputClass} name="category" value={category} disabled={reviewing} required onChange={(event) => {
+              setCategory(event.target.value);
+              // Lets the question explorer on the same page show this category's questions.
+              window.dispatchEvent(new CustomEvent('si:category', { detail: event.target.value }));
+            }}>
             <option value="" disabled>
               Choose a category
             </option>
@@ -107,8 +114,14 @@ export function AuditForm() {
         </label>
       </div>
 
+      {getCategory(category) ? (
+        <p className="si-coverage" aria-live="polite">
+          <b>{COVERAGE_TEXT[getCategory(category)!.coverage].label}.</b> {COVERAGE_TEXT[getCategory(category)!.coverage].detail}
+        </p>
+      ) : null}
+
       {category === 'other' ? (
-        <label className="ui mt-5 block text-[0.95rem] font-semibold">
+        <label className="si-label mt-6">
           Describe the category
           <input
             className={inputClass}
@@ -126,11 +139,11 @@ export function AuditForm() {
       ) : null}
 
       {reviewing ? (
-        <div className="mt-6 border-2 border-ink bg-paper p-4 sm:p-5" role="group" aria-label="Check the audit details">
+        <div className="si-review mt-8" role="group" aria-label="Check the audit details">
           <p className="ui text-[0.95rem] text-ink-soft">Check before starting</p>
           <p className="mt-2 text-[1.2rem] leading-snug">
-            Audit <span className="font-bold">{brand.trim()}</span> as a brand in the category{' '}
-            <span className="font-bold">{categoryName}</span>?
+            Audit <span className="mark">{brand.trim()}</span> as a brand in the category{' '}
+            <span className="mark">{categoryName}</span>?
           </p>
           <p className="ui mt-2 text-[0.9rem] text-ink-soft">
             Nothing has been used yet. Changing the brand or the category here does not use one of the free daily audits or any
@@ -145,7 +158,7 @@ export function AuditForm() {
                 setReviewing(false);
                 setMessage(null);
               }}
-              className="ui cursor-pointer border-2 border-ink bg-surface px-5 py-2.5 text-[1rem] font-semibold text-ink disabled:cursor-wait disabled:opacity-60"
+              className="btn btn-ghost"
             >
               Change brand or category
             </button>
@@ -153,16 +166,16 @@ export function AuditForm() {
               type="button"
               disabled={busy}
               onClick={() => void submit()}
-              className="ui cursor-pointer bg-ink px-6 py-3 text-[1.05rem] font-semibold text-surface disabled:cursor-wait disabled:opacity-60"
+              className="btn"
             >
               {busy ? 'Starting the audit' : 'Start audit'}
             </button>
           </div>
         </div>
       ) : (
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <button type="submit" className="ui cursor-pointer bg-ink px-6 py-3 text-[1.05rem] font-semibold text-surface">
-            Review audit
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <button type="submit" className="btn">
+            Review audit <span aria-hidden="true">→</span>
           </button>
           <p className="ui text-[0.9rem] text-ink-soft">
             You will check the brand and category before anything starts. A new audit then usually takes one to three minutes. A brand audited in the
@@ -173,7 +186,7 @@ export function AuditForm() {
 
       <div aria-live="polite">
         {message ? (
-          <div className="ui mt-5 border-l-4 border-ink bg-paper px-4 py-3 text-[0.98rem]">
+          <div className="si-notice mt-6">
             <p className="font-semibold">{message}</p>
             {limitReached ? (
               <p className="mt-1 text-ink-soft">

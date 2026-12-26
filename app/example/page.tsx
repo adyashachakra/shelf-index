@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 // Rendered from bundled data: opening this page uses no API quota at all.
 export default function ExamplePage() {
-  return <ReportView report={EXAMPLE_REPORT} />;
+  return <ReportView report={EXAMPLE_REPORT} pdfHref="/example/pdf?print=1" />;
 }

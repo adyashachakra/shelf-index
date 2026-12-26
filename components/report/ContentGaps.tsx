@@ -1,3 +1,4 @@
+import { wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import { evidenceClass } from '@/lib/evidence/relevance';
 import type { ChecklistItem, EvidenceClass, Report } from '@/lib/types';
 import { Section, SourceLink } from './parts';
@@ -5,7 +6,8 @@ import { Section, SourceLink } from './parts';
 const CLASS_TEXT: Record<EvidenceClass, string> = {
   clear: 'Answered clearly',
   touched_on: 'Touched on',
-  not_addressed: 'Not addressed',
+  // The internal class keeps its name; the label says what is actually known: a search did not surface an answer.
+  not_addressed: 'Not found in the pages read',
   uncertain: 'Uncertain',
 };
 
@@ -73,7 +75,7 @@ export function ContentGaps({ report }: { report: Report }) {
                         </SourceLink>
                       </>
                     ) : null}
-                    {item.quote ? <span className="block italic text-ink-soft">&ldquo;{item.quote}&rdquo;</span> : null}
+                    {item.quote && wholeOrNothing(item.quote) ? <span className="block text-ink-soft">&ldquo;{wholeOrNothing(item.quote)}&rdquo;</span> : null}
                     {item.downgraded ? <span className="block text-ink-soft">Lowered one level: the supporting quote could not be found on the page.</span> : null}
                     {relevanceNote(item) ? <span className="block text-ink-soft">{relevanceNote(item)}</span> : null}
                     {item.unanswered ? (
@@ -100,7 +102,9 @@ export function ContentGaps({ report }: { report: Report }) {
         <div className="mt-6 max-w-3xl">
           <h3 className="text-lg font-semibold">Questions left out because they are outside the brand&apos;s range</h3>
           <p className="ui mt-1 text-[0.9rem] text-ink-soft">
-            A question is left out only when the brand&apos;s own pages show it does not sell that kind of product, or when
+            {report.version >= 11 || report.illustrative
+              ? "A question is left out only when a page on the brand's own website explicitly states that the brand does not offer that kind of product (the statement is quoted), or when"
+              : "A question is left out only when the brand's own pages show it does not sell that kind of product, or when"}{' '}
             at least two websites describe it as sitting in a different price tier, at least one of them independent of the
             brand (a press release or other company material does not count), and Gemini did not name the brand when
             answering it.
@@ -152,7 +156,7 @@ export function ContentGaps({ report }: { report: Report }) {
                       <SourceLink url={entry.ref.url} illustrative={report.illustrative}>
                         source page
                       </SourceLink>
-                      <span className="italic text-ink-soft"> &ldquo;{entry.ref.quote}&rdquo;</span>
+                      <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(entry.ref.quote)}&rdquo;</span>
                     </p>
                   </li>
                 ))}
@@ -183,7 +187,7 @@ function PriceSupportNote({ report }: { report: Report }) {
         <SourceLink url={d.pricePosition.url} illustrative={report.illustrative}>
           {d.pricePosition.origin === 'brand_site' ? "the brand's own site" : d.pricePosition.domain}
         </SourceLink>
-        <span className="italic text-ink-soft"> &ldquo;{d.pricePosition.quote}&rdquo;</span>
+        <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(d.pricePosition.quote)}&rdquo;</span>
       </p>
     ) : (
       <p className="ui mt-2 text-[0.92rem] text-ink-soft">
@@ -236,7 +240,7 @@ function PriceSupportNote({ report }: { report: Report }) {
             <SourceLink url={s.url} illustrative={report.illustrative}>
               {where(s)}
             </SourceLink>
-            <span className="italic text-ink-soft"> &ldquo;{s.quote}&rdquo;</span>
+            <span className="italic text-ink-soft"> &ldquo;{wholeOrNothing(s.quote)}&rdquo;</span>
           </li>
         ))}
       </ul>
@@ -257,7 +261,7 @@ function SetAside({ support, illustrative }: { support: NonNullable<Report["cont
             <SourceLink url={entry.url} illustrative={illustrative}>
               {entry.domain}
             </SourceLink>{' '}
-            ({entry.reason}) <span className="italic">&ldquo;{entry.quote}&rdquo;</span>
+            ({entry.reason}) <span className="italic">&ldquo;{wholeOrNothing(entry.quote)}&rdquo;</span>
           </li>
         ))}
       </ul>

@@ -38,6 +38,11 @@ before(async () => {
   process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
   process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
   process.env.DAILY_SCAN_LIMIT = '3'; // keeps the research depth at "full"
+  // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling,
+  // 800 / (31 days x 3 audits) is below the 9 credits a full audit needs, so on the 1st and 2nd of a 31-day month
+  // these audits ran at a reduced depth and the test failed. This test-only budget keeps the full depth
+  // reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+  process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
   process.env.PER_VISITOR_DAILY_LIMIT = '50';
   delete process.env.GEMINI_RPM;
   delete process.env.GEMINI_RPD;
@@ -251,16 +256,19 @@ test('the reader\'s labels may now say "mixed"; other answers behave as before',
 // 2. Whole audits (simulated services)
 // =====================================================================================================
 
+// Since format 12 a recommendation needs two or more independent sources, so each simulated one cites two reviews.
+const PAIRS = [['R1', 'R2'], ['R2', 'R3'], ['R1', 'R3']];
+
 test('the rule catches COS + COSRX even when the reader says "yes", and only that one page moves', async () => {
   state.scenario = cosFashion({
     reviews: [COS_REVIEW_1, LEMON8_PAGE, COS_REVIEW_2, COS_REVIEW_3, COS_OWN_PAGE],
     sameBusiness: () => 'yes', // the reader is fooled, as it was in the live audit
-    fixIds: ['R1', 'R2', 'R3'],
+    fixIds: PAIRS,
   });
   const withMixed = await audit('COS');
   await shim.flush();
   Object.assign(state, newMockState());
-  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: ['R1', 'R2', 'R3'] });
+  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: PAIRS });
   const control = await audit('COS');
 
   const urls = withMixed.report.evidence.map((e) => e.url);
@@ -278,7 +286,7 @@ test('the rule catches COS + COSRX even when the reader says "yes", and only tha
   assert.deepEqual(withMixed.report.contentGap.metric, control.report.contentGap.metric);
   assert.deepEqual(withMixed.report.evidence.map((e) => e.url), control.report.evidence.map((e) => e.url));
   assert.deepEqual(withMixed.report.fixes.map((f) => f.evidenceIds), control.report.fixes.map((f) => f.evidenceIds));
-  assert.equal(withMixed.report.version, 10, 'the report format is the current one');
+  assert.equal(withMixed.report.version, 12, 'the report format is the current one');
   if (process.env.SI_DUMP_MIXED_REPORT) writeFileSync(process.env.SI_DUMP_MIXED_REPORT, JSON.stringify(withMixed.report));
   assert.equal(control.report.identity?.setAside?.some((e) => e.url === LEMON8_PAGE.url) ?? false, false);
 });
@@ -287,13 +295,13 @@ test('the reader\'s "mixed" answer excludes a page the rule cannot see, from eve
   state.scenario = cosFashion({
     // R1 reads as an ordinary COS page, but the reader judges it to discuss COS together with another business.
     sameBusiness: (id) => (id === 'R1' ? 'mixed' : 'yes'),
-    fixIds: ['R1', 'R2', 'R3'],
+    fixIds: PAIRS,
   });
   const mixed = await audit('COS');
   const job = await loadJob(mixed.id); // read before the control run clears the store
   await shim.flush();
   Object.assign(state, newMockState());
-  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: ['R1', 'R2', 'R3'] });
+  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: PAIRS });
   const control = await audit('COS');
 
   const ids = mixed.report.evidence.map((e) => e.id);
@@ -407,9 +415,9 @@ test('competitor sentiment: a mixed page about a competitor is not counted, and 
 });
 
 test('an ordinary COS audit with no mixed pages is unchanged by the rule', async () => {
-  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: ['R1', 'R2', 'R3'] });
+  state.scenario = cosFashion({ sameBusiness: () => 'yes', fixIds: PAIRS });
   const { report } = await audit('COS');
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 12);
   assert.deepEqual(report.evidence.map((e) => e.url).filter((u) => u.includes('example')).sort(), [COS_REVIEW_1.url, COS_REVIEW_2.url, COS_REVIEW_3.url].sort());
   assert.ok((report.identity?.setAside ?? []).every((e) => !/Names both/.test(e.reason)), 'nothing is called mixed when nothing is');
 });

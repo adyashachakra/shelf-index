@@ -1,4 +1,5 @@
 import 'server-only';
+import { articleKey } from '../report/sources';
 import type { TavilyResult } from '../clients/tavily';
 import {
   brandAttributionOfFields,
@@ -16,6 +17,7 @@ import {
   clip,
   domainOf,
   isHttpUrl,
+  isLowQualityDomain,
   isSocialDomain,
   siteSection,
   stripBoilerplate,
@@ -93,6 +95,8 @@ export function resultsToEvidence(options: {
     if (!isHttpUrl(result.url)) continue;
     const domain = domainOf(result.url);
     if (domain === '' || isSocialDomain(domain)) continue;
+    // Excluded at the request too; this catches a page Tavily returns anyway, such as a subdomain (V1.2 M2, E4).
+    if (isLowQualityDomain(domain)) continue;
     const title = clean(result.title);
     const text = clip(clean(result.content), 1100);
     const fields: BrandField[] = [
@@ -123,7 +127,11 @@ export function resultsToEvidence(options: {
     }
     const key = canonicalUrl(result.url);
     if (options.seenUrls.has(key)) continue;
+    // The same article on a mirror site (same long title) is read once (Adyasha Chakra, 18 Dec 2026).
+    const article = articleKey(title);
+    if (article && options.seenUrls.has(`article:${article}`)) continue;
     options.seenUrls.add(key);
+    if (article) options.seenUrls.add(`article:${article}`);
     const signals = detectSponsorship(`${title} ${text}`);
     items.push({
       id: `${options.prefix}${options.startIndex + items.length + 1}`,

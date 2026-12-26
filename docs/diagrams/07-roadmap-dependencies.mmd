@@ -1,0 +1,41 @@
+%% Roadmap and dependencies. Proposed by Claude (15 Dec 2026); owner decisions are cited by number.
+flowchart TD
+  subgraph s1["Stage 1: release readiness (Production on hold, decision 8)"]
+    direction LR
+    a11y["Fix accessibility issues"]
+    deploy["Update DEPLOY.md for V2.1"]
+    live["Approved Preview audit(s)<br/>REQUIRES APPROVAL"]
+  end
+  rel{{"Owner release decision"}}
+  a11y --> rel
+  deploy --> rel
+  live --> rel
+  subgraph prs["Foundations (open PRs, need merge decision)"]
+    direction LR
+    pr13["PR #13 safe fetcher"]
+    pr14["PR #14 robots parser"]
+    pr15["PR #15 page metadata"]
+  end
+  subgraph s2["Stage 2: approved adoptions (decision 4), not yet built"]
+    direction LR
+    f1["F1 AI-crawler access check"]
+    f2["F2 Product page facts check"]
+    f4["F4 Retailers and products named"]
+    f3["F3 Why rivals get named"]
+    f5["F5 Caution mentions"]
+    f6["F6 Extraction accuracy figure"]
+  end
+  rel --> s2
+  pr13 --> f1
+  pr14 --> f1
+  pr13 --> f2
+  pr15 --> f2
+  f4 --> f3
+  subgraph s3["Deferred"]
+    direction LR
+    p2["Phase 2 evidence work (paused)"]
+    rr["Repeated runs<br/>needs quota plan (decision 5)"]
+    big["SEO, commerce, multi-AI, MCP<br/>(decision 3)"]
+  end
+  s2 --> s3
+  f6 -. "accuracy baseline before" .-> rr

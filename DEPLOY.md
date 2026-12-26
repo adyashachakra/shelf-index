@@ -115,9 +115,9 @@ that enforces the per-visitor daily limit, so the IP address itself never has to
   run audits on a Preview, add a different value for **Preview** (see "Testing a change safely" below).
 - **If it is missing or not accepted** (too short, has spaces), the site keeps opening saved reports
   but refuses to start new audits with the message "not fully set up yet", and `/api/health` shows
-  `"ok": false` with the reason. Nothing breaks permanently: fix the value and redeploy. (After the
-  V1.1 release, read "Fixing a setting after the V1.1 release" in part E of the release checklist
-  before redeploying the live site.)
+  `"ok": false` with the reason. Nothing breaks permanently: fix the value and redeploy. (Before
+  redeploying the live site, read "Fixing a setting after the release" in part E of the checklist for
+  the version that is live: the V1.2 checklist once V1.2 is released, the V1.1 checklist until then.)
 - **Changing it later** needs one extra step so nobody's daily limit resets; see "Changing things later".
 
 For this testing weekend only, also add these two so you can run more than one audit a day yourself:
@@ -148,9 +148,9 @@ shows a key, so it is safe to copy and send to Claude.
 | `gemini` says the key was rejected | The Gemini key was pasted with a mistake |
 | `keyNamespace` not ok | `SI_KEY_NAMESPACE` is set on Production (it must not be), or is not a valid namespace. Remove it from Production; on a Preview use `preview` |
 
-Changed settings only take effect after a redeploy. After the V1.1 release, a redeploy of the live
-site affects the way back to V1.0: read "Fixing a setting after the V1.1 release" (release checklist,
-part E) first.
+Changed settings only take effect after a redeploy. A redeploy of the live site changes which
+deployment Instant Rollback can return to (V1.0 while V1.1 is live, V1.1 once V1.2 is live): read
+part E of the checklist for the version that is live first.
 
 ## Step 7. Run the first real audit
 
@@ -165,7 +165,11 @@ Things that are meant to happen:
 
 - The same brand and category within 7 days opens the saved report instantly.
 - A failed audit that used no search credits gives its daily slot back.
-- Daily limits reset at midnight Pacific time (3 a.m. in New York).
+- Daily limits reset at midnight Pacific time (3 a.m. in New York). The "day" comes from the optional
+  `QUOTA_TIMEZONE` setting, default `America/Los_Angeles` (Pacific time, when Google's free Gemini and YouTube
+  quotas reset; `lib/config.ts`, `lib/quota/dates.ts`). The same setting decides the month for the Tavily budget,
+  the day in the visitor identifier, and the reset time named in the "limit reached" messages. Leave it unset
+  unless you have a reason: changing it moves the day boundary for every counter.
 
 ## Step 8. Check that no key is exposed
 
@@ -250,10 +254,239 @@ nothing: Preview deployments are part of Vercel's free plan.
   setting is 30 days), so this route does not last for ever.
 - Always available: the backup branch and the commit code on GitHub. The original code can be
   rebuilt from them at any time, and the original zip is a third copy.
-- For the V1.1 release, follow the checklist in the next section: it lists the exact deployment to
-  go back to and what changes when you do.
+- For the V1.2 release, follow "Releasing V1.2 to the live site" in the next section: it lists the
+  exact deployment to go back to (V1.1) and what changes when you do. The V1.1 checklist after it is
+  kept as the record of that release.
 
-## Releasing V1.1 to the live site (checklist)
+## Releasing V1.2 to the live site (checklist)
+
+V1.2 is developed on the `v1.2-development` branch. It reaches the live site only through one pull
+request from `v1.2-development` into `main`, merged with a merge commit after Adyasha Chakra approves the
+release on the day. Work through this in order. Each part says who does it. Nothing reaches the live
+site until part C. None of the checks below runs an audit or uses audit quota.
+
+**Timing (updated 25 December 2026).** Adyasha Chakra approved the V1.2 release on 25 December 2026. Earlier
+she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to revisit the release around
+16 December 2026; that route has now lapsed in any case. Two facts matter on release day:
+- On the free plan Instant Rollback can only return to the deployment immediately before the current one. After
+  the release that is V1.1 (30 November 2026, `2e89df6`).
+- **The way back to V1.1 is short.** Deployment Retention can delete the V1.1 deployment from about
+  **30 December 2026** (it is kept longer only while it is one of the last three Ready Production deployments).
+  After that, going back to V1.1 means a planned rebuild from `main` at `2e89df6`, not a one-click rollback. Do
+  the read-only checks in part D on the day of the release, so any problem shows up while the rollback still works.
+
+**What V1.2 changes for saved reports (report format 12).**
+- New reports are saved as format 12 (`si:report:v12:`, cache pointers `si:cache:v12:`). V1.2 opens
+  formats 2 to 12, so reports made on V1.1 (format 10, or older) keep opening. Nothing is migrated,
+  rewritten or deleted. (Format 11 was the V1.2 format until Part 2, PD-25; no format 11 report was ever made
+  on Production.)
+- A cached V1.1 result is not handed to a repeat audit: the first audit of a brand after the release
+  runs fresh and uses one of the day's audits.
+- Reports made on V1.0 (format 1) still do not open, as since V1.1.
+- **V1.1 cannot read format 12.** After a rollback to V1.1 (part E), links to reports made on V1.2 show
+  "not found". They are hidden, not deleted: they stay stored until they expire (7 days after they
+  were made) and open again if V1.2 is put back within that time. A brand last audited on V1.2 runs as
+  a fresh audit on V1.1.
+
+**What else V1.2 changes for visitors and quota.**
+- A full audit reserves **10** search credits instead of 9 (the "best of" list search, PD-25). Under the default
+  ceiling of 800 credits a month that is about 80 full audits a month instead of 88 (ESTIMATED). Gemini use per
+  audit is unchanged (about 16 to 18 requests; the ceiling of 60 per audit is unchanged).
+- The home page shows a daily audit counter above the form (PD-26). It reads the existing limit counters only; the
+  limits themselves are unchanged. If the counters cannot be read it is hidden, never shown as 0.
+- No new environment variable. V1.2 reads the same names as V1.1.
+
+**A. On release day, before merging (you, in Vercel, AI Studio, Tavily and Upstash; read-only)**
+
+1. **Approval and timing.** Adyasha Chakra has approved the release for today, with the timing decision
+   above in mind. Pick a quiet time and allow about an hour for parts A to D.
+2. **The visitor-identifier check (mandatory).** V1.2 stops counting the old, unkeyed visitor counters
+   that V1.0 code writes. That is safe only if no V1.0 code has served Production on the day of the
+   release. Confirm all four:
+   1. **Waiting period served.** Production has served V1.1 or later continuously for at least one
+      complete Pacific quota day (midnight to midnight, Pacific time) after the most recent V1.0
+      rollback ended. If Production was never rolled back to V1.0, count from the V1.1 release (V1.1
+      from `2e89df6` was Ready at 21:15:54 UTC on 30 November 2026, and that period ended at 08:00 UTC
+      on 2 December 2026).
+   2. **No V1.0 today.** No deployment running V1.0 code has served Production at any point since
+      midnight Pacific at the start of the current quota day. (Examples of V1.0 deployments: those
+      built from `9bd4f81` and their redeploys from 15–16 November 2026. This list is illustrative,
+      not exhaustive; judge by the code version a deployment runs.)
+   3. **Current deployment.** Immediately before the release, the current Production deployment runs
+      V1.1 or later code (expected: the V1.1 deployment from `2e89df6`, see point 3).
+   4. **If V1.0 served again,** the waiting period restarts from the moment a deployment running V1.1
+      or later was put back. Release only after a complete Pacific quota day has passed since then, and
+      condition 2 must hold on the release day.
+
+   Where to check:
+   - **Vercel › Deployments, filtered to Production:** the "Current" deployment, its source commit and
+     its Ready time (hover for the exact time).
+   - **Vercel › Activity:** any rollback, promotion or Production deployment since the relevant time.
+     (On 13 December 2026 Activity showed none since the V1.1 release: only Preview builds.)
+3. **The way back exists: V1.1.** In Vercel › Deployments, filtered to **Production**, the current
+   deployment should be V1.1: source `main` at `2e89df6` ("Merge pull request #2 from
+   adyashachakra/v1.1-release-hardening"), Ready on 30 November 2026, deployment ID starting
+   `ErR3Bcc9J`. Check the ID and keep a note of it. After the release it is the deployment Instant
+   Rollback returns to (part E). If the current deployment is anything else, stop and ask Claude. Do
+   not click anything.
+4. **Production settings (names only; never open or copy a value).** Vercel › Settings › Environment
+   Variables, as in the V1.1 checklist, part A, point 1. V1.2 needs no new variable and reads the same
+   names as V1.1:
+   - `SI_VISITOR_HASH_KEY` set for Production; `SI_VISITOR_HASH_KEY_PREVIOUS` not set;
+   - `SI_KEY_NAMESPACE` **not** set for Production (Preview only);
+   - `GEMINI_API_KEY`, `TAVILY_API_KEY`, `YOUTUBE_API_KEY` and the two `UPSTASH_REDIS_REST_*` names
+     present for Production;
+   - `GEMINI_RPM` and `GEMINI_RPD`, and any of `DAILY_SCAN_LIMIT`, `PER_VISITOR_DAILY_LIMIT`,
+     `TAVILY_MONTHLY_CREDIT_CEILING`, `QUOTA_TIMEZONE`, holding the values you intend (unset means the
+     defaults: 2 audits a day, 1 per visitor, 800 credits a month, Pacific time).
+5. **Quotas.** On the live site's `/api/health` (no audit, one Gemini model check):
+   - `"ok": true`; `geminiLimits.requestsSentToday` well below `requestsPerDay`;
+   - `quota.tavilyCreditsReservedOrSpentThisMonth` matches this month's usage on app.tavily.com. If
+     Tavily shows more, something else is using the key: stop and ask Claude.
+
+   And, read-only, that the free-tier protections still hold:
+   - AI Studio › Projects: the project holding the Gemini key shows **Free tier** (no billing); in
+     Google Cloud › Billing the project has **no billing account** (this also covers YouTube, which
+     uses the same project);
+   - app.tavily.com › Billing: the free **Researcher** plan, **Pay-as-you-go off**, no payment method.
+6. **No audit running.** An audit that starts on one version and finishes on another is avoided on
+   purpose. Two cases differ:
+   - **Started on V1.1, finished by V1.2 (a release while an audit is open):** partly covered. Tests
+     check that V1.2 reads older saved audit data safely (range verdicts saved without a quoted
+     statement, warnings saved without codes), but no test runs a whole V1.1-started audit to the end
+     on V1.2.
+   - **Started on V1.2, finished by V1.1 (a rollback while an audit is open):** not tested.
+
+   In Upstash › Data Browser, search `si:inflight:*` and `si:lock:*` and confirm there are no
+   Production keys (keys starting `si:preview:` belong to the Preview and do not count). Only view; do
+   not edit or delete anything. If an audit is running, wait a few minutes and look again. If a key is
+   still there after about 10 minutes, the audit has probably stopped moving (for example a visitor
+   closed the page, or it is paused waiting for Gemini's daily limit); its `si:inflight:` key can
+   remain for up to 26 hours. The `si:inflight:` key's value is the audit ID:
+   open `si:job:<that ID>` and read `status` inside its `meta` field (view only), then ask Claude
+   before continuing. Do not delete any key.
+7. **The Preview is healthy.** `/api/health` on the `v1.2-development` Preview shows `"ok": true` and
+   `keyNamespace` `"preview"`. The V1.2 acceptance audits: Sulwhasoo (Skincare, 13 December 2026, report
+   `868d378b4e31dcdf1f75c493`, before Part 2) and Aesop (Skincare & Beauty, 25 December 2026, report
+   `052e770aab28dfad25d00305`, format 12, read on all 12 pages; the fixes it prompted are in PD-28). No further audit is needed
+   before release.
+
+**B. Checks on GitHub (Claude prepares, you approve)**
+
+8. **CI is green on the exact commit being released.** GitHub › Actions › the newest **CI** run for
+   `v1.2-development` shows a green tick for **Verify on Node 26** (install, dependency check, both type
+   checks, all tests, the page check, the real build, the clean-files check, package signatures and the
+   vulnerability check), and it is for the commit at the tip of `v1.2-development`.
+9. **A pull request** from `v1.2-development` into `main`. Before merging it must show both checks
+   passing: **Verify on Node 26** and **Vercel**. The "Protect main" ruleset enforces this, requires a
+   pull request and blocks direct pushes, force-pushes and deletion.
+10. **Browsers (done 25 Dec 2026, PD-28).** You checked the Preview in Safari. Firefox and WebKit (Safari's
+    engine) were checked by Claude with Playwright on a local production build of the same code, at 1440 px
+    and 390 px. The checks covered the home page, the sample report tabs, the report page, the 12-page reader,
+    the print layout on A4 and US Letter, and Copy link. Safari prints on the paper chosen in its print dialog
+    (US Letter in the US) and ignores the A4 request. The sheets are sized to fit both papers, so nothing is
+    cut off either way.
+
+**C. Merge and deployment (you merge after approving; Claude can guide)**
+
+10. Merge the pull request with **Create a merge commit**. Do not squash or rebase. Vercel then builds
+    the live site from `main`, and GitHub runs CI again on `main`. The newest **Production**
+    deployment should turn **Ready** within about a minute. If it shows **Error**, nothing has changed
+    for visitors: V1.1 keeps running until a build succeeds. Copy the first red lines of its Build Logs
+    and send them to Claude. No rollback is needed.
+11. **Do not redeploy or merge anything else to `main` for the first day.** Instant Rollback can only
+    return to the deployment immediately before the current one, which is now V1.1. Any additional
+    Production deployment (a Redeploy of V1.2, or another merge to `main`) replaces V1.1 as the
+    Instant Rollback target. A changed environment variable only takes effect after a new deployment,
+    so fixing a setting counts too: read "Fixing a setting after the V1.2 release" in part E first.
+
+**D. After release: read-only checks (about 5 minutes, no audit)**
+
+12. **`/api/health`** on the live address shows `"ok": true` and `"notes": []`;
+    `SI_VISITOR_HASH_KEY` `"set"` and `SI_VISITOR_HASH_KEY_PREVIOUS` `"unset"`; `keyNamespace`
+    `"value": "none"`; `geminiLimits` and `quota` at the expected values.
+13. **Pages.** The home page form, **Privacy and data** and **Example report** open without errors. The
+    home page shows the daily audit counter above the form (or nothing, if the counters cannot be read; never 0).
+    The example report should show the V1.2 wording, for example "Perception 72, visibility 39: the people who
+    discuss the brand mostly like it, and Gemini sometimes brings it up." Check both at desktop and phone width.
+14. **Compatibility.** A report link made on V1.1 still opens. (Expected, not a fault: the first audit of
+    a brand after the release runs fresh instead of reusing a V1.1 result.)
+15. **First real audit:** only when you decide to run one. It uses one of the day's audits and real
+    Gemini, Tavily and YouTube quota.
+
+**E. Going back to V1.1**
+
+**In short (plain words).** If the live site breaks after the release:
+1. Open Vercel, then **Deployments**.
+2. Find the deployment from **30 November 2026** marked `2e89df6` (the V1.1 one you noted in part A, point 3).
+3. Click its **...** menu, then **Instant Rollback**. Check the dialog names that same deployment, then confirm.
+4. Within seconds the live site is V1.1 again. Open the home page and `/api/health` to check.
+5. Change nothing else, and tell Claude what you saw. Reports made on V1.2 are hidden while V1.1 is live, not
+   deleted. Possible only until about 30 December 2026 (see "Timing" above).
+
+The full steps and the reasons follow.
+
+Roll back **immediately, without troubleshooting first,** if the failure is serious or widespread:
+- the home, privacy or example page fails to load or shows an error for visitors;
+- audits from visitors fail or stop partway, again and again;
+- the Gemini or Tavily counters rise much faster than one audit's usage (about 18 Gemini requests and
+  10 credits), which could use up the shared allowances;
+- anything that shows private data (a key, an IP address or a visitor identifier) on a page or in
+  `/api/health`.
+
+Allow up to about 15 minutes to fix it first only when the problem is recoverable and visitors are not
+otherwise affected. If it is not fixed within about 15 minutes, roll back.
+
+Do **not** roll back for: "not fully set up yet" on new audits (fix `SI_VISITOR_HASH_KEY` instead, as
+below); V1.0 report links showing "not found" (expected since V1.1); one audit's scores looking odd
+(scores vary from run to run by design).
+
+How to roll back (in Vercel, no terminal):
+1. If you can, first check that no audit is running (part A, point 6).
+2. Open **Deployments**, find the V1.1 Production deployment from part A, point 3 (30 November,
+   `2e89df6`), open its **...** menu and choose **Instant Rollback**. Use this route rather than the
+   overview page's **Production Deployment** tile: on 30 November 2026 that tile's dialog showed an
+   empty target instead of the previous deployment.
+3. The dialog lists the deployment it will return to. Check it is the V1.1 one (30 November, `2e89df6`,
+   the ID you wrote down), then confirm. If it names any other deployment, do not confirm: stop and ask
+   Claude. The live address switches within seconds; nothing is rebuilt.
+4. Check the live site: the home page opens and `/api/health` shows `"ok": true`.
+5. Tell Claude what happened before changing anything else.
+
+What a rollback to V1.1 changes:
+- **New pushes to `main` no longer go live by themselves.** Vercel switches off automatic promotion
+  after a rollback. `main` still holds V1.2. When a fixed version is ready, it is put live with
+  **Promote** on that deployment, which also switches automatic promotion back on.
+- **Reports made on V1.2 (format 12) are hidden, not deleted.** V1.1 opens formats 2 to 10 only. The
+  V1.2 reports stay stored until they expire and open again if V1.2 is put back within that time.
+- **Daily limits keep working.** Both versions use the same daily, monthly and per-visitor counters and
+  the same keyed visitor identifier, so nobody gets extra audits from the switch.
+- **V1.0 is not involved.** Instant Rollback cannot reach V1.0 once V1.2 has been live. A rollback to
+  V1.1 does not restart the visitor-identifier waiting period (part A, point 2); only V1.0 code would.
+
+**Fixing a setting after the V1.2 release (read before any redeploy).** A changed environment variable
+only takes effect after a new Production deployment (a Redeploy). That new deployment becomes the live
+one, and V1.2's original deployment becomes the Instant Rollback target, so **Instant Rollback to V1.1 is
+lost as soon as the redeployed version goes live.** Choose before clicking Redeploy:
+- **To keep the way back to V1.1:** first roll back to V1.1 (above), so visitors get V1.1 while you
+  work. Then fix the variable, Redeploy the V1.2 deployment and, when it shows Ready, **Promote** it.
+  After a rollback Vercel switches off automatic promotion, so the redeploy should not go live by
+  itself: before promoting, check it is not shown as the current Production deployment. Once
+  promoted, confirm in the Instant Rollback dialog that V1.1 is the deployment it would return to.
+- **To fix it in place:** fix the variable and Redeploy. Only do this if you accept that V1.1 can no
+  longer be restored by Instant Rollback from that moment.
+
+**How long the way back lasts.** This project keeps old deployments for 30 days (Deployment Retention),
+so the V1.1 deployment of 30 November 2026 can be deleted from about 30 December 2026 (it is also kept
+while it is one of the last three Ready Production deployments, which the Hobby plan keeps). After that,
+Instant Rollback to V1.1 is no longer possible. The code is never lost: `main` at `2e89df6` and the
+`v1.1-release-hardening` branch hold it, so V1.1 can still be rebuilt, as a slower, planned change.
+
+## Releasing V1.1 to the live site (checklist, completed)
+
+V1.1 was released on 30 November 2026 (`main` at `2e89df6`). This checklist is kept as the record of
+that release. While V1.1 is live, its part E is still the way back to V1.0. For V1.2, use the checklist
+above.
 
 Work through this in order. Each part says who does it. Nothing reaches the live site until part C.
 None of the checks below runs an audit or uses audit quota.
@@ -332,11 +565,9 @@ None of the checks below runs an audit or uses audit quota.
     > the day's audits). The reverse also applies after a rollback (part E).
 13. **First real audit:** only when you decide to run one. It uses one of the day's audits and
     real Gemini, Tavily and YouTube quota.
-14. **Later, not straight away:** a small follow-up removes the switch-over code for the old
-    visitor identifier. It is only needed after the first full day, but releasing it (or anything
-    else) to `main` creates a new Production deployment, and from then on Instant Rollback can no
-    longer return to V1.0 (point 9). So release it only once you are confident V1.1 is staying.
-    Claude prepares it on a branch when you ask.
+14. **Before releasing V1.2: the visitor-identifier check (mandatory).** Moved to "Releasing V1.2 to
+    the live site", part A, point 2, where it is done before the merge. The four conditions are
+    unchanged.
 
 **E. Going back to V1.0**
 
@@ -375,8 +606,11 @@ clicking Redeploy:
   longer be restored by Instant Rollback from that moment.
 
 How to roll back (in Vercel, no terminal):
-1. Open the project's overview page. On the **Production Deployment** tile choose **Instant
-   Rollback**. (Or Deployments > the V1.0 Production deployment > **...** > **Instant Rollback**.)
+1. Open **Deployments**, find the V1.0 Production deployment (16 Nov, `9bd4f81`, ID starting
+   `3iP66wUZ9`), open its **...** menu and choose **Instant Rollback**. Use this route: on
+   30 November 2026 the dialog opened from the overview page's **Production Deployment** tile showed an
+   empty target ("Preview · Deployed , never promoted") instead of V1.0, while the Deployments route
+   showed V1.0 as "Previous". If any dialog does not name the V1.0 deployment, do not confirm it.
 2. The dialog lists the deployment it will return to. Check it is the V1.0 one from part A, point 3
    (16 Nov, `9bd4f81`, ID starting `3iP66wUZ9`), then confirm. The live address switches within
    seconds; nothing is rebuilt.
@@ -392,7 +626,9 @@ What a rollback changes:
   stay stored until they expire and open again if V1.1 is put back within that time.
 - **Daily limits keep working**, because both versions use the same daily and monthly counters. Only
   the per-visitor count starts afresh for the rest of that day, so a visitor who ran an audit on
-  V1.1 that day could run one more on V1.0, still within the daily limit.
+  V1.1 that day could run one more on V1.0, still within the daily limit. A rollback to V1.0 also
+  restarts the waiting period for the V1.2 release (V1.2 checklist, part A, point 2), because V1.0
+  code writes the old unkeyed visitor counters again.
 
 **The 30-day limit.** This project keeps old deployments for 30 days (Deployment Retention). The
 V1.0 deployments were made on 15 and 16 November, so they can be deleted from about **15–16
@@ -426,15 +662,18 @@ rebuilds by itself about a minute later.
    send them to Claude. The live site keeps running the previous version until a build succeeds.
 6. Your keys and settings stay as they are. Nothing needs re-entering.
 
-A code update can change the format of saved reports. When it does, reports saved before the
-update are no longer shown, and the same brand runs as a fresh audit (which uses one of the
-day's audits).
+A code update can change the format of saved reports. When it does, the same brand runs as a fresh
+audit (which uses one of the day's audits). Reports saved before the update keep opening only if the
+new version reads their format (V1.1 reads formats 2 to 10, V1.2 formats 2 to 11); otherwise their
+links show "not found" until they expire.
 
 ## Changing things later
 
 - **Edit the eight questions per category:** `lib/audit/questions.ts`. Change the date in
   `QUESTION_BANK_VERSION` when you do.
 - **Change a limit:** edit the environment variable in Vercel and redeploy.
+- **Daily reset time:** set by `QUOTA_TIMEZONE` (default `America/Los_Angeles`, midnight Pacific time).
+  See Step 7. The "limit reached" messages name the reset time from the same setting.
 - **Replace `SI_VISITOR_HASH_KEY`** (for example if you think it was seen by someone). Do this for one
   environment at a time:
   1. Add `SI_VISITOR_HASH_KEY_PREVIOUS` (type Secret, same environment) and give it the value that
@@ -447,5 +686,13 @@ day's audits).
 
   `SI_VISITOR_HASH_KEY_PREVIOUS` is optional and only used during these steps. Leave it unset at all other
   times. If it is set but not usable, new audits are refused just as with a bad `SI_VISITOR_HASH_KEY`.
+- **Content Security Policy (report-only).** Every page sends a `Content-Security-Policy-Report-Only` header,
+  set in `next.config.ts`. In this mode the browser only *reports* what the policy would block, as messages
+  in its developer console; it blocks nothing, so the policy cannot break the site. No report address is
+  configured, so nothing is sent anywhere and there is no extra service or cost. To check it, open the site,
+  open the browser's developer tools (Console tab), load a few pages, including a report, and look for
+  messages that mention `Content-Security-Policy`. On Preview deployments, Vercel's own toolbar may appear in
+  those messages; that comes from Vercel, not from Shelf Index. Do not switch the header to the enforcing
+  `Content-Security-Policy` until those reports have been reviewed; that is a separate decision.
 - **Replace one file:** on GitHub open the file, click the pencil icon, paste the new
   content, and commit. Vercel redeploys by itself.

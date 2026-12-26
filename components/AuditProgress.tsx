@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { rememberAudit } from '@/lib/history';
+import { CopyLink } from './site/CopyLink';
 import type { JobSnapshot } from '@/lib/types';
 
 function sleep(ms: number): Promise<void> {
@@ -24,6 +26,7 @@ export function AuditProgress({ id }: { id: string }) {
   const [view, setView] = useState<ViewState>({ kind: 'loading' });
   const [countdown, setCountdown] = useState(0);
   const latest = useRef<JobSnapshot | null>(null);
+  const remembered = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +62,10 @@ export function AuditProgress({ id }: { id: string }) {
         }
         if (cancelled) return;
         latest.current = snapshot;
+        if (!remembered.current) {
+          remembered.current = true;
+          rememberAudit({ id, brand: snapshot.brand, category: snapshot.categoryLabel });
+        }
         setView({ kind: 'ready', snapshot });
         if (snapshot.status === 'complete') {
           router.replace(`/report/${id}`);
@@ -84,8 +91,8 @@ export function AuditProgress({ id }: { id: string }) {
 
   if (view.kind === 'missing') {
     return (
-      <div className="shelf bg-surface p-6">
-        <h1 className="text-2xl font-semibold">This audit was not found</h1>
+      <div className="si-panel">
+        <h1 className="si-h2">This audit was not found</h1>
         <p className="mt-3">It may have expired. Audits that are not finished are kept for about a day.</p>
         <p className="mt-4">
           <Link href="/">Start a new audit</Link>
@@ -112,13 +119,16 @@ export function AuditProgress({ id }: { id: string }) {
   return (
     <div>
       <p className="ui text-[0.95rem] text-ink-soft">{snapshot.categoryLabel}</p>
-      <h1 className="mt-1 text-3xl font-bold sm:text-4xl">
+      <h1 className="si-h1 mt-2">
         {snapshot.status === 'identity_failed' ? `Audit stopped: ${snapshot.brand}` : `Auditing ${snapshot.brand}`}
       </h1>
       <p className="mt-3 max-w-2xl text-ink-soft">
         Each step is saved as it finishes. You can leave this page open; if you close it, the audit pauses and
         continues when this link is opened again.
       </p>
+      {stopped ? null : (
+        <CopyLink path={`/report/${id}`} note="Save this link to reopen your report. It is kept for 7 days after it is ready." />
+      )}
 
       <div className="ui mt-6" aria-live="polite">
         <p className="font-semibold">
@@ -132,13 +142,13 @@ export function AuditProgress({ id }: { id: string }) {
                 ? 'Finished. Opening the report.'
                 : `Step ${Math.min(done + 1, total)} of ${total}`}
         </p>
-        <div className="mt-2 h-2 w-full bg-rule" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-          <div className="h-2 bg-ink transition-[width] duration-500" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+        <div className="mt-3 h-[2px] w-full bg-rule" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <div className="h-[2px] bg-clay transition-[width] duration-500" style={{ width: `${Math.round((done / total) * 100)}%` }} />
         </div>
       </div>
 
       {view.kind === 'offline' ? (
-        <p className="ui mt-4 border-l-4 border-ink bg-surface px-4 py-3 text-[0.95rem]">
+        <p className="si-notice mt-4">
           {view.gaveUp
             ? 'The server is not responding, so this page has stopped trying. Reload the page to carry on. Progress so far is saved.'
             : `The server did not respond. Trying again${countdown > 0 ? ` in ${countdown}s` : ''}. Progress so far is saved.`}
@@ -146,7 +156,7 @@ export function AuditProgress({ id }: { id: string }) {
       ) : null}
 
       {snapshot.status === 'identity_failed' ? (
-        <div className="ui mt-4 border-l-4 border-ink bg-surface px-4 py-3">
+        <div className="si-notice mt-4">
           <p className="font-semibold">This is not a completed audit, and there is no report.</p>
           <p className="mt-2 text-[0.95rem]">{snapshot.error}</p>
           <p className="mt-2 text-[0.95rem]">
@@ -156,7 +166,7 @@ export function AuditProgress({ id }: { id: string }) {
       ) : null}
 
       {snapshot.status === 'failed' ? (
-        <div className="ui mt-4 border-l-4 border-ink bg-surface px-4 py-3">
+        <div className="si-notice mt-4">
           <p className="font-semibold">{snapshot.error ?? 'The audit could not be completed.'}</p>
           <p className="mt-2 text-[0.95rem]">
             <Link href="/">Back to the start</Link> or read the <Link href="/example">example report</Link>.
@@ -165,25 +175,22 @@ export function AuditProgress({ id }: { id: string }) {
       ) : null}
 
       {!stopped && snapshot.waitSeconds ? (
-        <p className="ui mt-4 border-l-4 border-ink bg-surface px-4 py-3 text-[0.95rem]">
+        <p className="si-notice mt-4">
           {snapshot.waitReason ?? 'Waiting'}
           {countdown > 0 ? `. Continuing in ${countdown}s.` : '.'}
         </p>
       ) : null}
 
-      <ol className="ui mt-8 border-t border-rule">
+      <ol className="si-stages mt-10">
         {snapshot.stages.map((stage, index) => (
-          <li key={stage.id} className="flex gap-4 border-b border-rule py-3">
+          <li key={stage.id} className={`si-stage is-${stage.state === 'active' && stopped ? 'stopped' : stage.state}`}>
             <span
               aria-hidden="true"
-              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-[0.8rem] font-bold ${
-                stage.state === 'done' ? 'bg-ink text-surface' : stage.state === 'active' ? 'bg-mark text-ink' : 'border border-rule text-ink-faint'
-              }`}
-            >
-              {stage.state === 'done' ? '✓' : index + 1}
-            </span>
+              className="si-mk"
+              data-step={index + 1}
+            />
             <div className="min-w-0">
-              <p className={stage.state === 'pending' ? 'text-ink-faint' : stage.state === 'active' ? 'font-semibold' : ''}>
+              <p className="si-stage-name">
                 {stage.label}
                 <span className="sr-only">
                   {stage.state === 'done' ? ' (done)' : stage.state === 'active' ? (stopped ? ' (stopped here)' : ' (in progress)') : ' (not started)'}
@@ -196,7 +203,7 @@ export function AuditProgress({ id }: { id: string }) {
       </ol>
 
       {snapshot.warnings.length > 0 ? (
-        <div className="ui mt-6 bg-surface p-4 text-[0.95rem]">
+        <div className="si-panel mt-6 text-[0.95rem]">
           <p className="font-semibold">Carrying on without some sources</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
             {snapshot.warnings.map((warning) => (

@@ -25,7 +25,8 @@ function positiveOrNull(name: string): number | null {
 }
 
 /** Tavily credits an audit may spend at each research depth. */
-export const TIER_CREDITS: Record<Tier, number> = { full: 9, reduced: 5, minimal: 3 };
+/** Full depth: 10 since format 12, for the "best of" list search (approved by Adyasha Chakra on 17 Dec 2026). */
+export const TIER_CREDITS: Record<Tier, number> = { full: 10, reduced: 5, minimal: 3 };
 export const TIER_ORDER: Tier[] = ['full', 'reduced', 'minimal'];
 
 export const QUESTIONS_PER_AUDIT = 8;
@@ -66,17 +67,34 @@ export const INFLIGHT_TTL_SECONDS = 26 * 60 * 60;
  * 10: a company-profile field label at the start of a field ("# COS ID: IrthV3LEdVhE") is no longer read as a
  * different name, so evidence a format 9 audit set aside can now be counted. A cached format 9 report is therefore not
  * handed to a repeat audit (it stays openable by its link until it expires). The report shape is unchanged.
+ *
+ * 11 (V1.2 M3): a question is left out as "outside the brand's range" only when a page on the brand's own domain
+ * explicitly states that the brand does not offer that kind of product (the quote is shown); the model's verdict
+ * alone no longer excludes a question. "Complaint as fact" shows only passages from the matching complaint theme,
+ * and "drugstores" now reads as budget wording. New optional fields: the exclusion quote, the "range verdict not
+ * used" marks and the audit notice (failed stages, skipped optional sources, reduced depth, informational notes).
+ * A cached format 10 report is therefore not handed to a repeat audit (it stays openable by its link until it
+ * expires).
+ *
+ * 12 (Part 2, approved by Adyasha Chakra on 17 Dec 2026; added 17 Dec 2026): the strategy is brand-specific. The
+ * brand profile runs first and the 8 questions are 3 generic and 5 brand-specific (each with its kind and reason, and
+ * the questions not asked listed with theirs); rivals come from the brand's competitive set, with sister brands
+ * flagged; the site check uses questions a brand's own site should answer; one "best of" list search feeds an AI
+ * visibility diagnosis worked out in code (hypotheses, each citing evidence); fixes state the finding, where, the
+ * metric and the next audit's check, and rest on two or more independent sources; confidence rules are stricter for
+ * thin samples. Every new field is optional, so formats 2 to 11 stay readable. A cached format 11 report is not handed
+ * to a repeat audit (it stays openable by its link until it expires).
  */
-export const REPORT_FORMAT_VERSION = 10;
+export const REPORT_FORMAT_VERSION = 12;
 /**
- * Saved-report versions that can still be OPENED, newest first. Versions 3 to 10 only differ by
+ * Saved-report versions that can still be OPENED, newest first. Versions 3 to 12 only differ by
  * optional fields and by the rules that produced the verdicts, and the report pages treat every
  * newer field as optional, so older links keep working until they expire. Version 2 (the first
  * V1.1 preview) has the same overall shape and is opened as it was saved: nothing missing is filled
  * in. Version 1 (V1.0) has a different shape and cannot be rendered by these pages: V1.0 reports
  * stay on the original deployment.
  */
-export const READABLE_REPORT_VERSIONS: readonly number[] = [10, 9, 8, 7, 6, 5, 4, 3, 2];
+export const READABLE_REPORT_VERSIONS: readonly number[] = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
 /** Share of the configured per-minute limit the app allows itself to use. */
 export const GEMINI_RPM_HEADROOM = 0.8;
 
@@ -117,10 +135,30 @@ export function missingRequiredEnv(): string[] {
   return missing;
 }
 
+/**
+ * When the daily audit limits reset, in words: "after midnight Pacific time" for the default QUOTA_TIMEZONE
+ * (America/Los_Angeles). Another valid zone is named as-is; an invalid one is counted in UTC by lib/quota/dates.ts,
+ * so the phrase says UTC too.
+ */
+export function quotaResetPhrase(timeZone: string): string {
+  if (timeZone === 'America/Los_Angeles' || timeZone === 'US/Pacific') return 'after midnight Pacific time';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+  } catch {
+    return 'after midnight UTC';
+  }
+  return timeZone === 'UTC' || timeZone === 'Etc/UTC' ? 'after midnight UTC' : `after midnight (${timeZone} time)`;
+}
+
 export const USER_MESSAGES = {
-  dailyLimit: 'Daily free scans used up. Please try again tomorrow.',
-  visitorLimit:
-    'You have used your free audit for today. Please try again tomorrow. Saved reports and the example report are still available.',
+  // The daily counters are keyed by the day in QUOTA_TIMEZONE (lib/quota/dates.ts), so the reset is stated in that
+  // zone rather than as "tomorrow", which depends on where the visitor is (V1.2 M2, E9).
+  get dailyLimit(): string {
+    return `Today's free scans are used up. New audits reopen ${quotaResetPhrase(config.quotaTimezone())}.`;
+  },
+  get visitorLimit(): string {
+    return `You have used your free audit for today. You can start another ${quotaResetPhrase(config.quotaTimezone())}. Saved reports and the example report are still available.`;
+  },
   monthlyLimit:
     "This month's free research budget is used up. New audits reopen on the 1st. Saved reports and the example report still work.",
   geminiDaily:

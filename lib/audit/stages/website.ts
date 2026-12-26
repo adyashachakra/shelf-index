@@ -3,6 +3,7 @@ import { domainBelongsToBrand, mentionsBrand, mentionsBrandInFields } from '../.
 import { cleanDomain, isSocialDomain } from '../../evidence/normalize';
 import { verifiedPriceTier } from '../../evidence/price';
 import { quoteAppearsIn } from '../../evidence/quotes';
+import { checkExplicitExclusion } from '../../evidence/range-exclusion';
 import { applyAllRules, assessRelevance } from '../../evidence/relevance';
 import { logEvent } from '../../log';
 import type { CoverageLevel, GeminiAnswer, QuoteRef, SitePage } from '../../types';
@@ -11,6 +12,7 @@ import { readablePages, resultsToSitePages } from '../evidence-builders';
 import type { SiteAnalysisData, SiteData } from '../job';
 import { askQuestionPrompt, siteAnalysisPrompt } from '../prompts';
 import { MIN_READABLE_PAGES } from '../../scoring/content-gap';
+import { siteQuestionsFor } from '../brand-plan';
 
 const NO_ANALYSIS: SiteAnalysisData = {
   available: false,
@@ -34,6 +36,9 @@ function lower(level: CoverageLevel): CoverageLevel {
  */
 export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'> {
   const { meta, data } = ctx;
+  // Format 12: the questions a brand's own site should answer (ingredients, sizes, where to buy...), with the
+  // concerns customers raised in this audit added below. The shopper questions are no longer the site checklist.
+  if (!data.siteQuestions) await ctx.save('siteQuestions', siteQuestionsFor(meta.categoryId, meta.categoryNoun));
 
   // --- 7a. find the official site and read a sample of its pages ---
   if (!data.site) {
@@ -94,12 +99,13 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
   if (site.domain && !site.secondSearchDone) {
     if (meta.tier !== 'minimal') {
       if (ctx.timeLeft() < 12_000) return 'continue';
-      const topics = (data.questions ?? [])
-        .map((q) => q.intent)
+      // FAQ, help centre and product guidance: where a site answers the questions on its checklist.
+      const topics = (data.siteQuestions ?? [])
+        .map((q) => q.topic)
         .slice(0, 5)
         .join(', ');
-      const outcome = await ctx.search("The brand's own site: guides, FAQ and blog", site.domain, {
-        query: `${meta.brand} guide FAQ how to choose ${topics}`,
+      const outcome = await ctx.search("The brand's own site: FAQ, help and guides", site.domain, {
+        query: `${meta.brand} FAQ help ${topics}`,
         maxResults: 8,
         includeDomains: [site.domain],
         rawContent: true,
@@ -131,12 +137,13 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
           questions: questions.map((q) => ({ id: q.id, text: q.text })),
           concerns: concerns.map((c) => ({ id: c.id, text: c.label })),
           geminiProducts: data.profile?.products ?? [],
+          ...(data.siteQuestions ? { siteQuestions: data.siteQuestions.map((q) => ({ id: q.id, text: q.text })) } : {}),
         }),
         'site_analysis',
       );
       if (result === null) {
         await ctx.save('siteAnalysis', NO_ANALYSIS);
-        ctx.warn("The brand's site pages were retrieved but could not be analysed, so content gap has no score.");
+        ctx.warn("The brand's site pages were retrieved but could not be analysed, so content gap has no score.", 'site_unanalysed');
       } else {
         const pageById = new Map<string, SitePage>(pages.map((p) => [p.id, p]));
         const verify = (pageId: string, quote: string): QuoteRef | null => {
@@ -182,10 +189,29 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
         }
         for (const question of questions) {
           const found = out.question_relevance.find((r) => r.question_id.toLowerCase() === question.id.toLowerCase());
-          analysis.relevance.push({ questionId: question.id, fit: found?.fit ?? 'unclear', reason: found?.reason ?? '' });
+          const entry: SiteAnalysisData['relevance'][number] = { questionId: question.id, fit: found?.fit ?? 'unclear', reason: found?.reason ?? '' };
+          // An "out of range" verdict is only usable with an explicit statement on the brand's own site (format 11).
+          if (found && entry.fit === 'out_of_range') {
+            const check = checkExplicitExclusion(
+              {
+                exclusionType: found.exclusion_type,
+                pageId: found.page_id,
+                quote: found.quote,
+                categoryTerm: found.category_term,
+                reason: found.reason,
+                questionText: question.text,
+              },
+              pageById,
+              site.domain ?? '',
+            );
+            if (check.ok) entry.exclusion = { ref: check.ref, categoryTerm: check.categoryTerm };
+            else entry.exclusionRejected = check.rejection;
+          }
+          analysis.relevance.push(entry);
         }
-        const checklistIds = [...questions.map((q) => q.id), ...concerns.map((c) => c.id)];
-        const itemText = new Map<string, string>([...questions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
+        const checkedQuestions = data.siteQuestions ?? questions;
+        const checklistIds = [...checkedQuestions.map((q) => q.id), ...concerns.map((c) => c.id)];
+        const itemText = new Map<string, string>([...checkedQuestions.map((q) => [q.id, q.text] as [string, string]), ...concerns.map((c) => [c.id, c.label] as [string, string])]);
         for (const itemId of checklistIds) {
           const found = out.coverage.find((c) => c.item_id.toLowerCase() === itemId.toLowerCase());
           if (!found) {
@@ -283,6 +309,6 @@ export async function runWebsite(ctx: StageContext): Promise<'done' | 'continue'
     'website',
     site.domain ? `${readable} readable page${readable === 1 ? '' : 's'} from ${site.domain}` : 'Official site not identified',
   );
-  if (!site.domain) ctx.warn(site.note ?? "The brand's website could not be identified, so content gap has no score.");
+  if (!site.domain) ctx.warn(site.note ?? "The brand's website could not be identified, so content gap has no score.", 'site_unidentified');
   return 'done';
 }

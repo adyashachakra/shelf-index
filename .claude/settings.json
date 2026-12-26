@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push origin main*)",
+      "Bash(git push * main)",
+      "Bash(gh pr merge *)",
+      "Bash(vercel --prod*)",
+      "Bash(vercel deploy --prod*)",
+      "Bash(vercel env *)"
+    ],
+    "ask": [
+      "Bash(gh pr create *)",
+      "Bash(vercel *)"
+    ],
+    "allow": [
+      "Bash(npm test*)",
+      "Bash(npx tsc *)",
+      "Bash(npx tsx *)",
+      "Bash(npm run build)",
+      "Bash(npm run dev)",
+      "Bash(redis-server --port 6399 --daemonize yes)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-checks.sh",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,14 +1,17 @@
+import { opinionSources, restateCounts, shownThemes, tallyFor, themeTally } from '@/lib/report/pages';
+import { tallyText } from '@/lib/report/sources';
 import type { Report, SampleCounts, Theme } from '@/lib/types';
 import { EvidenceRefs, Quote, Section, SourceLink } from './parts';
 
 /** How far a theme reaches, said plainly, so two reports are never read as a finding about every customer. */
-function reachNote(theme: Theme, kind: 'praise' | 'complaint'): string {
-  if (theme.sourceCount <= 3) {
+function reachNote(theme: Theme, kind: 'praise' | 'complaint', report: Report): string {
+  const sources = themeTally(report, theme.evidenceIds).sources;
+  if (sources <= 3) {
     return kind === 'complaint'
       ? 'A small number of individual reports. They do not show a brand-wide problem or a safety issue.'
       : 'A small number of individual accounts.';
   }
-  if (theme.sourceCount <= 7) return 'Several separate sources say this. It is still a sample of what people post.';
+  if (sources <= 7) return 'Several separate sources say this. It is still a sample of what people post.';
   return 'Raised across many of the sources read.';
 }
 
@@ -31,7 +34,7 @@ function ThemeList({
   empty: string;
   kind: 'praise' | 'complaint';
 }) {
-  const sourcesAboutBrand = report.perception.detail.sourcesAboutBrand;
+  const sourcesAboutBrand = opinionSources(report);
   return (
     <div>
       <h3 className="text-xl font-semibold">{title}</h3>
@@ -44,15 +47,15 @@ function ThemeList({
             return (
               <li key={theme.label} className="border-b border-rule py-4">
                 <p className="ui font-semibold">{theme.label}</p>
-                <p className="mt-1">{theme.summary}</p>
+                <p className="mt-1">{restateCounts(theme.summary, report, theme.evidenceIds)}</p>
                 {theme.quote ? <Quote text={theme.quote.text} /> : null}
                 <p className="ui mt-2 text-[0.88rem]">
                   <span className="font-semibold">
-                    Reported in {theme.sourceCount} of the {sourcesAboutBrand} sources about the brand
+                    Reported in {tallyFor(report, theme.evidenceIds)}
                   </span>
                   <span className="text-ink-soft">
                     {' '}
-                    ({theme.itemCount} individual {theme.itemCount === 1 ? 'excerpt or comment' : 'excerpts or comments'}). {reachNote(theme, kind)}
+                    (the opinions read about the brand are {tallyText(sourcesAboutBrand)}). {reachNote(theme, kind, report)}
                   </span>
                 </p>
                 {scope ? <p className="ui mt-1 text-[0.88rem] text-ink-soft">{scope}</p> : null}
@@ -91,14 +94,14 @@ export function AudiencePerception({ report }: { report: Report }) {
       <div className="grid gap-10 md:grid-cols-2">
         <ThemeList
           title="What people praise"
-          themes={perception.praise}
+          themes={shownThemes(report).praise}
           report={report}
           kind="praise"
           empty="No point of praise appeared in at least two separate items of evidence."
         />
         <ThemeList
           title="What people complain about"
-          themes={perception.complaints}
+          themes={shownThemes(report).complaints}
           report={report}
           kind="complaint"
           empty="No complaint appeared in at least two separate items of evidence."
@@ -142,9 +145,9 @@ export function AudiencePerception({ report }: { report: Report }) {
           </tbody>
         </table>
         <p className="ui mt-3 max-w-3xl text-[0.9rem] text-ink-soft">
-          The {d.raw.counted} counted opinions come from {d.uniqueSources} unique source{d.uniqueSources === 1 ? '' : 's'} on{' '}
-          {d.uniqueDomains.length} website{d.uniqueDomains.length === 1 ? '' : 's'}
-          {d.uniqueDomains.length > 0 ? ` (${d.uniqueDomains.join(', ')})` : ''}. Not counted: {d.raw.neutral} about the
+          The {d.raw.counted} counted opinions come from {d.uniqueDomains.length} website{d.uniqueDomains.length === 1 ? '' : 's'}
+          {d.uniqueDomains.length > 0 ? ` (${d.uniqueDomains.join(', ')})` : ''}. The opinions read about the brand are {tallyText(opinionSources(report))} (an
+          independent source is a separate author or site; a video and its comments are one source). Not counted: {d.raw.neutral} about the
           brand but neutral, {d.raw.irrelevant} not about the brand, {d.raw.brandCreated} written by the brand.
         </p>
       </div>

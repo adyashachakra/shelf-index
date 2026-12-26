@@ -201,7 +201,23 @@ test('a luxury question is left out for a lower-priced brand only with evidence,
   const modelOnly = outOfRangeQuestions(BRAND, judgedByModel);
   assert.equal(modelOnly.has('q8'), false, 'a price-tier question is never left out on the model\'s say-so');
   assert.equal(modelOnly.has('q4'), false, 'a "kind of product" verdict whose reason talks about price is not used');
-  assert.equal(modelOnly.get('q5')?.kind, 'product_range', 'a genuine kind-of-product verdict still works');
+  // Format 11 (F-M1): a kind-of-product verdict with no explicit statement on the brand's site no longer excludes the
+  // question, even when it looks plausible; "the site lists no anti-aging products" argues from absence.
+  assert.equal(modelOnly.has('q5'), false, 'a verdict without an explicit statement on the brand\'s site is not used');
+  //    ...while the same verdict backed by a verified explicit statement does exclude it, quoting it.
+  const statement = { pageId: 'S2', url: 'https://cetaphil.com/p2', quote: 'We do not make anti-aging treatments.' };
+  const withStatement: JobData = {
+    ...judgedByModel,
+    siteAnalysis: {
+      ...judgedByModel.siteAnalysis!,
+      relevance: judgedByModel.siteAnalysis!.relevance.map((r) => (r.questionId === 'q5' ? { ...r, exclusion: { ref: statement, categoryTerm: 'anti-aging' } } : r)),
+    },
+  };
+  const explicit = outOfRangeQuestions(BRAND, withStatement).get('q5');
+  assert.equal(explicit?.kind, 'product_range', 'an explicit statement on the brand\'s own site still excludes the question');
+  assert.equal(explicit?.quote, statement.quote);
+  assert.equal(explicit?.sourceUrl, statement.url);
+  assert.equal(explicit?.reason, 'cetaphil.com states: "We do not make anti-aging treatments."');
   //    ...and with a source that states the price tier, the question is left out for that reason, in those words.
   const withSource = outOfRangeQuestions(BRAND, { ...judgedByModel, ...withSecondSource(budgetFromReview) });
   assert.equal(withSource.get('q8')?.kind, 'price_tier');

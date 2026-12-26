@@ -1,0 +1,25 @@
+%% The 11 stages in lib/audit/job.ts STAGE_ORDER (v1.2-development 94ad82e).
+flowchart TD
+  subgraph p1["1 Prepare"]
+    q["questions<br/>curated set or Gemini-written (cached 30 days)"]
+    pr["profile<br/>Gemini: what it knows about the brand"]
+  end
+  subgraph p2["2 Collect evidence"]
+    au["audience<br/>identity check, then reviews and discussions (Tavily)"]
+    ask["ask<br/>8 shopper questions to Gemini, one run each"]
+    yt["youtube<br/>videos and comments sample"]
+  end
+  subgraph p3["3 Analyse"]
+    pe["perception<br/>tone, themes, quotes"]
+    we["website<br/>brand pages vs buyer questions, quote-verified"]
+    cl["claims<br/>Gemini statements checked against sources"]
+    co["competitors<br/>top 3 rivals, one search each"]
+  end
+  subgraph p4["4 Decide and assemble"]
+    sy["synthesis<br/>disconnect + fixes, overclaim screen"]
+    fi["finalize<br/>scores, confidence, report format 11"]
+  end
+  q --> pr --> au
+  au -->|brand not identified| stop["Audit stops, little spent"]
+  au --> ask --> yt --> pe --> we --> cl --> co --> sy --> fi
+  fi --> out["Report stored 7 days"]

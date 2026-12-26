@@ -41,6 +41,11 @@ before(async () => {
   process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
   process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
   process.env.DAILY_SCAN_LIMIT = '3'; // keeps the research depth at "full" (the depth depends on the daily limit)
+  // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling,
+  // 800 / (31 days x 3 audits) is below the 9 credits a full audit needs, so on the 1st and 2nd of a 31-day month
+  // these audits ran at a reduced depth and the test failed. This test-only budget keeps the full depth
+  // reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+  process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
   process.env.PER_VISITOR_DAILY_LIMIT = '50';
   delete process.env.GEMINI_RPM;
   delete process.env.GEMINI_RPD;
@@ -268,7 +273,7 @@ test('COS in Skincare: the audit stops early as an identity failure, not as a fi
 
   assert.equal(last.status, 'identity_failed', 'a distinct status: not "complete" and not a generic failure');
   assert.ok(last.error?.startsWith('Brand not recognised in this category.'));
-  assert.ok(last.error?.includes('Gemini did not recognise COS in the Skincare category'));
+  assert.ok(last.error?.includes('Gemini did not recognise COS in the Skincare & Beauty category'));
   // It stopped before the expensive stages: one Gemini request (the description), one search (the website check).
   assert.equal(state.geminiCalls, 1);
   assert.equal(state.tavilyCalls, 1);
@@ -365,7 +370,7 @@ test('a correctly identified COS fashion brand still proceeds to a full report, 
   const { last } = await runToEnd(id);
   assert.equal(last.status, 'complete');
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 12);
   assert.equal(report.identity?.status, 'recognised');
   assert.equal(report.visibility.metric.status, 'scored');
   assert.equal(report.competitors.kind, 'competitors');
@@ -437,7 +442,8 @@ test('with the brand not recognised, Gemini\'s recommendations are labelled as s
     officialDomain: undefined,
     reviews: [COS_OWN_PAGE, COS_REVIEW_1, COS_REVIEW_2, COS_REVIEW_3],
     recommends: ['Arket', 'Uniqlo'],
-    fixIds: ['G1', 'GP', 'R1'],
+    // Since format 12 a recommendation needs two or more independent sources: the third cites two reviews on two sites.
+    fixIds: ['G1', 'GP', ['R1', 'R2']],
   });
   const id = await start('COS', 'fashion');
   const { last } = await runToEnd(id);
@@ -471,7 +477,8 @@ test('evidence the reader shows to be about another business is excluded from sc
     reviews: [COS_REVIEW_1, COS_REVIEW_2, COS_REVIEW_3, COS_OWN_PAGE],
     // R1 is judged to be about another business; R2 is unclear (excluded for a short name); R3 is the brand.
     sameBusiness: (id) => (id === 'R1' ? 'no' : id === 'R2' ? 'unclear' : 'yes'),
-    fixIds: ['R1', 'R2', 'R3'],
+    // R3 with a page of the brand's own site: two independent sources (format 12 rule).
+    fixIds: ['R1', 'R2', ['R3', 'S1']],
   });
   const id = await start('COS', 'fashion');
   const { last } = await runToEnd(id);
@@ -532,8 +539,8 @@ test('the form: no category is preselected, and nothing can be reviewed without 
 });
 
 test('the form: the review step names the brand and the category exactly as chosen', () => {
-  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Clothing and fashion' });
-  assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'skincare', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Skincare' });
+  assert.deepEqual(reviewAuditDetails({ brand: ' COS ', category: 'fashion', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Fashion & Apparel' });
+  assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'skincare', customCategory: '' }), { ok: true, brand: 'COS', categoryName: 'Skincare & Beauty' });
   assert.deepEqual(reviewAuditDetails({ brand: 'COS', category: 'other', customCategory: 'running shoes' }), { ok: true, brand: 'COS', categoryName: 'running shoes' });
 });
 

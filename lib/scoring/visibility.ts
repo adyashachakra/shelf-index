@@ -62,8 +62,9 @@ export function creditFor(placement: Placement): number {
   return 0;
 }
 
+// Stricter since format 12: one Gemini run per question is a single sample of answers that vary from run to run,
+// so visibility is at most "medium" until repeated runs are added.
 function confidenceFor(counted: number): ConfidenceLevel {
-  if (counted >= 8) return 'high';
   if (counted >= 6) return 'medium';
   return 'low';
 }
@@ -146,7 +147,7 @@ export function scoreVisibility(input: VisibilityInput): { metric: Metric; detai
       status: 'scored',
       score,
       confidence: confidenceFor(counted),
-      confidenceReason: `${reasonParts.join('; ')}. One Gemini run per question.`,
+      confidenceReason: `${reasonParts.join('; ')}. One Gemini run per question, so confidence is at most medium.`,
     },
     detail,
   };

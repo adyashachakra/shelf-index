@@ -165,8 +165,18 @@ For each counted question the brand earns a credit by where Gemini placed it:
 `score = round(100 × total credit ÷ counted questions)`
 
 - A question is **excluded** as outside the brand's range in two cases only, the same in every category:
-  1. **Kind of product.** The brand's own site shows it does not sell that kind of product (at
-     least three readable pages, at least one product line confirmed by a quote found on the page).
+  1. **Kind of product.** A page on the brand's own website **explicitly states** that the brand does
+     not offer that kind of product, and the report quotes it (since report format 11). The statement
+     must be on a page whose address is on the identified brand domain, be at least four words, appear
+     word for word on that page, name the kind of product the question asks about, and say in words
+     that the brand does not offer it ("do not / does not / don't / doesn't / no longer / never" + sell,
+     offer, make, carry, stock, produce, provide or manufacture, or "… is / are not available, offered,
+     sold, stocked, carried or made"). Past tense ("did not"), hedged statements ("currently",
+     "temporarily", "out of stock", "yet"), statements of an exclusive range ("we make only cookware"),
+     descriptions of other products and reasons that argue from absence ("the pages do not mention it")
+     never exclude a question. Gemini's verdict alone is not enough; when it is not used, the question
+     is counted and the report says so. The earlier conditions still apply (at least three readable
+     pages, at least one product line confirmed by a quote found on the page).
   2. **Price tier.** The question asks about one price tier ("luxury brands", "affordable
      brands") and at least **two independent sources** say in words that the brand sits in the
      other one. The words must be found in the source and must be about the brand. Pages count by
@@ -206,7 +216,9 @@ creators, publications and unclear voices count 0.5.
 ### 3. Content gap severity (0 to 100, **higher is worse**)
 
 The checklist is the in-range shopper questions plus up to four recurring customer concerns.
-Not addressed = 1 point, partly = 0.5, clearly = 0.
+Not found in the pages read = 1 point, partly = 0.5, clearly = 0. (The label says what is known: a search of the
+brand's site did not surface an answer, which is not proof that the brand has no such content. The points are
+unchanged.)
 
 `score = round(100 × points ÷ checklist size)`
 
@@ -214,8 +226,8 @@ Not addressed = 1 point, partly = 0.5, clearly = 0.
   cannot be found, the item is downgraded one level.
 - **The quote must be about what the item asks.** Each verdict is checked for the product or
   category it concerns. A reader sees one of four classes: *answered clearly* (the same product, or
-  a fact about the whole brand), *touched on* (related but incomplete), *not addressed* (the page
-  is about a different product: a lotion quote does not answer a cleanser question, even from the
+  a fact about the whole brand), *touched on* (related but incomplete), *not found in the pages read*
+  (no page read answers it, for example because the page is about a different product: a lotion quote does not answer a cleanser question, even from the
   same brand) and *uncertain* (the link cannot be confirmed). Only direct and brand-wide evidence
   can earn "clearly". For a question about what experts recommend ("which brands do dermatologists
   recommend?"), the quote must show experts *recommending or endorsing* the brand **and name who does**
@@ -229,7 +241,7 @@ Not addressed = 1 point, partly = 0.5, clearly = 0.
   extra request): for a "which is best for ..." question, a quote that only says the product *suits a
   range of types* is "touched on", not a clear answer; for an availability question ("available
   outside the United States or in Europe?"), a quote must say where products are available, and a
-  notice about the visitor's location counts as "not addressed". Evidence about another product is "not addressed" (1 point), so it never lowers the
+  notice about the visitor's location does not count as an answer. Evidence about another product is "not found in the pages read" (1 point), so it never lowers the
   gap. An *uncertain* item, and an item for which the analysis returned no verdict at all, is **left out of
   the content gap score** and the score's confidence is lowered one level, with a warning in the report: a
   missing or incomplete model answer is not proof that the site fails to address the question. The formula is
@@ -268,8 +280,8 @@ three were scored.
   is told not to count, and any "across N sources" it writes anyway is removed, because in live
   runs its counts disagreed with the evidence it cited.
 - If the analysis of the brand's site returns no verdict for a checklist item, the item is
-  still counted as "not addressed" (the formula is unchanged), and the report says how many
-  items that happened to, because a missing verdict is not the same as a page that fails to answer.
+  left out of the content gap score and its confidence is lowered (see above), and the report says how
+  many items that happened to, because a missing verdict is not the same as a page that fails to answer.
 - A complaint or praise theme states how many separate sources report it and whether it is
   about one named product or the brand in general. A theme is a count of this sample. It is
   never presented as how common an experience is, or as a safety or quality finding.
@@ -406,10 +418,8 @@ from it).
 
 - **Missing or invalid secret:** no new audit starts (the page shows the "not fully set up" message and the log names
   the variable, never its value). Saved reports, joining a running audit and running audits are unaffected.
-- **Switching from the old identifier:** before this change the identifier was an unkeyed SHA-256 of the same day and
-  IP. For the limit check the app still counts today's counter under that old identifier (read only, never written),
-  so deploying this does not give anyone a second audit that day. This is only needed on the day of the switch;
-  remove `legacyVisitorHash` once a full quota day has passed after the Production rollout.
+- **The V1.0 identifier:** V1.0 used an unkeyed SHA-256 of the day and IP. V1.1 still counted it on the switch-over
+  day; since V1.2 it is neither created nor read.
 - **Rotating the secret:** set `SI_VISITOR_HASH_KEY_PREVIOUS` to the current value, set a new `SI_VISITOR_HASH_KEY`,
   redeploy, and remove `SI_VISITOR_HASH_KEY_PREVIOUS` after the next daily quota reset (identifiers include the
   day, so the previous secret matters only for the day of the rotation). Replacing the secret without that
@@ -534,7 +544,7 @@ These three corrections pass the simulated tests. Their own live run is the next
   named expert organisation whose name contains no expert word is read as no expert reference and left
   out of the score, the safe direction). A denied recommendation ("doctors do not recommend this
   brand", "not recommended by dermatologists", "no dermatologist endorses it") is read as a denial and
-  counts as "not addressed", never as a recommendation; denials worded in ways the list does not know
+  does not count as an answer, never as a recommendation; denials worded in ways the list does not know
   are not caught. Reports already saved are shown as they were and are not rewritten.
 - Patch 6 (a brand's own statement is a claim, not independent evidence). For a question about
   effectiveness, suitability ("best for", "safe for"), clinical performance or what experts recommend, a
@@ -586,7 +596,7 @@ These three corrections pass the simulated tests. Their own live run is the next
 | Brand identity: COS against COSRX, Cos De Baha, cos-IQ and cosgramusa.com; the original COS/Skincare failure replayed; stop, refund and no-resume behaviour; recognised and unrecognised-with-domain paths; genuine zero versus non-recognition; confidence; competitor labelling; unrelated evidence kept out of recommendations; form confirmation rules | 22 tests (the key ones fail if the rules are removed) | Real Redis; Gemini, Tavily and YouTube **simulated**, with invented reconstructions of the failing pages |
 | Mixed-brand evidence: the real Lemon8 title and 139-character excerpt, "COS to COSRX" and other mixed titles, ordinary COS pages and ordinary words ("cost") unaffected, longer names unaffected, the reader's "mixed" answer, YouTube videos and comments, competitor sentiment, one-item-moved control runs with scores unchanged | 15 tests (each of the five rules fails a test when switched off) | Real Redis; Gemini, Tavily and YouTube **simulated**; the Lemon8 text is copied from the saved COS report |
 | Evidence-quality rules (format 9): look-alikes caught and ordinary text clear across 12 short brands and 3 longer controls, wording modelled on the COS audit, title and snippet judged separately, matched context (offsets, accents, ligatures, long text), the durability claim kind with the clause-level policy guard, format 9 cache keys, pipeline and UI checks | about 500 tests | Real code and real Redis; Gemini, Tavily and YouTube **simulated**; all text invented |
-| Visitor identifier and privacy: HMAC against an independent computation, missing and invalid secrets (named, never echoed), refusal to start without a secret while saved reports still open, switch-over and rotation keeping the day's allowance, nothing written under earlier identifiers, no secret, IP or identifier in responses, the health check or logs, retention of every key holding the identifier, the 30-day "Other" questions cache (expiry, contents, reuse does not extend it), Preview namespacing | 14 tests (the switch-over, rotation and fail-closed ones fail if those safeguards are removed) | Real Redis; Gemini, Tavily and YouTube **simulated** |
+| Visitor identifier and privacy: HMAC against an independent computation, missing and invalid secrets (named, never echoed), refusal to start without a secret while saved reports still open, rotation keeping the day's allowance, the V1.0 identifier no longer created, counted or stored, nothing written under earlier identifiers, no secret, IP or identifier in responses, the health check or logs, retention of every key holding the identifier, the 30-day "Other" questions cache (expiry, contents, reuse does not extend it), Preview namespacing | 17 tests (the rotation and fail-closed ones fail if those safeguards are removed) | Real Redis; Gemini, Tavily and YouTube **simulated** |
 | Gemini output validation on zod 4: 200,000 malformed list entries, valid entries among malformed ones, parsing stops at the item cap, non-arrays become empty, text caps | 5 tests (3 fail if the item cap is removed) | Real code, no services needed |
 | Saved reports across format changes: real format 2, 3, 4, 5 and 6 reports open and the API returns exactly what was saved; nothing missing is invented; format 1 is not read; old cached reports are not reused | 10 tests | Real Redis, real route handler |
 | TypeScript, engine and API routes | Strict compile, zero errors | Real compiler |
@@ -671,6 +681,19 @@ To run the tests yourself (optional, needs Node.js and a local Redis server on p
   format 10 under `si:report:v10:` and `si:cache:v10:`. A cached format 9 report (for example the Nov 23 COS one) is
   not handed to a repeat audit; it stays openable by its link, unchanged, until it expires. The report shape is the
   same as format 9, and nothing is migrated, rewritten or deleted.
+- **Report format 11 (V1.2 M3).** The range-exclusion rule above (an explicit statement on the brand's own site),
+  "complaint as fact" excerpts taken only from the matching complaint theme, and "drugstores" read as budget wording
+  change which questions and excerpts count, so new reports are saved as format 11 under `si:report:v11:` and
+  `si:cache:v11:`, and a cached format 10 report is not handed to a repeat audit. Format 11 adds optional fields: the
+  exclusion quote, a mark on counted questions whose "out of range" verdict was not used, and the **audit notice**
+  near the top of the report. The notice keeps four things apart: research steps that failed or were unavailable
+  (including the Gemini request limit and questions with no usable answer; a valid answer that simply does not name
+  the brand is never listed), optional sources skipped for a reason that is not a failure (YouTube without a key),
+  reduced or minimal research depth with what it actually changed (never called a failure), and informational notes
+  (the standard question set). Identity problems are shown only by the identity banner. Formats 2 to 10 open as
+  saved; when their "What was missing" list is not empty they show one generic line instead of the notice. Nothing is
+  migrated, rewritten or deleted. If V1.2 were rolled back to V1.1, links to format 11 reports would not open there
+  until a roll-forward or until they expire.
 - **Known limits of the format 9 rules.** A real different business whose name is exactly an allow-listed code
   ("COS SS") is no longer caught; a genuine one-letter name ("COS X") is no longer caught; sub-brand lines such
   as "Nike SB" or "Zara TRF" are still treated as look-alikes (not on the list); "COS DE <word>" and "COS ID" are

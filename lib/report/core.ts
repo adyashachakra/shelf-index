@@ -39,6 +39,8 @@ export interface RangeExclusion {
   kind: 'product_range' | 'price_tier';
   reason: string;
   sourceUrl?: string;
+  /** product_range only: the brand's own explicit statement, quoted from the page at sourceUrl. */
+  quote?: string;
   sources?: { domain: string; url: string; quote: string }[];
 }
 
@@ -164,7 +166,10 @@ export function establishedPricePosition(brand: string, data: JobData): PricePos
  * tests run for every category:
  *
  *  1. Kind of product. The brand's own site was read (enough pages), at least one product line
- *     was verified by a quote from it, and the pages show it sells nothing of the kind asked about.
+ *     was verified by a quote from it, and a page on the brand's own domain EXPLICITLY states that the brand does
+ *     not offer the kind of product asked about (format 11; every check is in lib/evidence/range-exclusion.ts).
+ *     The model's verdict alone, a description of other products, or a page that simply does not mention the
+ *     product is not enough: the question is then counted.
  *  2. Price tier. The question asks about premium brands (or about low-priced ones) and a
  *     retrieved source says in words that the brand sits in the other tier.
  *
@@ -178,10 +183,6 @@ export function outOfRangeQuestions(brand: string, data: JobData): Map<string, R
   const site = data.site;
 
   if (analysis?.available && site?.domain && readablePages(site.pages).length >= MIN_READABLE_PAGES && analysis.productLines.length >= 1) {
-    const lines = analysis.productLines
-      .slice(0, 6)
-      .map((l) => l.name)
-      .join(', ');
     for (const entry of analysis.relevance) {
       if (out.size >= MAX_RANGE_EXCLUSIONS) break;
       if (entry.fit !== 'out_of_range') continue;
@@ -194,8 +195,15 @@ export function outOfRangeQuestions(brand: string, data: JobData): Map<string, R
       if (questionPriceTier(question) !== null) continue;
       // For the same reason, a "kind of product" verdict whose stated reason talks about price is not used.
       if (tierWordsIn(entry.reason) !== null) continue;
-      const reason = entry.reason !== '' ? entry.reason.replace(/[.\s]+$/, '') : 'Outside the product range';
-      out.set(entry.questionId, { kind: 'product_range', reason: `${reason}. ${site.domain} shows these product lines: ${lines}.` });
+      // Format 11: only an explicit statement on the brand's own site, verified when the site was analysed.
+      if (!entry.exclusion) continue;
+      const { ref } = entry.exclusion;
+      out.set(entry.questionId, {
+        kind: 'product_range',
+        reason: `${site.domain} states: "${ref.quote}"`,
+        sourceUrl: ref.url,
+        quote: ref.quote,
+      });
     }
   }
 
@@ -207,6 +215,9 @@ export function outOfRangeQuestions(brand: string, data: JobData): Map<string, R
     for (const question of questions) {
       if (out.size >= MAX_RANGE_EXCLUSIONS) break;
       if (out.has(question.id)) continue;
+      // Format 12: a brand-specific comparison question ("Are cheaper X as good as expensive ones?") weighs both price
+      // levels on purpose, so it is not a question about one tier and the price rule does not leave it out.
+      if (question.kind === 'brand_specific' && question.moment === 'comparison') continue;
       const asked = questionPriceTier(question);
       if (!asked || !tiersConflict(asked, tier)) continue;
       out.set(question.id, {
@@ -274,14 +285,42 @@ function relevanceFields(coverage: NonNullable<JobData['siteAnalysis']>['coverag
   };
 }
 
+/**
+ * Questions Gemini judged outside the brand's range by KIND of product whose verdict was not used, because no
+ * explicit statement on the brand's own site backed it (format 11). Price-level questions and price-based reasons
+ * are left out here: those verdicts are ignored by design and decided only by the price rule.
+ */
+export function unusedRangeVerdicts(data: JobData, used: ReadonlyMap<string, RangeExclusion>): Set<string> {
+  const out = new Set<string>();
+  const questions = data.questions ?? [];
+  for (const entry of data.siteAnalysis?.available ? data.siteAnalysis.relevance : []) {
+    if (entry.fit !== 'out_of_range' || used.has(entry.questionId)) continue;
+    const question = questions.find((q) => q.id === entry.questionId);
+    if (!question || questionPriceTier(question) !== null || tierWordsIn(entry.reason) !== null) continue;
+    out.add(entry.questionId);
+  }
+  return out;
+}
+
 export function computeCore(meta: JobMeta, data: JobData): Core {
   const answers = data.answers ?? [];
   const outOfRange = outOfRangeQuestions(meta.brand, data);
-  const scoredVisibility = scoreVisibility({
+  const scoredRaw = scoreVisibility({
     brand: meta.brand,
     answers,
     outOfRange: new Map([...outOfRange].map(([questionId, exclusion]) => [questionId, exclusion.reason])),
   });
+  // Mark the counted questions whose "out of range" verdict was not used (no explicit statement on the brand's site).
+  // A question where Gemini named the brand counts in any case, so it is not marked.
+  const notUsed = unusedRangeVerdicts(data, outOfRange);
+  let rangeVerdictsNotUsed = 0;
+  const rows = scoredRaw.detail.rows.map((row) => {
+    if (row.state !== 'counted' || !notUsed.has(row.questionId)) return row;
+    if (row.placement !== undefined && row.placement.kind !== 'absent') return row;
+    rangeVerdictsNotUsed += 1;
+    return { ...row, rangeVerdictNotUsed: true as const };
+  });
+  const scoredVisibility = { ...scoredRaw, detail: { ...scoredRaw.detail, rows, rangeVerdictsNotUsed } };
   // When Gemini did not recognise the brand in this category, "named in 0 of 8 answers" would read as a verified
   // absence from Gemini's recommendations. It is not: the brand was never established. No number is shown, and a
   // genuine zero (a recognised brand that was never named) stays a scored zero.
@@ -352,10 +391,13 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
           kind: exclusion.kind,
           reason: exclusion.reason,
           ...(exclusion.sourceUrl ? { sourceUrl: exclusion.sourceUrl } : {}),
+          ...(exclusion.quote ? { quote: exclusion.quote } : {}),
           ...(exclusion.sources ? { sources: exclusion.sources } : {}),
         });
         continue;
       }
+      // Format 12: the site is checked against the questions a brand's own site should answer, not the shopper questions.
+      if (data.siteQuestions) continue;
       const coverage = analysis.coverage.find((c) => c.itemId === question.id);
       checklist.push({
         id: question.id,
@@ -368,6 +410,20 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
         ...(coverage?.unanswered ? { unanswered: true } : {}),
         ...relevanceFields(coverage),
         geminiNamedBrand: named,
+      });
+    }
+    for (const question of data.siteQuestions ?? []) {
+      const coverage = analysis.coverage.find((c) => c.itemId === question.id);
+      checklist.push({
+        id: question.id,
+        source: 'site_question',
+        text: question.text,
+        level: coverage?.level ?? 'none',
+        ...(coverage?.url ? { url: coverage.url } : {}),
+        ...(coverage?.quote ? { quote: coverage.quote } : {}),
+        ...(coverage?.downgraded ? { downgraded: true } : {}),
+        ...(coverage?.unanswered ? { unanswered: true } : {}),
+        ...relevanceFields(coverage),
       });
     }
     for (const concern of labels?.concerns ?? []) {
@@ -398,6 +454,7 @@ export function computeCore(meta: JobMeta, data: JobData): Core {
           sections,
           analysisAvailable: analysis?.available === true,
           checklist: scoredChecklist,
+          helpPageRead: pages.some((p) => /\/(faq|faqs|help|hc|support|customer-service|customer-care)(\/|\?|$)/i.test(p.url)),
         }),
         leftOut,
         checklist.length,

@@ -82,6 +82,31 @@ export const ProfileSchema = z.object({
     }),
     10,
   ),
+  // Format 12. Every field has a default, so a profile answer without them still parses.
+  hero_products: lenientArray(requiredText(80), 6).catch([]),
+  buyers: text(200).catch(''),
+  channels: lenientArray(requiredText(80), 5).catch([]),
+  parent_company: text(80).catch(''),
+  sister_brands: lenientArray(requiredText(60), 10).catch([]),
+  home_market: text(60).catch(''),
+  buying_situations: lenientArray(requiredText(120), 5).catch([]),
+  direct_rivals: lenientArray(
+    z.object({
+      name: requiredText(60),
+      tier: z.enum(['mass', 'masstige', 'premium', 'luxury', 'unknown']).catch('unknown'),
+      parent: text(80).catch(''),
+      hero_products: lenientArray(requiredText(80), 5).catch([]),
+    }),
+    7,
+  ).catch([]),
+  proposed_questions: lenientArray(
+    z.object({
+      text: requiredText(200),
+      moment: z.enum(['discovery', 'comparison', 'ready_to_buy']).catch('discovery'),
+      why: text(120).catch(''),
+    }),
+    7,
+  ).catch([]),
 });
 export type ProfileOutput = z.output<typeof ProfileSchema>;
 
@@ -134,6 +159,12 @@ export const SiteAnalysisSchema = z.object({
       question_id: text(12),
       fit: z.enum(['in_range', 'out_of_range', 'unclear']).catch('unclear'),
       reason: text(200),
+      // Format 11: an "out_of_range" verdict is only used when a page explicitly states the brand does not offer that
+      // kind of product. Missing or malformed fields fall back to "none" and empty strings, so the question is counted.
+      exclusion_type: z.enum(['explicit_exclusion', 'none']).catch('none'),
+      page_id: idText,
+      quote: text(220),
+      category_term: text(60),
     }),
     12,
   ),
@@ -221,6 +252,11 @@ export const FixesSchema = z.object({
       effort: z.enum(['Low', 'Medium', 'High']).catch('Medium'),
       expected_impact: text(260),
       evidence_ids: idList,
+      // Format 12. A missing or unknown value is left empty and never guessed.
+      finding: z.enum(['AI visibility', 'Perception', 'Content gap', 'Competitors']).optional().catch(undefined),
+      where: text(160).catch(''),
+      metric: text(200).catch(''),
+      next_audit_check: text(240).catch(''),
     }),
     7,
   ),

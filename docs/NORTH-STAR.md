@@ -1,0 +1,41 @@
+# Shelf Index: north star
+
+Written 16 Dec 2026 from the handover brief (`docs/specs/master-handover-brief-2026-12-14.md`) and Adyasha Chakra's notes. Read it before every job. Update "What's left" after every job.
+
+## The goal
+A holistic, secure brand audit that gathers evidence from many websites, not just Gemini, so every audit is fuller and more trustworthy. It sets what AI recommends against what real people say and what the brand's own site answers, with a source behind every finding. A visitor can always get their report back for 7 days, even if they never downloaded the PDF.
+
+## Locked decisions (Adyasha Chakra)
+- $0 only: free tiers, no billing, no paid fallbacks. No live audit without her approval.
+- Three separate scores, never one blended number. Missing data shows as unavailable, never 0.
+- Every finding cites evidence from the same audit. Recommendations never claim a cause or a business result.
+- Opinion classes are fixed: positive, mixed and negative are counted; neutral is read but not counted.
+- Reports are kept 7 days. No accounts, no sign-up.
+- V2.1 design, the 12-page report and the PDF are locked (`f7ded59`).
+- Phase 2 engine work is paused. F1 to F6 are approved for specification only.
+- Market selector (M4) and name transliteration (M5) are deferred beyond V1.2.
+- Production stays on V1.1 until she approves the release. Nothing goes to `main` without her.
+
+## What's done
+- V1.1 is live and used by real people (`main` at `2e89df6`).
+- V1.2 on `v1.2-development`: integrity, clarity and evidence fixes (M1 to M3, N1), security hygiene, visitor hashing.
+- V2.1 design, the 12-page report with an evidence appendix, and the PDF (PR #16). Pre-release fixes (PR #18).
+- One approved Preview audit (Sulwhasoo, 13 Dec) passed.
+- Report recovery (PR #21, PD-23): a Copy link on the report and progress pages, and the report link printed in the PDF, alongside "My audits" in the browser.
+
+## What's left, in order (times are ESTIMATED, in working days of Claude implementation plus her review)
+1. **Release V1.2 / V2.1** (2 to 4 days): close the readiness must-fix items, one approved Preview audit on the release commit, update DEPLOY.md and run its checks, then her approval. The V1.1 rollback route ends around 30 Dec.
+2. **Report recovery for 7 days** (in review): decided 16 Dec 2026 (PD-23): a Copy link on the report and progress pages, and the report link printed in the PDF. Built in PR #21, awaiting her approval.
+2a. **Aesop report fixes, Part 1** (in review, 16 Dec 2026, PD-24): one source rule, whole text, plain verdict, citations that fit their claim, local dates, automatic checks on every report. Merged in PR #23 (17 Dec 2026).
+2b. **Aesop report fixes, Part 2** (in review, 17 Dec 2026, PD-25): brand profile first, 3 generic and 5 brand-specific questions, tier-matched rivals with sister brands flagged, "best of" list search, site questions, a visibility diagnosis as a hypothesis, fixes on 2+ independent sources, report format 12. Next: her review of the PR, then one approved Preview audit to see it on real data.
+2c. **Daily audit counter on the home page** (in review, PR #22, PD-26): shows before typing whether an audit can start today, read from the existing limit counters. Awaiting her approval.
+2d. **V1.2 quality pass** (merged in PR #25, 25 Dec 2026, PD-27): report wording that never overstates, checked on luxury, mass, fashion, food, tech and small-brand reports; site questions that fit each kind of business. Next: her review of the PR, then the approved Preview audit and the release steps.
+2e. **V1.2 acceptance audit** (Aesop, 25 Dec 2026, PD-28): run and read; its fixes, her release-review fixes of 25 Dec (niche verdict, measured fixes on page 11, small-sample confidence, leading-question check, one citation per source, page 8 and 9 layout) and the V1.2 DEPLOY.md update are in PR #26. #26 merged 25 Dec 2026. Her Safari review fixes (heading space, brand on its own line, PDF that fits A4 and US Letter) and Claude's Firefox and WebKit check are in PR #28 into v1.2-development. Next: she merges #28, then merges release PR #27; then Claude checks the live site. Open for her: why the audit counter did not show on the Preview.
+3. **Safe evidence-gathering foundation** (2 to 3 days): review and finish PRs #13 (safe fetcher), #14 (robots parser), #15 (page metadata).
+4. **Evidence from the brand's own site** (1 to 2 weeks): F1 AI-crawler access check, then F2 product page facts check.
+5. **Richer use of AI answers** (1 to 2 weeks): F4 retailers and products named, then F3 why rivals get named, F5 caution mentions, F6 extraction accuracy.
+6. **More sources beyond Gemini** (2 to 4 weeks, free-tier feasibility unproven): more AI assistants, repeated runs (after F6), stronger Reddit and review coverage.
+7. **Security hardening** (1 to 2 days, after a clean report period): move the content security policy from report-only to enforced.
+8. **Paused until she reopens them**: Phase 2 engine work, M4, M5, the strategy engine, MCP.
+
+Total to step 5: about 4 to 7 weeks (ESTIMATED).

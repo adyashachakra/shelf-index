@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react';
+import { youtubeVideoLabel } from '@/lib/report/labels';
+import { restateCounts, wholeOrNothing, wholeTitle } from '@/lib/report/pages';
 import type { ConfidenceLevel, EvidenceItem, Metric, MetricOrSkipped, Report } from '@/lib/types';
 
 // Small building blocks shared by the report sections.
 
 export function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} className="mt-16 scroll-mt-6">
-      <h2 className="shelf pt-4 text-2xl font-bold sm:text-[1.75rem]">{title}</h2>
-      {intro ? <p className="mt-3 max-w-3xl text-ink-soft">{intro}</p> : null}
-      <div className="mt-6">{children}</div>
+    <section id={id} className="si-sec scroll-mt-32">
+      <div className="si-sec-head si-split">
+        <h2 className="si-h2">{title}</h2>
+        {intro ? <p className="si-sec-intro">{intro}</p> : null}
+      </div>
+      <div className="si-sec-body">{children}</div>
     </section>
   );
 }
@@ -19,14 +23,26 @@ const CONFIDENCE_TEXT: Record<ConfidenceLevel, string> = {
   low: 'Low confidence',
 };
 
+const CONFIDENCE_BARS: Record<ConfidenceLevel, number> = { high: 3, medium: 2, low: 1 };
+
+/** Three bars and the level in words. The words carry the meaning; the bars only echo it. */
 export function ConfidenceTag({ level }: { level: ConfidenceLevel }) {
-  return <span className="ui inline-block border border-ink px-2 py-0.5 text-[0.8rem] font-semibold">{CONFIDENCE_TEXT[level]}</span>;
+  return (
+    <span className="si-conf">
+      <span className="si-conf-bars" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={n <= CONFIDENCE_BARS[level] ? 'on' : ''} />
+        ))}
+      </span>
+      <span>{CONFIDENCE_TEXT[level]}</span>
+    </span>
+  );
 }
 
 /** A score, or an explicit statement that there is no score. Never a placeholder number. */
 export function MetricValue({ metric, size = 'md' }: { metric: MetricOrSkipped; size?: 'md' | 'lg' }) {
   if (metric.status === 'scored') {
-    return <span className={`numeral ${size === 'lg' ? 'text-7xl sm:text-8xl' : 'text-2xl'}`}>{metric.score}</span>;
+    return <span className={`numeral${metric.score === 0 ? ' numeral-zero' : ''} ${size === 'lg' ? 'si-score' : 'text-2xl'}`}>{metric.score}</span>;
   }
   return (
     <span className={`ui font-semibold ${size === 'lg' ? 'text-xl' : 'text-[0.95rem]'}`}>
@@ -36,7 +52,7 @@ export function MetricValue({ metric, size = 'md' }: { metric: MetricOrSkipped; 
 }
 
 export function metricReason(metric: MetricOrSkipped): string {
-  return metric.status === 'scored' ? metric.confidenceReason : metric.reason;
+  return restateCounts(metric.status === 'scored' ? metric.confidenceReason : metric.reason, null);
 }
 
 export function isScored(metric: Metric | MetricOrSkipped): metric is Extract<Metric, { status: 'scored' }> {
@@ -49,8 +65,10 @@ function safeHref(url: string | undefined): string | null {
 }
 
 /** An outbound source link. In the illustrative example, sources are shown as plain text. */
-export function SourceLink({ url, children, illustrative }: { url?: string; children: ReactNode; illustrative?: boolean }) {
+export function SourceLink({ url, children: given, illustrative }: { url?: string; children: ReactNode; illustrative?: boolean }) {
   const href = safeHref(url);
+  // A title cut short before it was saved is shown up to a complete phrase, never ending in "…".
+  const children = typeof given === 'string' ? wholeTitle(given) : given;
   if (!href || illustrative) return <span className="text-ink-soft">{children}</span>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer nofollow">
@@ -59,9 +77,9 @@ export function SourceLink({ url, children, illustrative }: { url?: string; chil
   );
 }
 
-function refLabel(item: EvidenceItem): string {
+export function refLabel(item: EvidenceItem): string {
   if (item.kind === 'youtube_comment') return 'YouTube comment';
-  if (item.kind === 'youtube_video') return `YouTube: ${item.channel || 'video'}`;
+  if (item.kind === 'youtube_video') return wholeTitle(youtubeVideoLabel(item.title, item.channel));
   return item.domain;
 }
 
@@ -103,9 +121,12 @@ export function EvidenceRefs({ ids, report, label = 'Evidence' }: { ids: string[
   );
 }
 
-export function Quote({ text }: { text: string }) {
+export function Quote({ text: given }: { text: string }) {
+  // Only whole sentences: a quote an earlier step cut short loses its unfinished ending, or is not shown.
+  const text = wholeOrNothing(given);
+  if (!text) return null;
   return (
-    <blockquote className="mt-2 text-[1.02rem] italic">
+    <blockquote className="si-quote mt-2">
       <span className="mark">&ldquo;{text}&rdquo;</span>
     </blockquote>
   );
@@ -114,5 +135,7 @@ export function Quote({ text }: { text: string }) {
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return `${date.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+  // The exact time in UTC, to the second. Used only in the method section; everywhere else a visitor sees
+  // dates in their own time zone (components/site/LocalTime.tsx).
+  return `${date.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'medium', timeZone: 'UTC' })} UTC`;
 }

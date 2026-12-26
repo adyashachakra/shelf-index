@@ -1,6 +1,6 @@
 import 'server-only';
 import { domainBelongsToBrand, normalizeName, sameBrand } from '../../evidence/brand-match';
-import { clip, SOCIAL_DOMAINS } from '../../evidence/normalize';
+import { clip, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { priceQuoteDecides } from '../../evidence/price';
 import { quoteIsAboutBrand } from '../../evidence/quotes';
 import { placementOf, verifiedRecommendations } from '../../scoring/visibility';
@@ -64,10 +64,10 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
     const sources: EvidenceItem[] = [];
     const seen = new Set<string>();
     for (const claim of claims.slice(0, searchCount)) {
-      const outcome = await ctx.search('Checking a statement Gemini made', 'open web, excluding social platforms', {
+      const outcome = await ctx.search('Checking a statement Gemini made', 'open web, excluding social platforms and document-sharing sites', {
         query: clip(`"${meta.brand}" ${claim.text}`, 300),
         maxResults: 5,
-        excludeDomains: SOCIAL_DOMAINS,
+        excludeDomains: OPEN_WEB_EXCLUDED_DOMAINS,
       });
       if (!outcome) continue;
       const items = resultsToEvidence({
@@ -120,7 +120,7 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
 
   if (result === null) {
     state.note = "Gemini's statements were collected but could not be checked in this audit.";
-    ctx.warn(state.note);
+    ctx.warn(state.note, 'claims_unchecked');
   } else {
     const poolById = new Map(pool.map((p) => [p.id, p]));
     for (const claim of state.claims) {
@@ -145,7 +145,9 @@ export async function runClaimCheck(ctx: StageContext): Promise<'done' | 'contin
       }
       // A statement about the brand's price level was waved through on a weak quote in both
       // live audits. It now needs the price level in the quoted words (see priceQuoteDecides).
-      if (!priceQuoteDecides(claim.text, verdict.verdict, verdict.quote)) {
+      // Only statements about the brand's own price level are held to this: a price word that
+      // describes the shops ("sold in high-end department stores") does not make a price claim.
+      if (!priceQuoteDecides(claim.text, verdict.verdict, verdict.quote, claim.type)) {
         claim.note = "A source was cited, but the quoted words do not state the brand's price level, so this stays unverified.";
         continue;
       }

@@ -47,6 +47,11 @@ before(async () => {
   process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
   process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
   process.env.DAILY_SCAN_LIMIT = '3';
+  // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling,
+  // 800 / (31 days x 3 audits) is below the 9 credits a full audit needs, so on the 1st and 2nd of a 31-day month
+  // these audits ran at a reduced depth and the test failed. This test-only budget keeps the full depth
+  // reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+  process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
   process.env.PER_VISITOR_DAILY_LIMIT = '1';
   state = newMockState();
   restoreFetch = installMockFetch(state, shim.url);
@@ -172,7 +177,7 @@ test('1. a healthy normal audit: the Redis counter, the day counter and the repo
   assert.equal(await geminiRequestsForAudit(id), state.generateCalls);
   assert.equal(await geminiRequestsToday(), state.generateCalls);
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 12);
   assert.equal(report.methodology.geminiRequests, state.generateCalls);
   assert.deepEqual(report.methodology.geminiRequestOutcomes, { ok: 16 });
   const meta = await loadMeta(id);
@@ -286,7 +291,7 @@ test('3c. a daily-style 429: counted, the audit pauses, the provider-daily marke
 // ---------- 4 and 5. 503, timeouts, network errors ----------
 
 test('4a. a step that always gets 503: 3 requests for it, all counted, recorded as failed', async () => {
-  state.failQuestionContaining = 'luxury skincare';
+  state.failQuestionContaining = 'gift set'; // question 8 (brand-specific since format 12)
   const id = await begin();
   const { last } = await runToEnd(id);
   assert.equal(last.status, 'complete');
@@ -498,23 +503,23 @@ test('9. one Redis command per approval (grant or refusal), and a clean audit st
   };
 });
 
-// ---------- 10. report format 10 ----------
+// ---------- 10. the current report format (12) ----------
 
-test('10. a new report is saved under format 10 and cached under format 10; nothing is written under format 9', async () => {
+test('10. a new report is saved under format 12 and cached under format 12; nothing is written under format 11', async () => {
   const id = await begin();
   await runToEnd(id);
-  assert.equal(await shim.raw('EXISTS', `si:report:v10:${id}`), 1);
-  assert.equal(((await shim.raw('KEYS', 'si:cache:v10:*')) as string[]).length, 1);
-  assert.equal(((await shim.raw('KEYS', 'si:report:v9:*')) as string[]).length, 0);
-  assert.equal(((await shim.raw('KEYS', 'si:cache:v9:*')) as string[]).length, 0);
+  assert.equal(await shim.raw('EXISTS', `si:report:v12:${id}`), 1);
+  assert.equal(((await shim.raw('KEYS', 'si:cache:v12:*')) as string[]).length, 1);
+  assert.equal(((await shim.raw('KEYS', 'si:report:v11:*')) as string[]).length, 0);
+  assert.equal(((await shim.raw('KEYS', 'si:cache:v11:*')) as string[]).length, 0);
 });
 
 // ---------- 11. the audit store (Redis/Upstash) fails: fail closed ----------
 
 /** Advance until the audit reaches the first Gemini request: the stage that asks the store for permission. */
 async function advanceToFirstGeminiStage(id: string): Promise<void> {
-  const snapshot = await advanceJob(id); // "Preparing the audit" needs no Gemini request for a built-in category
-  assert.ok(snapshot);
+  // Since format 12 the first stage is the brand profile, itself a Gemini step, so the audit is already there.
+  assert.ok(id);
   assert.equal(state.generateCalls, 0);
 }
 

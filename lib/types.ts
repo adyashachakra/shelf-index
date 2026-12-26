@@ -42,10 +42,20 @@ export type MetricOrSkipped = Metric | NotMeasuredMetric;
 
 // ---------- Gemini answers ----------
 
+/** Format 12: where in the shopping journey a brand-specific question sits. */
+export type QuestionMoment = 'discovery' | 'comparison' | 'ready_to_buy';
+
 export interface CategoryQuestion {
   id: string;
   intent: string;
   text: string;
+  /** Format 12. Generic (from the category bank) or brand-specific (built from the brand's profile). */
+  kind?: 'generic' | 'brand_specific';
+  /** Format 12. Why this question was chosen, in plain words. */
+  reason?: string;
+  /** Format 12. bank: the category bank; profile: proposed in Gemini's profile answer; template: built from the profile. */
+  origin?: 'bank' | 'profile' | 'template' | 'generated';
+  moment?: QuestionMoment;
 }
 
 export interface AnswerRecommendation {
@@ -69,6 +79,10 @@ export interface GeminiAnswer {
   alsoMentioned?: AnswerMention[];
   model?: string;
   askedAt?: string;
+  /** Format 12. Copied from the question. */
+  kind?: 'generic' | 'brand_specific';
+  /** Format 12. Why the question was asked, copied from the question plan. */
+  reason?: string;
 }
 
 export type Placement =
@@ -89,6 +103,11 @@ export interface VisibilityRow {
   why?: string;
   exclusionReason?: string;
   failureReason?: string;
+  /**
+   * Format 11. Gemini judged the question outside the brand's range, but the brand's own site does not state that it
+   * does not offer that kind of product, so the question is counted.
+   */
+  rangeVerdictNotUsed?: true;
 }
 
 export interface VisibilityDetail {
@@ -101,6 +120,8 @@ export interface VisibilityDetail {
   appearances: number;
   averagePosition: number | null;
   rows: VisibilityRow[];
+  /** Format 11. How many "out of range" verdicts were not used because no explicit statement on the brand's site backed them. */
+  rangeVerdictsNotUsed?: number;
 }
 
 export interface BrandProfile {
@@ -114,6 +135,27 @@ export interface BrandProfile {
   criticisms: string[];
   claims: { text: string; type: string; polarity: 'positive' | 'negative' | 'neutral' }[];
   model?: string;
+  // Format 12: what the brand-specific steps read. All from the same profile request; none is a fact the audit checked.
+  tier?: PriceTierName;
+  heroProducts?: string[];
+  buyers?: string;
+  channels?: string[];
+  parentCompany?: string;
+  sisterBrands?: string[];
+  homeMarket?: string;
+  buyingSituations?: string[];
+  directRivals?: RivalHint[];
+  proposedQuestions?: { text: string; moment: QuestionMoment; why?: string }[];
+}
+
+/** Format 12. The tier names of the fix brief; older profiles said budget and mid. */
+export type PriceTierName = 'mass' | 'masstige' | 'premium' | 'luxury' | 'unknown';
+
+export interface RivalHint {
+  name: string;
+  tier: PriceTierName;
+  parent: string;
+  heroProducts: string[];
 }
 
 // ---------- Evidence ----------
@@ -125,7 +167,9 @@ export type EvidenceKind =
   | 'youtube_comment'
   | 'site_page'
   | 'claim_source'
-  | 'competitor_source';
+  | 'competitor_source'
+  /** Format 12: a page found by the "best of" list search for the brand's hero product. */
+  | 'list_source';
 
 export interface EvidenceItem {
   id: string;
@@ -253,6 +297,20 @@ export interface SitePage {
   section: string;
 }
 
+/** Why a model's "out of range" verdict was not used (lib/evidence/range-exclusion.ts). */
+export type RangeExclusionRejection =
+  | 'not_explicit'
+  | 'no_quote'
+  | 'page_unknown'
+  | 'page_off_domain'
+  | 'quote_too_short'
+  | 'quote_not_found'
+  | 'term_not_in_quote'
+  | 'term_not_in_question'
+  | 'not_a_statement_of_absence'
+  | 'hedged'
+  | 'absence_reason';
+
 export interface QuoteRef {
   pageId: string;
   url: string;
@@ -269,7 +327,8 @@ export interface PositioningStatement {
 
 export interface ChecklistItem {
   id: string;
-  source: 'category_question' | 'customer_concern';
+  /** site_question (format 12): a question a brand's own site should answer, from the category's list. */
+  source: 'category_question' | 'customer_concern' | 'site_question';
   text: string;
   level: CoverageLevel;
   url?: string;
@@ -327,10 +386,15 @@ export interface PricePosition {
 export interface ExcludedQuestion {
   questionId: string;
   question: string;
-  /** product_range: the site shows the brand sells nothing of that kind. price_tier: the question is about a price tier the brand is not in. */
+  /**
+   * product_range: the brand's own site states that it does not offer that kind of product (format 11; earlier
+   * formats accepted the model's verdict). price_tier: the question is about a price tier the brand is not in.
+   */
   kind: 'product_range' | 'price_tier';
   reason: string;
   sourceUrl?: string;
+  /** Format 11, product_range only: the brand's own words, quoted from the page at sourceUrl. */
+  quote?: string;
   /** For a price tier: each independent source behind it (at least two). */
   sources?: { domain: string; url: string; quote: string }[];
 }
@@ -418,6 +482,10 @@ export interface CompetitorRow {
   sentiment: MetricOrSkipped;
   sentimentSample: number;
   contentCoverage: NotMeasuredMetric;
+  /** Format 12. Direct: same tier and hero products. Indirect: named by Gemini for the brand-specific questions. */
+  relation?: 'direct' | 'indirect';
+  /** Format 12. One line on why this rival was chosen. */
+  reason?: string;
 }
 
 export interface CompetitorSection {
@@ -428,6 +496,11 @@ export interface CompetitorSection {
    * recommended, not verified competitors. Absent in reports saved before format 7 (read as "competitors").
    */
   kind?: 'competitors' | 'recommended_brands';
+  /** Format 12. Brands under the same parent company: flagged, never treated as rivals. */
+  sisterBrands?: string[];
+  parentCompany?: string;
+  /** Format 12. Brands Gemini named that were not chosen, with the reason. */
+  notChosen?: { name: string; reason: string }[];
 }
 
 // ---------- Synthesis ----------
@@ -490,6 +563,30 @@ export interface FixItem {
   evidenceIds: string[];
   /** How much evidence the recommendation rests on, counted in code. */
   evidenceBase: string;
+  // Format 12: the fields a strategist's plan states for each fix.
+  /** Which headline finding it answers. */
+  finding?: 'AI visibility' | 'Perception' | 'Content gap' | 'Competitors';
+  /** Which page or channel to change. */
+  where?: string;
+  /** What to track. */
+  metric?: string;
+  /** How the next audit would check it. */
+  nextAuditCheck?: string;
+}
+
+/** Format 12. Why Gemini may not name the brand: hypotheses, each resting on evidence from this audit. */
+export interface VisibilityDiagnosis {
+  reasons: { id: 'best_of_lists' | 'site_answers' | 'few_reviews' | 'question_fit'; text: string; evidenceIds: string[] }[];
+  /** The "best of" list search: the query, how many list pages were read, and how many named the brand. */
+  listCheck?: { query: string; pages: number; naming: number };
+}
+
+/** Format 12. How the 8 questions were chosen, and what was not asked. */
+export interface QuestionPlanSection {
+  notAsked: { text: string; reason: string }[];
+  rejected: { text: string; reason: string }[];
+  /** The market the audit assumes ("US English"). */
+  market: string;
 }
 
 // ---------- Methodology ----------
@@ -592,8 +689,8 @@ export interface IdentitySection {
 // ---------- The report ----------
 
 export interface Report {
-  /** 8 for new reports. Older reports are still read: every field added since is optional. */
-  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  /** 12 for new reports. Older reports are still read: every field added since is optional. */
+  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   id: string;
   /** True only for the bundled example with a fictional brand. */
   illustrative?: boolean;
@@ -619,10 +716,64 @@ export interface Report {
   betweenTheLines: BetweenLinesCheck[];
   fixes: FixItem[];
   fixesNote?: string;
+  /** Format 12. How the questions were chosen, and the market assumed. */
+  questionPlan?: QuestionPlanSection;
+  /** Format 12. Why Gemini may not name the brand (hypotheses). */
+  visibilityDiagnosis?: VisibilityDiagnosis;
   /** Every piece of evidence the report cites, keyed by id in the UI. */
   evidence: EvidenceItem[];
   methodology: Methodology;
   warnings: string[];
+  /**
+   * Format 11 and later. What limited this audit, shown at the top of the report. Failed or unavailable research
+   * stages, optional sources that were skipped, reduced research depth and informational notes are kept apart, so
+   * a reduced-depth audit is never described as failed. Identity problems are not repeated here: they have their
+   * own banner.
+   */
+  auditNotice?: AuditNotice;
+}
+
+/**
+ * The code attached to every warning an audit stage raises, so the report can tell kinds of limitation apart.
+ * Grouping (lib/report/audit-notice.ts):
+ *  - incomplete: a research stage failed or was unavailable, the Gemini request limit was reached, or a visibility
+ *    question got no usable answer;
+ *  - optional_skipped: an optional source was not used for a reason that is not a failure;
+ *  - informational: the audit did something worth knowing that does not remove data;
+ *  - identity: shown only by the identity banner, never in the audit notice.
+ */
+export type WarningCode =
+  | 'site_unanalysed'
+  | 'site_unidentified'
+  | 'perception_unanalysed'
+  | 'competitors_unanalysed'
+  | 'reddit_unavailable'
+  | 'reviews_unavailable'
+  | 'youtube_incomplete'
+  | 'profile_unavailable'
+  | 'claims_unchecked'
+  | 'comparison_unavailable'
+  | 'fixes_unavailable'
+  | 'youtube_skipped_no_key'
+  | 'questions_fallback'
+  | 'identity_domain_verified'
+  | 'identity_unchecked';
+
+/** Notice codes that come from structured audit data rather than a stage warning. */
+export type DerivedNoticeCode = 'gemini_ceiling' | 'questions_unanswered' | 'unclassified';
+
+export type AuditNoticeGroup = 'incomplete' | 'optional_skipped' | 'informational';
+
+export interface AuditNoticeItem {
+  code: WarningCode | DerivedNoticeCode;
+  group: AuditNoticeGroup;
+  text: string;
+}
+
+export interface AuditNotice {
+  items: AuditNoticeItem[];
+  /** The research depth the audit ran at; "reduced" and "minimal" are shown as a limitation, never as a failure. */
+  depth: Tier;
 }
 
 // ---------- Progress (what the browser sees while an audit runs) ----------

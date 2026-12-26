@@ -33,6 +33,18 @@ export function quoteAppearsIn(quote: string, text: string): boolean {
 }
 
 /**
+ * Stricter than quoteAppearsIn: true only when the WHOLE quote appears in the text as whole words (ignoring case,
+ * punctuation and spacing). No partial-window match. Used where a quote must prove a specific statement, such as a
+ * brand saying it does not offer a kind of product (lib/evidence/range-exclusion.ts).
+ */
+export function quoteAppearsExactly(quote: string, text: string): boolean {
+  const q = normalizeForMatch(quote);
+  const t = normalizeForMatch(text);
+  if (q === '' || t === '') return false;
+  return ` ${t} `.includes(` ${q} `);
+}
+
+/**
  * Where a quote sits in a text, in the normalized form used for matching. Returns the start and
  * end of the matching run, or null when the quote is not there.
  */

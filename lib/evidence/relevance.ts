@@ -232,7 +232,7 @@ export function applyExpertRule(input: { itemText: string; quote: string; outcom
       level: 'none',
       relevance: 'indirect',
       expertEvidence: 'negated',
-      note: 'The words quoted say experts do not recommend or endorse the brand, or that none do. That is not a recommendation, so it counts as not addressed.',
+      note: 'The words quoted say experts do not recommend or endorse the brand, or that none do. That is not a recommendation, so it does not count as an answer.',
     };
   }
   if (shown === 'collaboration') {
@@ -336,7 +336,7 @@ export function applyQuoteRules(input: { itemText: string; quote: string; outcom
     return {
       level: 'none',
       relevance: 'indirect',
-      note: `The words quoted do not say where products are available. ${locationNotice ? "A notice about the visitor's location is not availability information. " : ''}It counts as not addressed unless a page states actual regional availability.`,
+      note: `The words quoted do not say where products are available. ${locationNotice ? "A notice about the visitor's location is not availability information. " : ''}It does not count as an answer unless a page states actual regional availability.`,
     };
   }
 

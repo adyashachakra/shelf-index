@@ -41,6 +41,11 @@ before(async () => {
   process.env.TAVILY_API_KEY = 'made-up-tavily-value-for-tests-0002';
   process.env.YOUTUBE_API_KEY = 'made-up-youtube-value-for-tests-0003';
   process.env.DAILY_SCAN_LIMIT = '3';
+  // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling,
+  // 800 / (31 days x 3 audits) is below the 9 credits a full audit needs, so on the 1st and 2nd of a 31-day month
+  // these audits ran at a reduced depth and the test failed. This test-only budget keeps the full depth
+  // reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+  process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
   process.env.PER_VISITOR_DAILY_LIMIT = '1';
   state = newMockState();
   restoreFetch = installMockFetch(state, shim.url);
@@ -155,8 +160,8 @@ test('the ceiling is 60, a code constant, and it sits above everything the exist
   assert.equal(GEMINI_AUDIT_REQUEST_CEILING, 60);
   const largestByAttemptRule = 17 * 3; // an "Other" audit asks 17 things, each at most 3 attempts
   assert.ok(GEMINI_AUDIT_REQUEST_CEILING > largestByAttemptRule, 'the ceiling must not override the 3-attempt rule');
-  assert.equal(REPORT_FORMAT_VERSION, 10, 'the company-profile ID fix is report format 10');
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  assert.equal(REPORT_FORMAT_VERSION, 12, 'Part 2 (brand-specific questions, competitor set, site questions, list search, diagnosis) is report format 12');
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
 });
 
 // ---------- 3b / 6a: a failing provider: exactly 60 requests, then a partial report ----------
@@ -178,7 +183,7 @@ test('3b/6a. 9 answers, then a 429 on every request: exactly 60 are sent, the 61
   assert.equal(ceilingLogs().length, 1, 'the ceiling is logged once');
 
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 12);
   assert.equal(report.methodology.geminiRequests, 60);
   const outcomes = report.methodology.geminiRequestOutcomes ?? {};
   assert.equal(outcomes.ok, 9);
@@ -349,11 +354,11 @@ test('6d. a ceiling-hit report opens by its id and is stored for 7 days, but is 
 
   const report = await loadReport(id);
   assert.ok(report, 'the visitor can open the report by its link');
-  assert.equal(report.version, 10);
+  assert.equal(report.version, 12);
   assert.equal(await findCachedReportId(input1.cacheKey), null, 'no cached report for this brand and category');
   assert.deepEqual(await shim.raw('KEYS', 'si:cache:*'), [], 'no cache pointer was written at all');
   const reportKeys = (await shim.raw('KEYS', 'si:report:*')) as string[];
-  assert.deepEqual(reportKeys, [`si:report:v10:${id}`]);
+  assert.deepEqual(reportKeys, [`si:report:v12:${id}`]);
   const ttl = Number(await shim.raw('TTL', reportKeys[0]));
   assert.ok(ttl > 6 * 24 * 3600 && ttl <= 7 * 24 * 3600, `the report keeps the same 7-day expiry (ttl ${ttl}s)`);
 
@@ -393,7 +398,7 @@ test('6e. a healthy audit is unchanged: 16 requests, no ceiling, no ceiling warn
   assert.ok(!report.methodology.unavailable.includes(USER_MESSAGES.geminiCeiling));
 
   assert.equal(await findCachedReportId(input().cacheKey), id, 'the report is cached for this brand');
-  assert.deepEqual(await shim.raw('KEYS', 'si:cache:*'), [`si:cache:v10:${input().cacheKey}`]);
+  assert.deepEqual(await shim.raw('KEYS', 'si:cache:*'), [`si:cache:v12:${input().cacheKey}`]);
   ipCounter += 1;
   const repeat = await startAudit(input(), `203.0.113.${ipCounter}`);
   assert.deepEqual(repeat.body, { status: 'cached', id });

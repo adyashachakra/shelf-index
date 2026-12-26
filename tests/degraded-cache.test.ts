@@ -46,6 +46,11 @@ before(async () => {
   // A low daily limit keeps the credit pacing at the full research depth, so the competitor stage runs. The counters
   // are flushed before every test, so each test has its own day.
   process.env.DAILY_SCAN_LIMIT = '3';
+  // The research depth is paced over the days left in the (Pacific) month: with the default 800-credit ceiling,
+  // 800 / (31 days x 3 audits) is below the 9 credits a full audit needs, so on the 1st and 2nd of a 31-day month
+  // these audits ran at a reduced depth and the test failed. This test-only budget keeps the full depth
+  // reachable on any date (10,000 / (31 x 10) >= 9). It changes nothing in the app or in Production.
+  process.env.TAVILY_MONTHLY_CREDIT_CEILING = '10000';
   process.env.PER_VISITOR_DAILY_LIMIT = '50';
   delete process.env.GEMINI_RPM;
   delete process.env.GEMINI_RPD;
@@ -259,7 +264,7 @@ test('H1-7: an incomplete audit never replaces a valid cached pointer that appea
 });
 
 test('H1-8: one shopper question failing on its own does not block caching (visibility is still measured)', async () => {
-  state.failQuestionContaining = 'luxury skincare';
+  state.failQuestionContaining = 'gift set'; // question 8 (brand-specific since format 12)
   const { id, report } = await audit();
   assert.equal(report.visibility.metric.status, 'scored');
   assert.ok(((await loadJob(id))?.meta.geminiStepsFailed ?? []).every((step) => step.startsWith('ask:')));

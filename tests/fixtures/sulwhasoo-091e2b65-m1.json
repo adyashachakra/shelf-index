@@ -1,0 +1,167 @@
+{
+  "_about": "Anonymised excerpt of Shelf Index Production audit 091e2b65eff65f99ba4ca611 (Sulwhasoo, Skincare, 2026-12-01). Only the records needed for the V1.2 M1 regression tests. See sulwhasoo-091e2b65-m1.README.md.",
+  "brand": "Sulwhasoo",
+  "categoryLabel": "Skincare",
+  "items": [
+    {
+      "id": "D2",
+      "kind": "discussion",
+      "url": "https://www.reddit.com/anonymised/d2",
+      "domain": "reddit.com",
+      "title": "Has anyone used the outrageously priced Sulwhasoo Concentrated ...",
+      "text": "I believe it gives me a good glow and tightens my skin. I also like the smell and heavy moisture. A tub lasts me about 6 months. The brand",
+      "sourceUrl": "https://www.reddit.com/anonymised/d2"
+    },
+    {
+      "id": "D4",
+      "kind": "discussion",
+      "url": "https://www.reddit.com/anonymised/d4",
+      "domain": "reddit.com",
+      "title": "[Guide] Full guide to Sulwhasoo skincare, mini review included",
+      "text": "When used with the water my skin is super soft, glowy and smooth and ready for the next treatment step. DOES NOT go on smooth. It is tacky as",
+      "sourceUrl": "https://www.reddit.com/anonymised/d4"
+    },
+    {
+      "id": "R1",
+      "kind": "review",
+      "url": "https://thesoulofseoul.net/sulwhasoo-first-care-activating-serum-vi",
+      "domain": "thesoulofseoul.net",
+      "title": "Sulwhasoo First Care Activating Serum VI: An Honest Review – The Soul of Seoul",
+      "text": "and modernity resonates with my aesthetic preferences. The swift absorption without a sticky after-feel is a relief for my dry skin and does seem to amp up hydration. Not sure if it boosts effects of other products, but does make my skin feel great. Cons: [...",
+      "sourceUrl": "https://thesoulofseoul.net/sulwhasoo-first-care-activating-serum-vi"
+    },
+    {
+      "id": "R3",
+      "kind": "review",
+      "url": "https://www.drrachelho.com/blog/sulwhasoo-spa-seoul-review",
+      "domain": "drrachelho.com",
+      "title": "Review: Sulwhasoo Spa in Gangnam, Seoul - Dr Rachel Ho",
+      "text": " to piling of skincare on my skin; rather than a true radiance. My face felt oily and sticky for the rest of the day. I did not notice any visible improvement in my skin complexion or texture in the days after the Sulwhasoo Signature Ginseng Treatment. [...] I",
+      "sourceUrl": "https://www.drrachelho.com/blog/sulwhasoo-spa-seoul-review"
+    },
+    {
+      "id": "R4",
+      "kind": "review",
+      "url": "https://www.whowhatwear.com/beauty/skin/best-sulwashoo-products",
+      "domain": "whowhatwear.com",
+      "title": "The Best Sulwashoo Products, Tested by a Fussy Beauty Editor | Who What Wear",
+      "text": "s, Tried & Tested [...] #### Pros - Super hydrating - Feels lightweight on the skin - Leaves your complexion plump and glowing #### Cons - Very expensive ### Shop More Sulwhasoo Sulwhasoo Concentrated Ginseng Rejuvenating Serum Packed with concentrated ginseng",
+      "sourceUrl": "https://www.whowhatwear.com/beauty/skin/best-sulwashoo-products"
+    },
+    {
+      "id": "R5",
+      "kind": "review",
+      "url": "https://www.lemon8-app.com/anonymised/r5",
+      "domain": "lemon8-app.com",
+      "title": "the serums i finished to the last drop —worth it?",
+      "text": "Rating: 9.5/10 ! Sulwhasoo focuses on hydration and balance rather than direct exfoliation, The Sulwhasoo serum has been my go-to for hydration",
+      "sourceUrl": "https://www.lemon8-app.com/anonymised/r5"
+    },
+    {
+      "id": "R7",
+      "kind": "review",
+      "url": "https://www.adorebeauty.com.au/beautyiq/skincare/sulwhasoo-serum-review",
+      "domain": "adorebeauty.com.au",
+      "title": "The Serum I Used 3 Months Before My Wedding for Glowy, Hydrated ...",
+      "text": "My review of the Sulwhasoo First Care Activating Serum and how it leaves my skin looking smooth by morning, with makeup sitting perfectly",
+      "sourceUrl": "https://www.adorebeauty.com.au/beautyiq/skincare/sulwhasoo-serum-review"
+    }
+  ],
+  "labels": [
+    {
+      "id": "D2",
+      "relevant": true,
+      "voice": "customer",
+      "sentiment": "positive"
+    },
+    {
+      "id": "D4",
+      "relevant": true,
+      "voice": "customer",
+      "sentiment": "mixed"
+    },
+    {
+      "id": "R1",
+      "relevant": true,
+      "voice": "publication",
+      "sentiment": "positive"
+    },
+    {
+      "id": "R3",
+      "relevant": true,
+      "voice": "publication",
+      "sentiment": "negative"
+    },
+    {
+      "id": "R4",
+      "relevant": true,
+      "voice": "publication",
+      "sentiment": "positive"
+    },
+    {
+      "id": "R5",
+      "relevant": true,
+      "voice": "publication",
+      "sentiment": "positive"
+    },
+    {
+      "id": "R7",
+      "relevant": true,
+      "voice": "publication",
+      "sentiment": "positive"
+    }
+  ],
+  "storedThemes": {
+    "praise": [
+      {
+        "label": "Skin hydration and glow",
+        "summary": "Customers and reviewers report that the products provide deep moisture, hydration, and leave the skin with a healthy glow.",
+        "evidence_ids": [
+          "D2",
+          "D4",
+          "R1",
+          "R4",
+          "R5",
+          "R7"
+        ],
+        "quote_evidence_id": "R4",
+        "quote_text": "Leaves your complexion plump and glowing",
+        "scope": "brand_overall",
+        "product": ""
+      }
+    ],
+    "complaint": [
+      {
+        "label": "Tacky or sticky texture",
+        "summary": "Some users report that certain products feel sticky or tacky on the skin after application.",
+        "evidence_ids": [
+          "D4",
+          "R1",
+          "R3"
+        ],
+        "quote_evidence_id": "D4",
+        "quote_text": "DOES NOT go on smooth. It is tacky as",
+        "scope": "brand_overall",
+        "product": ""
+      }
+    ]
+  },
+  "positioning": {
+    "evidenceIds": [
+      "S7",
+      "D4",
+      "R1",
+      "R3"
+    ],
+    "siteStatement": {
+      "statement": "Experience time-tested luxury icons for radiant skin.",
+      "pageId": "S7"
+    }
+  },
+  "claim": {
+    "id": "k1",
+    "text": "Products are sold globally in high-end department stores and specialty beauty retailers.",
+    "type": "availability",
+    "storedNote": "A source was cited, but the quoted words do not state the brand's price level, so this stays unverified."
+  }
+}

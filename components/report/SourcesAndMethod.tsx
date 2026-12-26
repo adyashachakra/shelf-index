@@ -1,4 +1,6 @@
 import type { EvidenceItem, EvidenceKind, MatchedContext, Report } from '@/lib/types';
+import { VARIANCE_DISCLOSURE } from '@/lib/report/disclosures';
+import { marketLine, nOf } from '@/lib/report/pages';
 import { formatDateTime, Section, SourceLink } from './parts';
 
 const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
@@ -8,6 +10,7 @@ const KIND_HEADINGS: { kind: EvidenceKind; title: string }[] = [
   { kind: 'youtube_comment', title: 'YouTube comments' },
   { kind: 'site_page', title: "The brand's own pages" },
   { kind: 'claim_source', title: 'Sources used to check statements' },
+  { kind: 'list_source', title: '"Best of" list pages' },
 ];
 
 const CONTEXT_RULE_TEXT: Record<MatchedContext['rule'], string> = {
@@ -89,7 +92,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
     <Section
       id="method"
       title="Sources and methodology"
-      intro="Scores are single-audit estimates based on a sample of public information. The same audit run again can give different scores, because the sources retrieved and the AI's interpretation of them can change. Everything below is what this particular audit actually did."
+      intro={`${VARIANCE_DISCLOSURE} Everything below is what this particular audit actually did.`}
     >
       <dl className="ui grid max-w-3xl grid-cols-1 gap-x-8 gap-y-2 text-[0.95rem] sm:grid-cols-2">
         <div>
@@ -110,6 +113,12 @@ export function SourcesAndMethod({ report }: { report: Report }) {
             {m.questions.excluded} outside the brand&apos;s range, {m.questions.counted} counted
           </dd>
         </div>
+        {report.questionPlan?.market ? (
+          <div>
+            <dt className="font-semibold">Market</dt>
+            <dd>{marketLine(report)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="font-semibold">Question set version</dt>
           <dd>{m.questionBankVersion}</dd>
@@ -119,7 +128,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
           <dd>
             {m.youtube.status === 'unavailable' || m.youtube.status === 'skipped'
               ? `Not available${m.youtube.note ? `: ${m.youtube.note}` : ''}`
-              : `${m.youtube.videos} videos and ${m.youtube.comments} comments read${m.youtube.note ? `. ${m.youtube.note}` : ''}`}
+              : `${nOf(m.youtube.videos, 'video')} and ${nOf(m.youtube.comments, 'comment')} read${m.youtube.note ? `. ${m.youtube.note}` : ''}`}
           </dd>
         </div>
         <div>
@@ -144,7 +153,7 @@ export function SourcesAndMethod({ report }: { report: Report }) {
       </p>
 
       {m.unavailable.length > 0 ? (
-        <div className="mt-8 max-w-3xl bg-surface p-4">
+        <div id="missing" tabIndex={-1} className="mt-8 max-w-3xl scroll-mt-6 bg-surface p-4">
           <h3 className="text-lg font-semibold">What was missing from this audit</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[0.98rem]">
             {m.unavailable.map((entry) => (
@@ -212,16 +221,17 @@ export function SourcesAndMethod({ report }: { report: Report }) {
           the brand, take a side and were not written by the brand are counted as opinions: customers at full weight,
           creators, publications and unclear voices at half. The score is 100 times (positive plus half of mixed)
           divided by all counted opinions, using the weighted counts. Fewer than 8 counted opinions or fewer than 3
-          unique sources gives no score. A theme of praise or complaint is listed when two or more items show it, and
-          the report states how many sources the analysis cited for it. That number is a count of this sample. It is
+          different threads, pages or videos gives no score. A theme of praise or complaint is listed when it rests on two or more
+          independent sources (a separate author or site; a video and its comments, or a thread and its replies, are
+          one source), and the report states it as &ldquo;X excerpts from Y independent sources&rdquo;. That number is a count of this sample. It is
           not a measure of how common the experience is among all customers.
         </p>
         <p>
           <span className="font-semibold">Content gap severity. </span>
           The checklist is the category questions that fit the brand&apos;s range plus customer concerns raised in the evidence. Each
           is labeled clear, partial or none against the brand&apos;s own pages, and a clear or partial label must quote a
-          page that was retrieved. The score is 100 times (none plus half of partial) divided by the checklist size, so
-          higher is worse. An unidentified site, fewer than 3 readable pages or fewer than 4 checklist items gives no
+          page that was retrieved. The score is 100 times (none plus half of partial) divided by the checklist size:
+          higher = worse. An unidentified site, fewer than 3 readable pages or fewer than 4 checklist items gives no
           score.
         </p>
         <p>

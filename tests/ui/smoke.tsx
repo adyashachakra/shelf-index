@@ -8,7 +8,10 @@ import PrivacyPage from '@/app/privacy/page';
 import NotFound from '@/app/not-found';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { EvidenceRefs } from '@/components/report/parts';
 import { ReportView } from '@/components/report/ReportView';
+import { AuditCounterView, type LimitsResponse } from '@/components/site/AuditCounter';
+import { ReportDocument } from '@/components/report/ReportDocument';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import type { Report, SetAsideEvidence } from '@/lib/types';
 
@@ -23,7 +26,7 @@ function page(name: string, body: ReactElement): string {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="stylesheet" href="app.css" />
         {/* In the real site next/font sets these variables. Here the fonts fall back to system ones. */}
-        <style>{':root{--font-archivo:"Archivo";--font-source-serif:"Source Serif 4"}'}</style>
+        <style>{':root{--font-inter-tight:"Inter Tight"}'}</style>
       </head>
       <body className="min-h-screen antialiased">
         <SiteHeader />
@@ -160,19 +163,98 @@ const withNewRules: Report = {
   fixes: [{ ...EXAMPLE_REPORT.fixes[0], evidenceBase: '1 customer or reviewer source (2 excerpts in total)' }],
 };
 
+// V1.2 M3 (format 11). D3: the audit notice in each of its forms; D1: an exclusion quoting the brand's statement and
+// a counted question whose "out of range" verdict was not used.
+const current: Report = { ...EXAMPLE_REPORT, illustrative: false, version: 11 };
+const noticeIncomplete: Report = {
+  ...current,
+  methodology: { ...current.methodology, unavailable: ['Gemini limit reached.', 'YouTube was skipped because no YouTube API key is configured.'] },
+  auditNotice: {
+    depth: 'reduced',
+    items: [
+      { code: 'gemini_ceiling', group: 'incomplete', text: 'The audit reached its limit of Gemini requests, so some steps did not run.' },
+      { code: 'youtube_skipped_no_key', group: 'optional_skipped', text: 'YouTube was skipped because no YouTube API key is configured.' },
+      { code: 'questions_fallback', group: 'informational', text: 'Gemini could not write questions for this category, so a standard set of questions was used.' },
+    ],
+  },
+};
+const noticeDepthOnly: Report = { ...current, methodology: { ...current.methodology, unavailable: [] }, auditNotice: { depth: 'minimal', items: [] } };
+const noticeNone: Report = { ...current, methodology: { ...current.methodology, unavailable: [] } };
+const explicitExclusion: Report = {
+  ...current,
+  visibility: {
+    ...current.visibility,
+    detail: {
+      ...current.visibility.detail,
+      rangeVerdictsNotUsed: 1,
+      rows: current.visibility.detail.rows.map((row, i) => (i === 1 && row.state === 'counted' ? { ...row, rangeVerdictNotUsed: true as const } : row)),
+    },
+  },
+};
+// A report with long texts and many items: every one of the 12 pages must still fit its sheet (checked in a browser by
+// tests/ui/pages-fit.py when that is run; here the render itself must not throw).
+const long = (t: string) => `${t} ${'with a much longer explanation that keeps going to test how the page copes with real model output '.repeat(3)}`;
+const stress: Report = {
+  ...current,
+  contentGap: { ...current.contentGap, detail: { ...current.contentGap.detail, checklist: [...current.contentGap.detail.checklist, ...current.contentGap.detail.checklist.map((c) => ({ ...c, id: `${c.id}x`, text: long(c.text) }))] } },
+  fixes: [...current.fixes, ...current.fixes].map((f, i) => ({ ...f, action: long(f.action), why: long(f.why), expectedImpact: long(f.expectedImpact), priority: (i % 5) + 1 })),
+  disconnect: { ...current.disconnect, disagreements: [...current.disconnect.disagreements, ...current.disconnect.disagreements].map((d) => ({ ...d, title: long(d.title).slice(0, 140), implication: long(d.implication) })) },
+  perception: { ...current.perception, concerns: [...current.perception.concerns, ...current.perception.concerns.map((c) => ({ ...c, id: `${c.id}x`, label: long(c.label) }))] },
+};
+
 const checks: [string, string, string[]][] = [
-  ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra']],
-  ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy']],
-  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not show that the brand has changed']],
-  ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not addressed', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
+  ['home', page('home', <HomePage />), ['Review audit', 'Brand name', 'Choose a category', 'Example report', 'Built by Adyasha Chakra', '</b>Mixed</span>']],
+  ['privacy', page('privacy', <PrivacyPage />), ['human reviewers', 'Hobby plan', 'YouTube Terms of Service', 'Google Privacy Policy', 'My audits', 'local storage', 'not in a cookie']],
+  ['example', page('example', <ReportView report={EXAMPLE_REPORT} />), ['Illustrative example', '<span>Medium confidence</span>', 'Gemini API recommendation visibility', 'Between the lines', 'Prioritised fix list', 'Sources and methodology', 'Insufficient data', 'Single-audit estimate', 'Based on', 'Products identified in the pages read', 'not a verified inventory', 'about the mineral sunscreen', 'does not on its own show that the brand has changed', 'Market assumed: US English. Gemini is asked without a location, so it answers for its default market.']],
+  ['legacy', page('legacy', <ReportView report={legacy} />), ['Product lines found on the brand', 'Single-audit estimate', 'Touched on', 'Not found in the pages read', 'saved before the latest changes', 'saved before audits checked whether the brand is recognised']],
   ...fixtureChecks(),
-  ['newrules', page('newrules', <ReportView report={withNewRules} />), ['suits a range of types', 'is not availability information', 'counts as touched on, not as a clear answer', 'It is shown as the brand', 'A named expert or organisation is quoted', 'Touched on \u2014 brand claim', 'does not independently establish that it is the best or a suitable choice', 'The pages read here are the brand', '1 customer or reviewer source (2 excerpts in total)']],
+  ['newrules', page('newrules', <ReportView report={withNewRules} />), ['suits a range of types', 'is not availability information', 'counts as touched on, not as a clear answer', 'It is shown as the brand', 'A named expert or organisation is quoted', 'Touched on \u2014 brand claim', 'does not independently establish that it is the best or a suitable choice', 'The pages read here are the brand', '3 independent sources (customers or reviewers), 1 page of the brand']],
   ['setaside', page('setaside', <ReportView report={withSetAside} />), ['Price position: not established.', 'Found but not counted as independent evidence', 'a press release or company announcement', 'galderma.com']],
   ['context', page('context', <ReportView report={withContext} />), ['Found but not counted', 'Text that triggered this', '>COS IQ</mark>', 'a short capitalised word after the name', 'We also tried a ', 'Plain entry without context']],
   ['hostile-context', page('hostile-context', <ReportView report={hostile} />), ['Text that triggered this', '&lt;b&gt;bold&lt;/b&gt;', '&lt;script&gt;', '>COS IQ</mark>']],
   ['empty', page('empty', <ReportView report={empty} />), ['Insufficient data', 'Could not be assessed', 'Overall confidence: Not stated']],
   ['notfound', page('notfound', <NotFound />), ['not found']],
+  // V1.2 M2 (E3): evidence links name a video by its title and channel; a comment keeps its own label.
+  ['evidence-labels', page('evidence-labels', <EvidenceRefs ids={['V1', 'C1', 'R1']} report={EXAMPLE_REPORT} />), ['YouTube video: &quot;Northmere Skin: honest review after 30 days&quot; (Illustrative Creator)', 'YouTube comment', 'skinjournal.example']],
+  // V1.2 M3
+  ['notice-incomplete', page('notice-incomplete', <ReportView report={noticeIncomplete} />), ['data-testid="audit-notice"', 'This audit is incomplete', 'Research steps that failed or returned nothing usable:', 'The audit reached its limit of Gemini requests', 'Reduced research depth (reduced)', 'This is a planned limit, not a failure', 'Competitor sentiment was skipped.', 'Optional sources skipped (not a failure):', 'For information:', 'a standard set of questions was used', 'href="#missing"', 'id="missing"', 'See what was missing from this audit']],
+  ['notice-depth', page('notice-depth', <ReportView report={noticeDepthOnly} />), ['About this audit&#x27;s coverage', 'Reduced research depth (minimal)', 'Only one search of the brand&#x27;s own site was made']],
+  ['notice-none', page('notice-none', <ReportView report={noticeNone} />), ['Single-audit estimate']],
+  ['explicit-exclusion', page('explicit-exclusion', <ReportView report={explicitExclusion} />), ['northmere-skin.example states: &quot;We do not make anti-aging treatments.&quot;', 'explicitly states that the brand does not offer that kind of product', 'Gemini judged this question outside the brand&#x27;s range, but the brand&#x27;s site does not state this', 'For 1 more, Gemini judged the question outside the brand&#x27;s range']],
+  ['variance', page('variance', <ReportView report={current} />), ['so the evidence behind a score can differ from one run to the next', 'A difference between two audits, even a large one, does not on its own show that the brand has changed.', 'Everything below is what this particular audit actually did.', 'Not found in the pages read', 'were not found in the']],
+  ['report-pages', page('report-pages', <ReportDocument report={EXAMPLE_REPORT} backHref="/example" auto={false} />), ['Executive summary', 'Where the brand stands today', 'The buying situations, and who owns them', 'Evidence appendix', '/ 12', 'Designed and directed by Adyasha Chakra']],
+  ['report-pages-empty', page('report-pages-empty', <ReportDocument report={empty} backHref="/" auto={false} />), ['Evidence appendix', 'Executive summary']],
+  ['report-pages-stress', page('report-pages-stress', <ReportDocument report={stress} backHref="/" auto={false} />), ['Evidence appendix', 'Recommendations in full']],
+  // Getting a report back without an account: a copy link on the report and the full link in the PDF footer.
+  ['copy-link', page('copy-link', <ReportView report={current} pdfHref="/report/abc/pdf?print=1" linkPath="/report/abc" />), ['Copy link', 'Save this link to reopen your report until ']],
+  ['pdf-link', page('pdf-link', <ReportDocument report={current} backHref="/report/abc" auto={false} reportUrl="https://shelf.example/report/abc" />), ['Report kept until ', ' at https://shelf.example/report/abc', 'at https://shelf.example/report/abc.</p>']],
 ];
+// The daily audit counter above the audit form, in each state, from /api/limits answers.
+{
+  const base: LimitsResponse = { available: true, siteLimit: 2, siteLeft: 1, visitorLimit: 1, visitorUsed: 0, blocked: null, resetAt: '2026-12-17T08:00:00.000Z', resetPhrase: 'after midnight Pacific time', message: null };
+  const at = new Date('2026-12-17T03:21:00.000Z');
+  const html = (l: LimitsResponse) => renderToStaticMarkup(<AuditCounterView limits={l} now={at} />);
+  const expect: [string, string, string[]][] = [
+    ['counter-open', html(base), ['Open today', '>1 of 2 audits left today<', 'You have not used your free audit yet.', 'resets after midnight Pacific time (', 'your time, in 4 h 39 min)']],
+    ['counter-used', html({ ...base, visitorUsed: 1, blocked: 'visitor' }), ['Used today', 'You have used your audit for today', 'Each visitor gets one free audit a day.', 'href="/history"']],
+    ['counter-none', html({ ...base, siteLeft: 0, blocked: 'daily' }), ['None left today', 'free audits are all used', 'Sorry about the wait.', 'only 2 audits can run each day', 'Read the sample report', 'Open My audits']],
+    ['counter-gemini', html({ ...base, blocked: 'gemini', message: 'Gemini quota message' }), ['None left today', 'Gemini quota message', 'Read the sample report']],
+  ];
+  for (const [name, out, needles] of expect) for (const n of needles) if (!out.includes(n)) { console.error(`MISSING in ${name}: ${n}`); process.exitCode = 1; }
+  if (html({ available: false }) !== '' || html({ ...base, resetAt: undefined }) !== '') {
+    console.error('The counter must show nothing when the limits are not known');
+    process.exitCode = 1;
+  }
+}
+// The illustrative example never offers a link to a report that does not exist.
+{
+  const exampleView = renderToStaticMarkup(<ReportView report={EXAMPLE_REPORT} linkPath="/report/abc" />);
+  const examplePdf = renderToStaticMarkup(<ReportDocument report={EXAMPLE_REPORT} backHref="/example" auto={false} reportUrl="https://shelf.example/report/abc" />);
+  if (exampleView.includes('Copy link') || examplePdf.includes('shelf.example')) {
+    console.error('The illustrative example must not show a report link');
+    process.exitCode = 1;
+  }
+}
 
 // Optional: a report produced by the engine in tests/pipeline.test.ts (run with SI_DUMP_REPORT set),
 // so the pages are also rendered from real engine output and not only from the hand-written example.
@@ -227,6 +309,40 @@ for (const version of [7, 8, 9]) {
   }
 }
 
+// V1.2 M3: format 10 (real engine output from before M3) renders with the D2 wording, the earlier exclusion rule text
+// and only the generic note for older formats; and what must NOT appear on the M3 pages.
+{
+  const saved = JSON.parse(readFileSync(new URL('../fixtures/report-format-10.json', import.meta.url), 'utf8')) as Report;
+  const html = page('format10', <ReportView report={saved} />);
+  checks.push(['format10', html, [saved.brand, 'Single-audit estimate', 'Not found in the pages read', 'Notes on this audit', 'This report lists information that was missing from the audit.', 'href="#missing"', 'the brand&#x27;s own pages show it does not sell that kind of product']]);
+  for (const absent of ['This audit is incomplete', 'data-testid="audit-notice"', 'saved before audits checked whether the brand is recognised', 'saved before the latest changes', 'explicitly states that the brand does not offer']) {
+    if (html.includes(absent)) {
+      console.error(`FABRICATED in format10: ${absent}`);
+      process.exitCode = 1;
+    }
+  }
+}
+const pageHtml = (name: string) => checks.find(([n]) => n === name)?.[1] ?? '';
+const mustNotContain: [string, string[]][] = [
+  ['notice-depth', ['This audit is incomplete', 'failed or returned nothing usable', 'href="#missing"']],
+  ['notice-none', ['data-testid="audit-notice"', 'Notes on this audit', 'Reduced research depth']],
+  ['example', ['data-testid="audit-notice"', 'Notes on this audit', 'The site lists no anti-aging products', 'a few points']],
+  ['variance', ['a few points', 'Not addressed']],
+  ['legacy', ['Not addressed']],
+  // Pre-release fixes (16 Dec): the landing card labels mixed opinions as Mixed, never Neutral;
+  // the confidence tag's words are read directly, with no aria-label on a plain span.
+  ['home', ['</b>Neutral</span>', 'c-neu']],
+  ['example', ['class="si-conf" aria-label', 'aria-label="High confidence"', 'aria-label="Medium confidence"', 'aria-label="Low confidence"']],
+];
+for (const [name, absents] of mustNotContain) {
+  for (const absent of absents) {
+    if (pageHtml(name).includes(absent)) {
+      console.error(`UNEXPECTED in ${name}: ${absent}`);
+      process.exitCode = 1;
+    }
+  }
+}
+
 let failed = false;
 for (const [name, html, needles] of checks) {
   for (const needle of needles) {
@@ -254,4 +370,5 @@ if (EXAMPLE_REPORT.illustrative && /href="https:\/\/[a-z.-]*example/.test(checks
   failed = true;
   console.error('The illustrative example must not contain outbound source links');
 }
-process.exit(failed ? 1 : 0);
+// Checks above that report through process.exitCode count too, so no failure is lost on exit.
+process.exit(failed || process.exitCode === 1 ? 1 : 0);

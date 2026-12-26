@@ -19,6 +19,10 @@ export interface AuditInput {
   cacheKey: string;
 }
 
+/** Shown when a brand name has no Latin letters or digits to match on. */
+export const NON_LATIN_BRAND_MESSAGE =
+  'Enter the brand name using Latin letters (A–Z), as it appears on the brand\'s international website or packaging. For example, enter Sulwhasoo rather than 설화수.';
+
 export type InputResult = { ok: true; value: AuditInput } | { ok: false; message: string };
 
 const BRAND_PATTERN = /^[\p{L}\p{N} .&'’+\-!]+$/u;
@@ -47,18 +51,37 @@ export function validateAuditInput(body: unknown): InputResult {
   if (!BRAND_PATTERN.test(brand) || !/[\p{L}\p{N}]/u.test(brand)) {
     return { ok: false, message: "Brand names can use letters, numbers, spaces and . & ' + - ! only." };
   }
-  if (brandKey(brand) === '') return { ok: false, message: 'Enter a brand name.' };
+  // Letters outside the Latin alphabet (설화수, 资生堂, Ла Рош) leave nothing to match on, so the audit cannot run.
+  // The rule is unchanged; only the message now says what to type instead (V1.2 M2, E6).
+  if (brandKey(brand) === '') return { ok: false, message: NON_LATIN_BRAND_MESSAGE };
 
   const category = getCategory(tidy(record.category));
   if (!category) return { ok: false, message: 'Choose a category.' };
 
-  if (category.id !== 'other') {
+  if (category.coverage === 'written') {
+    // A listed category without a curated question set runs through the typed-in category path:
+    // Gemini writes its questions once and they are cached under the category label (stages/questions.ts).
     return {
       ok: true,
       value: {
         brand,
         brandCasing,
-        categoryId: category.id,
+        categoryId: 'other',
+        categoryLabel: category.label,
+        categoryNoun: category.noun,
+        categoryPlural: category.plural,
+        cacheKey: `other:${brandKey(category.label)}:${brandKey(brand)}`,
+      },
+    };
+  }
+
+  if (category.coverage === 'fixed') {
+    return {
+      ok: true,
+      value: {
+        brand,
+        brandCasing,
+        categoryId: category.engine,
         categoryLabel: category.label,
         categoryNoun: category.noun,
         categoryPlural: category.plural,

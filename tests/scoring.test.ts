@@ -127,8 +127,14 @@ test('perception: weighted formula, raw counts kept separately', () => {
   assert.equal(metric.status, 'scored');
   if (metric.status === 'scored') {
     assert.equal(metric.score, Math.round((100 * (5 + 0.75)) / 9)); // 64
-    assert.equal(metric.confidence, 'medium'); // 12 items, 3 domains
+    // 12 items, but from 3 independent sources (one per site): since format 12, medium needs 4+ independent sources.
+    assert.equal(metric.confidence, 'low');
   }
+  const fourSites = items.slice(0, 12).map((item, i) => ({ ...item, domain: `s${i % 4}.com`, url: `https://s${i % 4}.com/p${i}`, sourceUrl: `https://s${i % 4}.com/p${i}` }));
+  const four = scorePerception(fourSites, labels.slice(0, 12));
+  // Since 25 Dec 2026, fewer than 20 counted opinions is a small sample with low confidence (Adyasha Chakra).
+  assert.equal(four.metric.status === 'scored' ? four.metric.confidence : '', 'low', '12 items from 4 independent sources is a small sample: low');
+  assert.match(four.metric.status === 'scored' ? four.metric.confidenceReason : '', /small sample, fewer than 20/);
   assert.equal(detail.voiceScores.customer, sentimentScore({ positive: 4, mixed: 1, negative: 1 }));
   assert.equal(detail.voiceScores.creator, null, 'fewer than 5 creator items: not scored on its own');
   assert.deepEqual(detail.sourceTypes, ['customer', 'creator', 'publication']);
@@ -148,8 +154,19 @@ test('perception: high confidence needs size AND diversity', () => {
   const items = Array.from({ length: 30 }, (_, i) => evidence(`E${i}`, 'review', 'only-one.com', `https://only-one.com/${i}`));
   const single = scorePerception(items, items.map((e) => label(e.id, 'customer', 'positive')));
   assert.equal(single.metric.status === 'scored' ? single.metric.confidence : '', 'low', '30 items from one domain is not high confidence');
+  // Since format 12: 30 reviews on 5 sites with two voices is not high (fewer than 8 independent sources, no discussions).
   const spread = Array.from({ length: 30 }, (_, i) => evidence(`E${i}`, 'review', `d${i % 5}.com`, `https://d${i % 5}.com/${i}`));
-  const diverse = scorePerception(spread, spread.map((e, i) => label(e.id, i % 2 ? 'customer' : 'publication', 'positive')));
+  const fiveSites = scorePerception(spread, spread.map((e, i) => label(e.id, i % 2 ? 'customer' : 'publication', 'positive')));
+  assert.equal(fiveSites.metric.status === 'scored' ? fiveSites.metric.confidence : '', 'medium');
+  assert.ok(fiveSites.metric.status === 'scored' && fiveSites.metric.confidenceReason.includes('Not high: fewer than 8 independent sources.'));
+  // 10 sites, but no customer discussions: still not high.
+  const tenSites = Array.from({ length: 30 }, (_, i) => evidence(`E${i}`, 'review', `d${i % 10}.com`, `https://d${i % 10}.com/${i}`));
+  const noThreads = scorePerception(tenSites, tenSites.map((e, i) => label(e.id, i % 2 ? 'customer' : 'publication', 'positive')));
+  assert.equal(noThreads.metric.status === 'scored' ? noThreads.metric.confidence : '', 'medium');
+  assert.ok(noThreads.metric.status === 'scored' && noThreads.metric.confidenceReason.includes('no customer discussions'));
+  // 8+ independent sources, two voices, and customer discussions among them: high.
+  const mixedKinds = tenSites.map((e, i) => (i < 6 ? evidence(e.id, 'discussion', 'reddit.com', `https://www.reddit.com/r/x/comments/t${i}/`) : e));
+  const diverse = scorePerception(mixedKinds, mixedKinds.map((e, i) => label(e.id, i % 2 ? 'customer' : 'publication', 'positive')));
   assert.equal(diverse.metric.status === 'scored' ? diverse.metric.confidence : '', 'high');
 });
 
@@ -161,7 +178,16 @@ test('content gap: formula and insufficient-data states', () => {
   const checklist = [check('a', 'none'), check('b', 'none'), check('c', 'partial'), check('d', 'clear')];
   const scored = scoreContentGap({ domain: 'x.com', pagesRead: 9, sections: ['home', 'blog', 'products'], analysisAvailable: true, checklist });
   assert.equal(scored.status === 'scored' ? scored.score : -1, Math.round((100 * 2.5) / 4)); // 63
-  assert.equal(scored.status === 'scored' ? scored.confidence : '', 'high');
+  // Since format 12, 9 pages across 3 sections is medium: high needs 12+ pages, 4+ sections and a help or FAQ page.
+  assert.equal(scored.status === 'scored' ? scored.confidence : '', 'medium');
+  const confidenceOf = (input: Partial<Parameters<typeof scoreContentGap>[0]>) => {
+    const m = scoreContentGap({ domain: 'x.com', pagesRead: 12, sections: ['home', 'blog', 'products', 'pages'], analysisAvailable: true, checklist, helpPageRead: true, ...input });
+    return m.status === 'scored' ? m.confidence : '';
+  };
+  assert.equal(confidenceOf({}), 'high');
+  assert.equal(confidenceOf({ helpPageRead: false }), 'medium', 'no help, FAQ or support page: not high');
+  assert.equal(confidenceOf({ pagesRead: 11 }), 'medium', 'fewer than 12 pages: not high');
+  assert.equal(confidenceOf({ sections: ['us', 'en-gb', 'products', 'pages'] }), 'medium', 'country segments are not sections');
   assert.equal(scoreContentGap({ domain: 'x.com', pagesRead: 9, sections: ['products'], analysisAvailable: true, checklist }).status === 'scored', true);
   assert.equal(scoreContentGap({ domain: null, pagesRead: 0, sections: [], analysisAvailable: false, checklist: [] }).status, 'insufficient');
   assert.equal(scoreContentGap({ domain: 'x.com', pagesRead: 2, sections: ['home'], analysisAvailable: true, checklist }).status, 'insufficient');
@@ -240,4 +266,15 @@ test('the example report agrees with the formulas it illustrates', () => {
   assert.equal(sentimentScore(r.perception.detail.weighted), r.perception.metric.status === 'scored' ? r.perception.metric.score : -1);
   const gap = scoreContentGap({ domain: 'x', pagesRead: 9, sections: ['a', 'b', 'c'], analysisAvailable: true, checklist: r.contentGap.detail.checklist });
   assert.equal(gap.status === 'scored' ? gap.score : -1, r.contentGap.metric.status === 'scored' ? r.contentGap.metric.score : -2);
+});
+
+// Aesop acceptance audit (25 Dec 2026): a video rejecting products is never counted as praise; its comments are
+// judged by their own words.
+test('an item whose own words reject the products is counted as mixed, not positive', async () => {
+  const { rejectsProducts } = await import('../lib/scoring/perception');
+  const video = { id: 'V2', kind: 'youtube_video', url: 'https://www.youtube.com/watch?v=x', domain: 'youtube.com', title: "Aesop Haul | 4 Skincare Products I Won't Buy", text: 'These are the 4 products I will not buy.' } as never;
+  const comment = { id: 'C3', kind: 'youtube_comment', url: 'https://www.youtube.com/watch?v=x&lc=1', domain: 'youtube.com', title: "Comment on \"4 Skincare Products I Won't Buy\"", text: 'I personally adore these products.' } as never;
+  assert.equal(rejectsProducts(video), true);
+  assert.equal(rejectsProducts(comment), false, 'the video title does not decide what a comment says');
+  assert.equal(rejectsProducts({ ...(video as object), title: 'Is it worth it? What would I buy again?', text: 'My haul.' } as never), false);
 });
