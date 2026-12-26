@@ -480,7 +480,7 @@ export function competitiveHeadline(report: Report): string {
     : named === 'middle-level' ? 'in the middle for Gemini mentions'
     : `${ordinalWord(named as number).toLowerCase()} most named by Gemini`;
   // Named only in brand-specific questions: the visibility ranking says so, since those questions were built around it.
-  const qualifier = namedOnlyInBrandSpecific(report) && (named === 'top' || named === 'top-level') ? ' (all in brand-specific questions)' : '';
+  const qualifier = namedOnlyInBrandSpecific(report) && (named === 'top' || named === 'top-level') ? ' (niche only)' : '';
   return `${likedText}, ${namedText}${qualifier}, of ${n} brands placed`;
 }
 

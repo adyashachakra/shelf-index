@@ -372,7 +372,7 @@ project records made at the time. Options are listed only where they were docume
     Aesop in none of the generic questions; every mention came from the brand-specific questions, which are built from
     Aesop's own profile. When that happens the verdict now says "Gemini only names it in its niche" (Adyasha Chakra, 25 Dec 2026; first drafted as "Gemini names it only for questions about its
     specialties"; the same words follow "Few people talk about it, and" and "People have doubts, and"), page 4 says the mentions are all in the brand-specific questions, page 3 says "all in
-    brand-specific questions, none in the generic ones", and page 9 adds "(all in brand-specific questions)" when it
+    brand-specific questions, none in the generic ones", and page 9 adds "(niche only)" when it
     ranks the brand first for visibility. The verdict words are hers; the page 3, 4 and 9 qualifiers await her review in the PR.
   - Page 5 labelled three brand-specific rows "Discovery" (their shopping moment). Brand-specific rows now show the
     question itself; page 9's "Owns" counts them ("5 brand-specific questions"); page 3 names a situation only when
@@ -402,8 +402,17 @@ project records made at the time. Options are listed only where they were docume
      off a bubble. Page 8: the same buyer question asked twice is one row, with the customers' wording and the weaker
      site reading.
   7. From 25 Dec 2026, commits and pull requests carry no AI attribution lines; the website's credit line is unchanged.
-- **Still to check (Claude):** whether the critical video ("4 Skincare Products I Won't Buy") was counted as positive,
-  once the stored report JSON is available.
+- **The critical video (checked 25 Dec 2026 from the stored report, DOCUMENTED):** the report keeps the counts (17
+  positive, 0 mixed, 0 negative; 2 of 4 videos counted) but not each item's label, so whether "4 Skincare Products I
+  Won't Buy" was one of the two counted videos cannot be read back. If it was, it was counted as positive, because no
+  counted opinion was mixed or negative. For new audits, an item labelled positive whose own title or text rejects
+  products ("won't buy", "not worth it", "overrated" and similar) is now counted as mixed; a comment is judged by its
+  own words, never by the title of the video it sits under (Claude, PROPOSED).
+- **Also seen on the re-render (Claude):** three of the audit's five brand-specific questions led to Aesop (packaging,
+  "Australian", herbal ingredients); the new check rejects all three. The home page scrolled 5 px sideways on a
+  390 px phone because of the tilted card stack; the overflow is now clipped (no visual change).
+- **Re-rendered report:** saved to her Downloads as "Shelf Index - Aesop - 2026-12-25 (re-rendered).pdf" (A4, 17
+  sheets, with a text layer).
 
 ---
 

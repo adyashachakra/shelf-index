@@ -484,3 +484,18 @@ test('a brand-specific question never leads to the brand', () => {
     }
   }
 });
+
+// The Aesop acceptance audit's own brand-specific questions (25 Dec 2026, report 052e770a): three of the five led to
+// the brand and are rejected now.
+test('the acceptance audit leading questions are rejected', () => {
+  const p: BrandProfile = {
+    ...AESOP.profile,
+    knownFor: ['Botanical skincare', 'Amber glass packaging', 'Signature store designs', 'Earthy aromas'],
+    strengths: ['Distinctive sensory branding', 'High-quality botanical ingredients', 'Architecturally unique retail spaces', 'Strong gift appeal'],
+    homeMarket: 'Australia',
+  };
+  assert.equal(leadingProblem('What are some luxury botanical hand washes with great packaging?', p), "uses the brand's packaging");
+  assert.equal(leadingProblem('Are luxury skincare products from Australian botanical brands worth the high price?', p), "uses the brand's home country");
+  assert.equal(leadingProblem('Which luxury facial cleansers use earthy herbal ingredients?', p), "uses the brand's signature ingredient");
+  assert.equal(leadingProblem('What are the best luxury hand washes?', p), null);
+});

@@ -399,13 +399,14 @@ for (const [name, report] of REPORTS) {
     for (const d of report.disconnect.disagreements ?? []) if (d) assert.match(p10, /a hypothesis to test/, 'page 10 disagreement is a hypothesis');
     if (report.visibilityDiagnosis) assert.match(prose(p10), /Why Gemini may not name it \(hypothesis\)/);
     const p9 = prose(pageHtml(html, 9));
-    // A placed rival's reason is on page 9; a rival not placed on the map has its reason in the appendix (25 Dec 2026).
+    // Page 9 says direct or indirect; why each rival was compared is in the appendix (25 Dec 2026, to keep page 9 on
+    // its sheet).
     const apx = prose(html.slice(html.indexOf('Evidence appendix')));
-    const unplaced = new Set(perceptualMap(report).unplaced.map((u) => u.name.toLowerCase()));
-    for (const r of report.competitors.rows.filter((x) => x.reason)) {
-      const where = unplaced.has(r.name.toLowerCase()) ? apx : p9;
+    for (const r of report.competitors.rows.filter((x) => x.reason && !x.isAuditedBrand)) {
+      if (r.relation) assert.ok(p9.includes(r.relation === 'direct' ? 'Direct rival' : 'Indirect rival'), `page 9 says how ${r.name} is a rival`);
+      const where = r.relation ? apx : p9;
       const reason = rivalReason(r.reason);
-      assert.ok((where.includes(r.name) || where.includes(r.name.replace(/&/g, '&amp;'))) && (where.includes(reason) || where.includes(reason.replace(/'/g, '&#x27;'))), `${unplaced.has(r.name.toLowerCase()) ? 'the appendix' : 'page 9'} shows why ${r.name} was chosen`);
+      assert.ok((where.includes(r.name) || where.includes(r.name.replace(/&/g, '&amp;'))) && (where.includes(reason) || where.includes(reason.replace(/'/g, '&#x27;'))), `the report shows why ${r.name} was chosen`);
     }
     if (report.competitors.sisterBrands?.length) assert.match(p9, /Sister brands/);
     if (report.version >= 12 && report.fixes.length < 3 && report.fixesNote) assert.ok(all.includes(report.fixesNote) || all.includes(report.fixesNote.replace(/'/g, '&#x27;')), 'the honest fewer-fixes line is shown');

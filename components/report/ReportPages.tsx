@@ -182,8 +182,8 @@ function unplacedGroups(unplaced: { name: string; reason: string }[]): { names: 
 function relationsText(rel: (string | undefined)[]): string {
   const kinds = [...new Set(rel.filter(Boolean))];
   if (kinds.length === 0) return '';
-  if (kinds.length > 1) return 'Direct and indirect rivals; why each was chosen is in the appendix';
-  return `${kinds[0] === 'direct' ? 'Direct' : 'Indirect'} ${rel.length === 1 ? 'rival' : 'rivals'}; why ${rel.length === 1 ? 'it was' : 'each was'} chosen is in the appendix`;
+  if (kinds.length > 1) return 'Direct and indirect rivals';
+  return `${kinds[0] === 'direct' ? 'Direct' : 'Indirect'} ${rel.length === 1 ? 'rival' : 'rivals'}`;
 }
 
 export function buildReportPages(stored: Report, reportUrl?: string): { pages: ReactNode[]; appendix: AppendixItem[] } {
@@ -222,7 +222,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
         </i>
         <i>
           <span className="cvlab">
-            People {metricText(report.perception.metric)}{perceptionSmallSample(report) ? ', small sample' : ''} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
+            People {metricText(report.perception.metric)} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
           </span>
         </i>
         <i>
@@ -643,12 +643,9 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
                 <td>
                   {p.name}
                   {!p.audited && isSisterRival(report, p.name) ? <span className="g fixfor">Sister brand: same parent company as {report.brand}</span> : null}
-                  {!p.audited && rowOf(p.name)?.relation ? (
-                    <span className="g fixfor">
-                      {rowOf(p.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}
-                      {rowOf(p.name)!.reason ? `. ${rivalReason(rowOf(p.name)!.reason)}` : ''}
-                    </span>
-                  ) : null}
+                  {/* The relation only; why each rival was compared is listed in the appendix, so the table stays on the
+                      sheet (the Aesop acceptance audit's page 9 ran into the footer, 25 Dec 2026). */}
+                  {!p.audited && rowOf(p.name)?.relation ? <span className="g fixfor">{rowOf(p.name)!.relation === 'direct' ? 'Direct rival' : 'Indirect rival'}</span> : null}
                 </td>
                 <td>{p.visibility}</td>
                 <td>
@@ -1032,10 +1029,10 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
     }
   }
   const comp = report.competitors;
-  // Why each rival not placed on the map was compared (page 9 groups those rows and points here).
-  const unplacedWhy = perceptualMap(report).unplaced.map((u) => comp.rows.find((r) => lc(r.name) === lc(u.name))).filter((r) => r?.relation);
+  // Why each rival was compared (page 9 shows only whether it is a direct or indirect rival).
+  const unplacedWhy = comp.rows.filter((r) => !r.isAuditedBrand && r.relation);
   if (unplacedWhy.length) {
-    appendix.push({ key: 'h-unplaced', heading: true, node: <p className="k">Rivals compared but not placed on the map</p> });
+    appendix.push({ key: 'h-unplaced', heading: true, node: <p className="k">Why each rival was compared</p> });
     for (const r of unplacedWhy) appendix.push({ key: `up-${r!.name}`, node: <p className="apx-line">{r!.name}: {r!.relation === 'direct' ? 'direct' : 'indirect'} rival{r!.reason ? `. ${rivalReason(r!.reason)}` : ''}</p> });
   }
   if (comp.notChosen?.length) {

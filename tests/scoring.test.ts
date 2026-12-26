@@ -267,3 +267,14 @@ test('the example report agrees with the formulas it illustrates', () => {
   const gap = scoreContentGap({ domain: 'x', pagesRead: 9, sections: ['a', 'b', 'c'], analysisAvailable: true, checklist: r.contentGap.detail.checklist });
   assert.equal(gap.status === 'scored' ? gap.score : -1, r.contentGap.metric.status === 'scored' ? r.contentGap.metric.score : -2);
 });
+
+// Aesop acceptance audit (25 Dec 2026): a video rejecting products is never counted as praise; its comments are
+// judged by their own words.
+test('an item whose own words reject the products is counted as mixed, not positive', async () => {
+  const { rejectsProducts } = await import('../lib/scoring/perception');
+  const video = { id: 'V2', kind: 'youtube_video', url: 'https://www.youtube.com/watch?v=x', domain: 'youtube.com', title: "Aesop Haul | 4 Skincare Products I Won't Buy", text: 'These are the 4 products I will not buy.' } as never;
+  const comment = { id: 'C3', kind: 'youtube_comment', url: 'https://www.youtube.com/watch?v=x&lc=1', domain: 'youtube.com', title: "Comment on \"4 Skincare Products I Won't Buy\"", text: 'I personally adore these products.' } as never;
+  assert.equal(rejectsProducts(video), true);
+  assert.equal(rejectsProducts(comment), false, 'the video title does not decide what a comment says');
+  assert.equal(rejectsProducts({ ...(video as object), title: 'Is it worth it? What would I buy again?', text: 'My haul.' } as never), false);
+});

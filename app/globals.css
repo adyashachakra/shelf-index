@@ -448,6 +448,9 @@ h3 {
   .si-hr2 { display: grid; justify-items: center; gap: 16px; }
   .si-swap { position: relative; width: min(340px, 70vw); aspect-ratio: 3 / 4; perspective: 1400px; transform-style: preserve-3d; transform: rotateY(var(--ry, -16deg)) rotateX(var(--rx, 4deg)); transition: transform 0.5s var(--ease); margin: 40px 80px 0 0; outline: none; touch-action: pan-y; }
   .si-swap:focus-visible { outline: 2px solid var(--color-pink); outline-offset: 12px; }
+  /* The tilted card stack reached 5 to 57 px past a 390 px phone screen and let the home page scroll sideways
+     (seen 25 Dec 2026). clip hides the overflow without making a scroll container, so the sticky header still works. */
+  .si-home { overflow-x: clip; }
   .si-sc { position: absolute; inset: 0; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: transform 0.55s var(--ease), opacity 0.42s; user-select: none; }
   .si-sc.out { transform: translate3d(-60px, 120%, 140px) rotate(-10deg) !important; opacity: 0 !important; transition: transform 0.42s cubic-bezier(0.5, 0, 0.7, 0.4), opacity 0.42s; }
   .si-sc .chip { position: absolute; top: 18px; left: 18px; font-size: 13px; padding: 5px 11px; border-radius: 999px; background: rgba(29, 29, 29, 0.85); color: #fff; }
