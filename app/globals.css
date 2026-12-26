@@ -562,6 +562,7 @@ h3 {
   .si-card:nth-child(2) { top: 110px; }
   .si-card:nth-child(3) { top: 130px; }
   .si-card h3 { font-size: clamp(40px, 6vw, 96px); font-weight: 400; line-height: 0.95; letter-spacing: -0.03em; margin: 0; max-width: 14ch; }
+  .si-nowrap { white-space: nowrap; }
   .si-card p { font-size: 20px; line-height: 1.35; max-width: 34ch; margin: 0; }
   @media (max-width: 760px) { .si-stack { padding-top: 60px; } .si-card { min-height: 52vh; padding: 24px; } }
   .si-method-notes { padding-top: 60px; padding-bottom: 40px; }
@@ -660,7 +661,8 @@ h3 {
   .si-mh { padding: 24px 0 8px; }
   .si-meta { font-size: 15px; color: var(--color-ink-faint); margin: 0 0 18px; }
   .si-mh h1 { margin: 0; max-width: 22ch; }
-  .si-mh h1 em { font-style: normal; color: var(--color-ink-faint); }
+  /* The brand's name on its own line, the grey line under it, in every browser (Safari, 25 Dec 2026). */
+  .si-mh h1 em { display: block; font-style: normal; color: var(--color-ink-faint); }
   .si-score-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; background: var(--color-rule); }
   @media (max-width: 900px) { .si-score-grid { grid-template-columns: 1fr; } }
   .si-score-panel { background: var(--color-surface); padding: 26px; display: flex; flex-direction: column; }
@@ -1058,8 +1060,13 @@ body:has(.si-print) .si-skip { display: none; }
 .si-rp .apx-measure .pgw { display: block; max-width: none; }
 
 @media print {
+  /* Chrome, Edge and Firefox print on A4. Safari ignores the @page size and prints on the paper chosen in its print
+     dialog (US Letter in the US), so each sheet is sized to fit both papers: A4's width (210 mm, narrower than Letter)
+     and Letter's height (279.4 mm, shorter than A4). The sheet is the 186 mm page panel, centred, and a 20 mm charcoal
+     shadow draws the frame out to the paper's edges on either paper. The panel's sizes follow the sheet's width, so the
+     sheet itself must stay 186 mm wide (25 Dec 2026). */
   @page { size: A4; margin: 0; }
-  html, body { background: #262626 !important; }
+  html, body { background: #262626 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .si-print { background: #262626; min-height: 0; }
   .si-rp { display: block; }
   .si-rp .reader { display: block; padding: 0; }
@@ -1067,12 +1074,12 @@ body:has(.si-print) .si-skip { display: none; }
   /* Each sheet: the page panel inside the prototype reader's charcoal frame, as on screen. */
   .si-rp .pgw, .si-rp .pgw.show {
     display: flex !important; align-items: center; justify-content: center;
-    width: 210mm; height: 297mm; max-width: none; margin: 0; padding: 8mm; box-sizing: border-box;
+    width: 186mm; height: 279mm; max-width: none; margin: 0 auto; padding: 8mm 0; box-sizing: border-box; box-shadow: 0 0 0 20mm #262626;
     background: #262626; break-after: page; page-break-after: always; break-inside: avoid; overflow: hidden;
   }
   .si-rp .reader > .pgw:last-child { break-after: auto; page-break-after: auto; }
   .si-rp .pgw .page { width: 100%; flex: none; }
-  .si-rp .pgw:has(.page.grow) { height: auto; min-height: 297mm; overflow: visible; }
+  .si-rp .pgw:has(.page.grow) { height: auto; min-height: 279mm; overflow: visible; }
   .si-report .si-module { display: block !important; }
 }
 /* Narrow screens: the page keeps its design but grows with its text instead of clipping. Print is unaffected. */

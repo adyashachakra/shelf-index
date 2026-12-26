@@ -152,7 +152,17 @@ export default function HomePage() {
       <section id="method" className="si-stack si-wrap scroll-mt-24" aria-label="What an audit measures">
         {METHOD.map(([title, text, at]) => (
           <div key={title} className="si-card grain" style={{ ['--cx' as string]: at }}>
-            <h3>{title}</h3>
+            {/* A trailing bracket ("(higher = worse)") stays whole on one line, after a real space (Safari, 25 Dec 2026). */}
+            <h3>
+              {title.includes(' (') ? (
+                <>
+                  {title.slice(0, title.indexOf(' ('))}{' '}
+                  <span className="si-nowrap">{title.slice(title.indexOf(' (') + 1)}</span>
+                </>
+              ) : (
+                title
+              )}
+            </h3>
             <p>{text}</p>
           </div>
         ))}

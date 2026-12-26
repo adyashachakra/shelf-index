@@ -689,3 +689,32 @@ test('duplicate buyer questions are spotted, different ones are not', () => {
   assert.ok(!sameBuyerQuestion('Which products make a good gift?', 'Which product should I choose for my skin type?', 'Aesop'));
   assert.ok(!sameBuyerQuestion('Is it vegan?', 'Is it vegan and cruelty-free?', 'X'), 'one shared content word is not enough');
 });
+
+// Safari review (25 Dec 2026): the report header puts the brand on its own line; the home page's bracket stays whole;
+// the printed sheets fit both A4 and US Letter, because Safari ignores the @page size.
+test('the report header puts the brand name on its own line above the grey line', () => {
+  const web = renderToStaticMarkup(<ReportView report={EXAMPLE_REPORT} />);
+  assert.match(web, /<h1 class="si-h1">[^<]+ <em>What people say about/);
+  const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.si-mh h1 em \{ display: block;/);
+});
+
+test('the home page keeps "(higher = worse)" whole, after a real space', () => {
+  const src = readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8');
+  assert.match(src, /'Content gap severity \(higher = worse\)'/);
+  assert.match(src, /\{' '\}\s*<span className="si-nowrap">/);
+  const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.si-nowrap \{ white-space: nowrap; \}/);
+});
+
+test('each printed sheet fits both A4 and US Letter', () => {
+  const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+  const print = css.slice(css.indexOf('@page { size: A4'));
+  const sheet = /\.si-rp \.pgw, \.si-rp \.pgw\.show \{([^}]+)\}/.exec(print)?.[1] ?? '';
+  const mm = (prop: string) => Number(new RegExp(`(?:^|[;\\s])${prop}: ([\\d.]+)mm`).exec(sheet)?.[1]);
+  assert.ok(mm('width') <= 210 && mm('width') <= 215.9, 'sheet narrower than both papers');
+  assert.ok(mm('height') <= 279.4, 'sheet no taller than US Letter');
+  const frame = Number(/box-shadow: 0 0 0 ([\d.]+)mm/.exec(sheet)?.[1]);
+  assert.ok(mm('width') + 2 * frame >= 215.9, 'the charcoal frame reaches the edge of the wider paper');
+  assert.match(print, /\.si-rp \.pgw:has\(\.page\.grow\) \{ height: auto; min-height: 279mm;/);
+});

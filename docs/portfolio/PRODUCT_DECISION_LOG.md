@@ -414,6 +414,26 @@ project records made at the time. Options are listed only where they were docume
 - **Re-rendered report:** saved to her Downloads as "Shelf Index - Aesop - 2026-12-25 (re-rendered).pdf" (A4, 17
   sheets, with a text layer).
 
+**Safari review, 25 Dec 2026 (her decisions):** fix before merging release PR #27:
+1. the home page heading "Content gap severity (higher = worse)" keeps a space before the bracket and
+   keeps the bracket on one line;
+2. on the report page, the brand name sits on its own line above the grey line, in every browser;
+3. the PDF must not come out wrong on US Letter: either A4 in every browser, or pages that fit both A4 and
+   US Letter;
+4. she does not use Firefox, so Claude tests Firefox and WebKit with Playwright.
+- **Done (Claude):**
+  - 1 and 2 are done.
+  - For 3, Claude chose sheets that fit both papers. A web page cannot make Safari print on A4: Safari ignores
+    the CSS page size and uses the paper chosen in its print dialog (DOCUMENTED in WebKit's behaviour; seen in
+    her test).
+  - Each sheet is now as tall as US Letter (279 mm) and as wide as A4's page panel (186 mm), with the charcoal
+    frame filling the rest of either paper. Chrome, Edge and Firefox still print on A4.
+  - The page design itself is unchanged: only the frame around it is thinner (8 to 12 mm on A4, 8 to 15 mm on
+    Letter), and the pages are slightly smaller.
+- **Checked (VERIFIED):** 104 Playwright checks pass in Chromium, Firefox and WebKit at 1440 px and 390 px
+  (home page, sample report, report page, 12-page reader, print layout, Copy link). A4 and US Letter PDFs were
+  printed and read, with one sheet per page and no content cut off or running into a footer.
+
 ---
 
 ## Deferred or rejected, on record
