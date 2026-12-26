@@ -339,6 +339,7 @@ she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to
    - `GEMINI_RPM` and `GEMINI_RPD`, and any of `DAILY_SCAN_LIMIT`, `PER_VISITOR_DAILY_LIMIT`,
      `TAVILY_MONTHLY_CREDIT_CEILING`, `QUOTA_TIMEZONE`, holding the values you intend (unset means the
      defaults: 2 audits a day, 1 per visitor, 800 credits a month, Pacific time).
+   - **Done 26 Dec 2026:** V1.2 went live with #27, and #29 with release PR #30. `DAILY_SCAN_LIMIT` was set to 3 before #30 was merged.
    - **The one change for V1.2 (PD-29, do it before merging):** `DAILY_SCAN_LIMIT` = `3`, for **Production**
      only. If the name exists, edit its value to 3. If not, add it with the value 3 and only "Production" ticked.
      Leave Preview as it is. Done before merging, the release deployment picks it up, so no redeploy is needed.
