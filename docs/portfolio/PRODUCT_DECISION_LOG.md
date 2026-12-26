@@ -386,6 +386,24 @@ project records made at the time. Options are listed only where they were docume
   independent sources, although two customer questions raised by two sources each are unanswered on the site (a
   code-written fix for that case would be new engine work).
 - **Status:** in review on branch `acceptance-fixes-v1.2`. Not in Production.
+- **Her release review, 25 Dec 2026 (Adyasha Chakra's decisions; Claude implemented):**
+  1. Verdict wording: "People like it. Gemini only names it in its niche." The same words follow the other openings.
+  2. An empty page 11 blocks release. Unanswered questions customers raise, and being named only in brand-specific
+     questions, are measured findings: fixes for them are written at render time from the stored report, like the
+     diagnosis, marked "Measured in this audit". Fixes resting on the brand's own site or Gemini's answers do not need
+     two outside sources. Each states that the audit cannot show the change will work.
+  3. Perception on fewer than 20 counted opinions is shown as a small sample, with low confidence (for stored reports
+     at render time, and in the engine for new audits; medium previously needed 12).
+  4. A brand-specific question may use at most one brand trait, and never the brand's home country, packaging or
+     signature ingredient (a new check for future audits; Claude chose the word lists, PROPOSED).
+  5. A video and its own comments are one source everywhere: citations list one number per independent source, and
+     a page 10 card resting on one source says "from one source". The page 10 wording names Gemini, not "AI".
+  6. Page 9: brands not placed share one row per reason (the reasons move to the appendix) and a midline label moves
+     off a bubble. Page 8: the same buyer question asked twice is one row, with the customers' wording and the weaker
+     site reading.
+  7. From 25 Dec 2026, commits and pull requests carry no AI attribution lines; the website's credit line is unchanged.
+- **Still to check (Claude):** whether the critical video ("4 Skincare Products I Won't Buy") was counted as positive,
+  once the stored report JSON is available.
 
 ---
 
