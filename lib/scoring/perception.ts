@@ -55,6 +55,18 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Words that reject a product, in an item's own title or text (Aesop acceptance audit, 25 Dec 2026: a video titled
+ * "4 Skincare Products I Won't Buy" must not count as praise). A comment is judged by its own text only, never by the
+ * title of the video it sits under.
+ */
+const REJECTS = /\b(won'?t buy|will not buy|wouldn'?t buy|would not buy|not buying|don'?t buy|do not buy|never buy(ing)? again|not worth (it|the money|the price)|waste of money|overrated|regret (buying|purchasing)|products? (i|you) (don'?t|do not) need|skip (it|this|these)|avoid (it|this|these|them))\b/i;
+
+export function rejectsProducts(item: EvidenceItem): boolean {
+  const own = item.kind === 'youtube_comment' ? item.text : `${item.title ?? ''} ${item.text ?? ''}`;
+  return REJECTS.test((own ?? '').replace(/[\u2018\u2019]/g, "'"));
+}
+
 export function scorePerception(
   items: EvidenceItem[],
   labels: EvidenceLabel[],
@@ -100,13 +112,15 @@ export function scorePerception(
     }
     const voice: CountedVoice = label.voice;
     const weight = VOICE_WEIGHTS[voice];
-    raw[label.sentiment] += 1;
+    // An item labelled positive whose own words reject the brand's products is counted as mixed, never as positive.
+    const sentiment = label.sentiment === 'positive' && rejectsProducts(item) ? 'mixed' : label.sentiment;
+    raw[sentiment] += 1;
     raw.counted += 1;
     sample.counted[kind] += 1;
-    weighted[label.sentiment] += weight;
+    weighted[sentiment] += weight;
     weighted.total += weight;
     byVoice[voice] += 1;
-    if (voice !== 'unclear') perVoice[voice][label.sentiment] += 1;
+    if (voice !== 'unclear') perVoice[voice][sentiment] += 1;
     sources.add(item.sourceUrl || item.url);
     if (item.domain) domains.add(siteOf(`https://${item.domain}/`));
     countedItems.push(item);
@@ -166,11 +180,14 @@ export function scorePerception(
   const discussions = sample.counted.discussions;
   let confidence: ConfidenceLevel = 'low';
   if (raw.counted >= 25 && independent >= 8 && sourceTypes.length >= 2 && discussions > 0) confidence = 'high';
-  else if (raw.counted >= 12 && independent >= 4) confidence = 'medium';
+  // Under 20 counted opinions is a small sample: low confidence (Adyasha Chakra, 25 Dec 2026; was 12).
+  else if (raw.counted >= 20 && independent >= 4) confidence = 'medium';
   const notHigh =
     confidence === 'high'
       ? ''
-      : raw.counted < 25
+      : raw.counted < 20
+        ? ' Low: a small sample, fewer than 20 counted opinions.'
+        : raw.counted < 25
         ? ' Not high: fewer than 25 counted opinions.'
         : independent < 8
           ? ' Not high: fewer than 8 independent sources.'

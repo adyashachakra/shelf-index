@@ -17,14 +17,14 @@ function renamed(name: string, domain: string): Report {
 }
 
 /** Gemini names the brand in the first `named` counted answers (1st place), and in none of the others. */
-function placements(r: Report, named: number): void {
+function placements(r: Report, named: number, only?: (row: Report['visibility']['detail']['rows'][number]) => boolean): void {
   const v = r.visibility.detail;
   let left = named;
   let credit = 0;
   for (const row of v.rows) {
     if (row.state !== 'counted') continue;
     const others = row.topBrands.filter((b) => b !== r.brand);
-    if (left > 0) {
+    if (left > 0 && (!only || only(row))) {
       row.placement = { kind: 'recommended', position: 1 };
       row.credit = 1;
       row.topBrands = [r.brand, ...others].slice(0, 3);
@@ -128,6 +128,17 @@ export const SIMULATED_REPORTS: [string, Report][] = [
       category(r, 'electronics');
       placements(r, 1);
       perception(r, 81, { positive: 17, mixed: 3, negative: 3 });
+    }),
+  ],
+  [
+    // The Aesop acceptance audit's shape (25 Dec 2026): named in every brand-specific question and no generic one.
+    'simulated premium brand named only in brand-specific questions',
+    rename(EXAMPLE_REPORT, 'Orrin House', 'orrin-house', (r) => {
+      category(r, 'skincare');
+      if (r.brandProfile) r.brandProfile.tier = 'luxury';
+      const specific = new Set(r.answers.filter((a) => a.kind === 'brand_specific').map((a) => a.id));
+      placements(r, 5, (row) => specific.has(row.answerId));
+      perception(r, 100, { positive: 17, mixed: 0, negative: 0 });
     }),
   ],
   [

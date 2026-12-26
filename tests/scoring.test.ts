@@ -132,7 +132,9 @@ test('perception: weighted formula, raw counts kept separately', () => {
   }
   const fourSites = items.slice(0, 12).map((item, i) => ({ ...item, domain: `s${i % 4}.com`, url: `https://s${i % 4}.com/p${i}`, sourceUrl: `https://s${i % 4}.com/p${i}` }));
   const four = scorePerception(fourSites, labels.slice(0, 12));
-  assert.equal(four.metric.status === 'scored' ? four.metric.confidence : '', 'medium', '12 items from 4 independent sources is medium');
+  // Since 25 Dec 2026, fewer than 20 counted opinions is a small sample with low confidence (Adyasha Chakra).
+  assert.equal(four.metric.status === 'scored' ? four.metric.confidence : '', 'low', '12 items from 4 independent sources is a small sample: low');
+  assert.match(four.metric.status === 'scored' ? four.metric.confidenceReason : '', /small sample, fewer than 20/);
   assert.equal(detail.voiceScores.customer, sentimentScore({ positive: 4, mixed: 1, negative: 1 }));
   assert.equal(detail.voiceScores.creator, null, 'fewer than 5 creator items: not scored on its own');
   assert.deepEqual(detail.sourceTypes, ['customer', 'creator', 'publication']);
@@ -264,4 +266,15 @@ test('the example report agrees with the formulas it illustrates', () => {
   assert.equal(sentimentScore(r.perception.detail.weighted), r.perception.metric.status === 'scored' ? r.perception.metric.score : -1);
   const gap = scoreContentGap({ domain: 'x', pagesRead: 9, sections: ['a', 'b', 'c'], analysisAvailable: true, checklist: r.contentGap.detail.checklist });
   assert.equal(gap.status === 'scored' ? gap.score : -1, r.contentGap.metric.status === 'scored' ? r.contentGap.metric.score : -2);
+});
+
+// Aesop acceptance audit (25 Dec 2026): a video rejecting products is never counted as praise; its comments are
+// judged by their own words.
+test('an item whose own words reject the products is counted as mixed, not positive', async () => {
+  const { rejectsProducts } = await import('../lib/scoring/perception');
+  const video = { id: 'V2', kind: 'youtube_video', url: 'https://www.youtube.com/watch?v=x', domain: 'youtube.com', title: "Aesop Haul | 4 Skincare Products I Won't Buy", text: 'These are the 4 products I will not buy.' } as never;
+  const comment = { id: 'C3', kind: 'youtube_comment', url: 'https://www.youtube.com/watch?v=x&lc=1', domain: 'youtube.com', title: "Comment on \"4 Skincare Products I Won't Buy\"", text: 'I personally adore these products.' } as never;
+  assert.equal(rejectsProducts(video), true);
+  assert.equal(rejectsProducts(comment), false, 'the video title does not decide what a comment says');
+  assert.equal(rejectsProducts({ ...(video as object), title: 'Is it worth it? What would I buy again?', text: 'My haul.' } as never), false);
 });

@@ -37,12 +37,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReportDocument } from '@/components/report/ReportDocument';
 import { ReportView } from '@/components/report/ReportView';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
+import { forRender, isMeasuredFix, MEASURED_BASE, PERCEPTION_SMALL_SAMPLE } from '@/lib/report/render-ready';
 import { CLAIM_ACCEPTS } from '@/components/report/ReportPages';
 import { FEW_INDEPENDENT_SOURCES } from '@/lib/report/diagnosis';
 import { SIMULATED_REPORTS } from './simulated-reports';
 import {
   answersOf,
+  Cites,
   audienceLead,
+  entryRows,
+  namedOnlyInBrandSpecific,
+  SPECIFIC_ONLY_PHRASE,
   contrastLine,
   journeyHeadline,
   competitiveHeadline,
@@ -57,6 +62,7 @@ import {
   opinionSplit,
   perceptualMap,
   rankedGaps,
+  rivalReason,
   reasonText,
   SENTIMENT_MID,
   SIMILAR_WITHIN,
@@ -67,6 +73,7 @@ import {
   tallyFor,
   themeOfFix,
 } from '@/lib/report/pages';
+import { sameBuyerQuestion } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
 
 const fixtureDir = new URL('../fixtures/', import.meta.url);
@@ -91,7 +98,7 @@ const CLOSE: Report = (() => {
   return r;
 })();
 
-const REPORTS: [string, Report][] = [
+const REPORTS: [string, Report][] = ([
   ['example', EXAMPLE_REPORT],
   ['format 12, no fixes', NO_FIXES],
   ['format 12, close scores', CLOSE],
@@ -100,7 +107,8 @@ const REPORTS: [string, Report][] = [
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => [`format ${v}`, load(`report-format-${v}.json`)] as [string, Report]),
   // The report that prompted these checks. Real audit output; see aesop-ac678f7a.README.md.
   ...(existsSync(new URL('aesop-ac678f7a.json', fixtureDir)) ? [['aesop', load('aesop-ac678f7a.json')] as [string, Report]] : []),
-];
+  // Each report as it is shown: the readings worked out at render time (lib/report/render-ready.ts) included.
+] as [string, Report][]).map(([n, r]) => [n, forRender(r)] as [string, Report]);
 
 const decode = (s: string) =>
   s
@@ -286,7 +294,7 @@ for (const [name, report] of REPORTS) {
     const v = executiveHeadline(report);
     assert.match(
       v,
-      /^(People like it\. Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up)\.|Not enough evidence yet to compare people and Gemini)$/,
+      /^(People like it\. Gemini (only names it in its niche|doesn't bring it up|rarely brings it up|sometimes brings it up|recommends it often)\.|Gemini recommends it often\. People have doubts\.|Few people talk about it, (and Gemini (doesn't either|rarely brings it up|sometimes brings it up|only names it in its niche)|but Gemini recommends it often)\.|People have doubts, and Gemini (doesn't bring it up|rarely brings it up|sometimes brings it up|only names it in its niche)\.|Not enough evidence yet to compare people and Gemini)$/,
     );
     // Until other AIs are added, the verdict and the headlines name Gemini (her decision, 17 Dec 2026).
     assert.doesNotMatch(v, /\bAI\b/);
@@ -391,7 +399,15 @@ for (const [name, report] of REPORTS) {
     for (const d of report.disconnect.disagreements ?? []) if (d) assert.match(p10, /a hypothesis to test/, 'page 10 disagreement is a hypothesis');
     if (report.visibilityDiagnosis) assert.match(prose(p10), /Why Gemini may not name it \(hypothesis\)/);
     const p9 = prose(pageHtml(html, 9));
-    for (const r of report.competitors.rows.filter((x) => x.reason)) assert.ok((p9.includes(r.name) || p9.includes(r.name.replace(/&/g, '&amp;'))) && (p9.includes(r.reason!) || p9.includes(r.reason!.replace(/'/g, '&#x27;'))), `page 9 shows why ${r.name} was chosen`);
+    // Page 9 says direct or indirect; why each rival was compared is in the appendix (25 Dec 2026, to keep page 9 on
+    // its sheet).
+    const apx = prose(html.slice(html.indexOf('Evidence appendix')));
+    for (const r of report.competitors.rows.filter((x) => x.reason && !x.isAuditedBrand)) {
+      if (r.relation) assert.ok(p9.includes(r.relation === 'direct' ? 'Direct rival' : 'Indirect rival'), `page 9 says how ${r.name} is a rival`);
+      const where = r.relation ? apx : p9;
+      const reason = rivalReason(r.reason);
+      assert.ok((where.includes(r.name) || where.includes(r.name.replace(/&/g, '&amp;'))) && (where.includes(reason) || where.includes(reason.replace(/'/g, '&#x27;'))), `the report shows why ${r.name} was chosen`);
+    }
     if (report.competitors.sisterBrands?.length) assert.match(p9, /Sister brands/);
     if (report.version >= 12 && report.fixes.length < 3 && report.fixesNote) assert.ok(all.includes(report.fixesNote) || all.includes(report.fixesNote.replace(/'/g, '&#x27;')), 'the honest fewer-fixes line is shown');
   });
@@ -448,7 +464,7 @@ for (const [name, report] of REPORTS) {
     const html = pdfHtml(report);
     const h = (n: number) => text(pageHtml(html, n).match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '');
     const verdict = executiveHeadline(report);
-    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")), `verdict "${verdict}" uses the ${f} wording`);
+    if (f) assert.ok(verdict.includes(FREQUENCY_PHRASE[f]) || (f === 'never' && verdict.includes("doesn't either")) || (namedOnlyInBrandSpecific(report) && verdict.includes(SPECIFIC_ONLY_PHRASE)), `verdict "${verdict}" uses the ${f} wording`);
     if (f === 'never' || f === 'rarely') assert.doesNotMatch(h(4), /leads the recommendations/, `page 4 "${h(4)}" contradicts "${verdict}"`);
     const v = report.visibility.detail;
     const p7 = h(7);
@@ -492,7 +508,7 @@ test('a known sister brand named in the report is flagged on page 9, even if the
 });
 
 // ---------- V1.2 quality pass (25 Dec 2026): checks 18 to 25 ----------
-const PLURAL_ONLY = /\b1 (reviews|videos|comments|threads|thread excerpts|Reddit threads|sources|independent sources|excerpts|pages|site pages|questions|buyer questions|answers|opinions|counted opinions|mentions|brands|fixes|recommendations)\b/;
+const PLURAL_ONLY = /\b1 (items|sponsored or affiliate items|answers in all|brand-specific questions|reviews|videos|comments|threads|thread excerpts|Reddit threads|sources|independent sources|excerpts|pages|site pages|questions|buyer questions|answers|opinions|counted opinions|mentions|brands|fixes|recommendations)\b/;
 const OVERCLAIM = /\bwill (increase|improve|boost|drive|grow|raise|lift)\b|\bdrives? (sales|growth|revenue|conversion)\b|\bboosts? (sales|revenue|conversion)\b|\bguarantee|\bproves?\b|than customer sentiment supports|Reddit silent/i;
 const LEADS = ['Mostly positive', 'Divided', 'Mostly critical'] as const;
 
@@ -506,6 +522,50 @@ for (const [name, report] of REPORTS) {
       const m = t.match(PLURAL_ONLY);
       assert.equal(m, null, `"${m?.[0]}"`);
     }
+  });
+
+  // V1.2 acceptance audit (Aesop, 25 Dec 2026), Adyasha Chakra's release review.
+  test(`${name}: page 11 is never empty when the audit measured a gap it can act on`, () => {
+    if (report.version < 12) return;
+    const measured = report.fixes.filter(isMeasuredFix);
+    const unansweredConcern = discoverability(report).rows.some((r) => r.item.source === 'customer_concern' && r.state === 'missing' && report.perception.concerns.some((c) => (c.id === r.item.id || c.label.toLowerCase() === r.item.text.toLowerCase()) && c.evidenceIds.length > 0));
+    if (unansweredConcern || namedOnlyInBrandSpecific(report)) {
+      assert.ok(report.fixes.length > 0, 'a measured finding gives at least one fix');
+      assert.doesNotMatch(prose(pageHtml(html, 11)), /No recommendation could be tied to evidence/);
+    }
+    if (namedOnlyInBrandSpecific(report) && !report.fixes.some((f) => !isMeasuredFix(f) && f.finding === 'AI visibility')) assert.ok(measured.some((f) => f.finding === 'AI visibility'), 'a fix answers brand-specific-only naming');
+    const ids = new Set([...report.evidence.map((e) => e.id), ...report.answers.map((a) => a.id)]);
+    for (const f of measured) {
+      assert.ok(f.evidenceIds.length > 0 && f.evidenceIds.every((id) => ids.has(id)), `"${f.action}" cites evidence from this audit`);
+      assert.equal(f.evidenceBase, MEASURED_BASE);
+      assert.doesNotMatch(`${f.action} ${f.why} ${f.expectedImpact}`, OVERCLAIM);
+      assert.match(f.expectedImpact, /cannot show|does not measure/, 'a measured fix states what the audit cannot show');
+    }
+    if (measured.length) assert.match(prose(pageHtml(html, 11)), /Measured in this audit/);
+  });
+
+  test(`${name}: perception under ${PERCEPTION_SMALL_SAMPLE} counted opinions is a small sample with low confidence`, () => {
+    const m = report.perception.metric;
+    if (m.status !== 'scored' || report.perception.detail.raw.counted >= PERCEPTION_SMALL_SAMPLE) return;
+    assert.equal(m.confidence, 'low');
+    assert.match(prose(pageHtml(html, 1)), /small sample/);
+    assert.match(prose(pageHtml(html, 2)), /low confidence, small sample/);
+    assert.match(prose(pageHtml(html, 6)), /Small sample/);
+  });
+
+  test(`${name}: page 8 never lists the same buyer question twice`, () => {
+    const rows = discoverability(report).rows.map((r) => r.item.text);
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) assert.ok(!sameBuyerQuestion(rows[i], rows[j], report.brand), `"${rows[i]}" and "${rows[j]}"`);
+  });
+
+  test(`${name}: page 9 keeps one row per reason for brands not placed`, () => {
+    const p9 = pageHtml(html, 9);
+    const reasons = new Set(perceptualMap(report).unplaced.map((u) => u.reason));
+    assert.ok((p9.match(/class="hatch"/g) ?? []).length <= reasons.size);
+  });
+
+  test(`${name}: the report names Gemini, never AI in general, in the readings it shows`, () => {
+    for (const d of report.disconnect.disagreements) assert.doesNotMatch(`${d.title} ${d.implication}`, /\bAI\b/);
   });
 
   test(`${name}: scores are never subtracted or matched in points`, () => {
@@ -537,6 +597,21 @@ for (const [name, report] of REPORTS) {
     if (verdict.startsWith('People like it')) assert.equal(lead, 'Mostly positive', `verdict "${verdict}" with page 6 "${lead}"`);
     if (lead === 'Mostly positive') assert.match(verdict, /^People like it/, `page 6 "Mostly positive" with verdict "${verdict}"`);
     if (lead === 'Mostly critical') assert.doesNotMatch(verdict, /like it/);
+  });
+
+  // Aesop acceptance audit (25 Dec 2026): named in 0 of 3 generic and 5 of 5 brand-specific questions, the cover said
+  // "Gemini recommends it often" and page 4 "Aesop leads the recommendations".
+  test(`${name}: naming only in brand-specific questions is never called "often" or "leads"`, () => {
+    if (!namedOnlyInBrandSpecific(report)) return;
+    const said = [prose(pageHtml(html, 1)), prose(pageHtml(html, 2)), prose(pageHtml(html, 3)), prose(pageHtml(html, 4)), prose(pageHtml(html, 9)), prose(web)].join(' ');
+    assert.doesNotMatch(said, /recommends it often|sometimes brings it up|leads the recommendations/);
+    assert.match(executiveHeadline(report), /Gemini only names it in its niche\./);
+  });
+
+  test(`${name}: no situation label repeats on page 5`, () => {
+    const labels = entryRows(report).map((e) => e.label);
+    const specific = entryRows(report).filter((e) => e.specific).map((e) => e.label);
+    assert.equal(new Set(specific).size, specific.length, `repeated: ${labels.join(', ')}`);
   });
 
   test(`${name}: "little independent coverage" only on few sources`, () => {
@@ -588,4 +663,29 @@ test('page 7: equal shares below half name both steps', () => {
   }
   const h = journeyHeadline(r);
   assert.match(h, /^Both steps are equally weak: Gemini names Northmere Skin in 1 of 3 answers, and the site answers or touches on 3 of 9 buyer questions$/, h);
+});
+
+// A video and its own comments are one source wherever citations are listed (Aesop acceptance audit, page 10 risk box).
+test('one citation per independent source: a video and its comments are cited once', () => {
+  const r = structuredClone(EXAMPLE_REPORT);
+  const video = r.evidence.find((e) => e.kind === 'youtube_video');
+  assert.ok(video, 'the example has a video');
+  r.evidence.push({ ...video!, id: 'Ecomment', kind: 'youtube_comment', url: `${video!.url}&lc=1`, sourceUrl: video!.url, channel: undefined });
+  const c = new Cites(r);
+  assert.equal(c.many([video!.id, 'Ecomment'], 3).length, 1);
+  // The brand's own pages are still cited one by one.
+  const pages = r.evidence.filter((e) => e.kind === 'site_page').slice(0, 2);
+  if (pages.length === 2) assert.equal(c.many(pages.map((p) => p.id), 3).length, 2);
+});
+
+test('the midline label moves off a bubble it would sit on', () => {
+  const aesopLike = SIMULATED_REPORTS.find(([n]) => n.includes('named only in brand-specific'))![1];
+  const html = renderToStaticMarkup(<ReportDocument report={aesopLike} backHref="/" auto={false} />);
+  assert.match(html, /class="mlx low"/);
+});
+
+test('duplicate buyer questions are spotted, different ones are not', () => {
+  assert.ok(sameBuyerQuestion('Are the products suitable for sensitive skin?', 'Are Aesop products suitable for sensitive or acne-prone skin?', 'Aesop'));
+  assert.ok(!sameBuyerQuestion('Which products make a good gift?', 'Which product should I choose for my skin type?', 'Aesop'));
+  assert.ok(!sameBuyerQuestion('Is it vegan?', 'Is it vegan and cruelty-free?', 'X'), 'one shared content word is not enough');
 });

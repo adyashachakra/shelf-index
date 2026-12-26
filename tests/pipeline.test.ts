@@ -133,7 +133,8 @@ test('perception: raw and weighted counts, verified themes, sponsorship disclose
   assert.equal(d.raw.neutral, 1);
   assert.equal(d.raw.irrelevant, 1);
   assert.deepEqual(d.weighted, { positive: 7.5, mixed: 3, negative: 3, total: 13.5 });
-  assert.deepEqual(p.metric.status === 'scored' && [p.metric.score, p.metric.confidence], [67, 'medium']);
+  // 16 counted opinions: a small sample, so low confidence (under 20 since 25 Dec 2026, Adyasha Chakra).
+  assert.deepEqual(p.metric.status === 'scored' && [p.metric.score, p.metric.confidence], [67, 'low']);
   assert.equal(d.uniqueDomains.length, 5);
   assert.deepEqual(d.sourceTypes, ['customer', 'creator', 'publication']);
   assert.deepEqual(p.praise.map((t) => t.label), ['Gentle on skin'], 'a theme with one source is dropped');

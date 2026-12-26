@@ -175,13 +175,17 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
   }
   // Rivals whose sentiment rests on few counted opinions are flagged beside the map (the audited brand has its own sample).
   const small = points.filter((p) => !p.audited && p.opinions < SMALL_SAMPLE).map((p) => p.name);
+  // A midline label moves out of the way of a bubble it would sit on (Aesop acceptance audit, 25 Dec 2026).
+  const spots = points.map((p) => mapPosition(p.visibility, p.sentiment));
+  const lowX = spots.some((s) => s.left > 44 && s.left < 74 && s.top < 20);
+  const rightY = spots.some((s) => s.left < 40 && Math.abs(s.top - 47) < 8);
   return (
     <figure className="si-fig">
       <div className={`pmap${page ? ' on-page' : ''}`}>
         <span className="mx" aria-hidden="true" />
         <span className="my" aria-hidden="true" />
-        <span className="mlx">Gemini visibility 50</span>
-        <span className="mly">
+        <span className={`mlx${lowX ? ' low' : ''}`}>Gemini visibility 50</span>
+        <span className={`mly${rightY ? ' rt' : ''}`}>
           Sentiment {SENTIMENT_MID} (scale {SENTIMENT_MIN} to 100)
         </span>
         <span className="qz" style={{ left: 14, top: 12 }}>

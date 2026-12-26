@@ -1,4 +1,5 @@
 import { answersOf, findingWord, findingsWithoutFix, fixEvidence, listWords, noFixReasons, restsOn } from '@/lib/report/pages';
+import { isMeasuredFix, MEASURED_LABEL } from '@/lib/report/render-ready';
 import type { Report } from '@/lib/types';
 import { EvidenceRefs, Section } from './parts';
 
@@ -9,7 +10,7 @@ export function FixList({ report }: { report: Report }) {
     <Section
       id="fix-list"
       title="Prioritised fix list"
-      intro="Written by an AI model from this audit's findings. A recommendation appears only if it cites evidence that exists in this audit. The audit measured no sales, conversion or loyalty, so each expected result is a hypothesis to test, not an outcome. A wording screen removes the overclaims it recognises. It cannot catch every one, so check each recommendation against its evidence."
+      intro={`Written by an AI model from this audit's findings. A recommendation appears only if it cites evidence that exists in this audit. The audit measured no sales, conversion or loyalty, so each expected result is a hypothesis to test, not an outcome. A wording screen removes the overclaims it recognises. It cannot catch every one, so check each recommendation against its evidence.${report.fixes.some(isMeasuredFix) ? ` Fixes marked "${MEASURED_LABEL}" are written in code, not by the AI model, from what this audit measured on the brand site and in Gemini's answers.` : ''}`}
     >
       {report.fixes.length === 0 ? (
         <p className="text-ink-soft">{report.fixesNote ?? 'No recommendation could be tied to evidence in this audit.'}</p>
@@ -22,6 +23,7 @@ export function FixList({ report }: { report: Report }) {
               </span>
               <div className="min-w-0 max-w-3xl">
                 <h3 className="text-[1.15rem] font-semibold">{fix.action}</h3>
+                {isMeasuredFix(fix) ? <p className="ui mt-1 text-[0.85rem] text-ink-soft">{MEASURED_LABEL}</p> : null}
                 {fix.why ? (
                   <p className="mt-2">
                     <span className="font-semibold">What the evidence shows: </span>

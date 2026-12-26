@@ -6,7 +6,9 @@ import {
   competitiveHeadline,
   complaintsFromMixedOnly,
   countWord,
+  namedOnlyInBrandSpecific,
   nOf,
+  rivalReason,
   diagnosisParts,
   discoverability,
   fixEvidence,
@@ -51,9 +53,10 @@ import {
   wholeSentences,
 } from '@/lib/report/pages';
 import { keptUntilIso } from '@/lib/report/dates';
-import { tallyText } from '@/lib/report/sources';
+import { sourceTally, tallyText } from '@/lib/report/sources';
 import { LocalTime } from '../site/LocalTime';
 import type { CiteKind, ClaimKind } from '@/lib/report/pages';
+import { forRender, isMeasuredFix, MEASURED_LABEL, PERCEPTION_SMALL_SAMPLE, perceptionSmallSample } from '@/lib/report/render-ready';
 import type { Metric, Report } from '@/lib/types';
 import { OpinionUnits, PerceptualMap, ShareOfVoice } from './visuals';
 
@@ -164,7 +167,28 @@ export interface AppendixItem {
 }
 
 // reportUrl: the report's full address, added to the cover so the PDF leads back to the live report (PD-23).
-export function buildReportPages(report: Report, reportUrl?: string): { pages: ReactNode[]; appendix: AppendixItem[] } {
+/** Brands not placed on the map, grouped by the same reason. */
+function unplacedGroups(unplaced: { name: string; reason: string }[]): { names: string[]; reason: string }[] {
+  const out: { names: string[]; reason: string }[] = [];
+  for (const u of unplaced) {
+    const g = out.find((x) => x.reason === u.reason);
+    if (g) g.names.push(u.name);
+    else out.push({ names: [u.name], reason: u.reason });
+  }
+  return out;
+}
+
+/** "Direct", "Indirect", "Direct and indirect", or "" when no relation is stored. */
+function relationsText(rel: (string | undefined)[]): string {
+  const kinds = [...new Set(rel.filter(Boolean))];
+  if (kinds.length === 0) return '';
+  if (kinds.length > 1) return 'Direct and indirect rivals';
+  return `${kinds[0] === 'direct' ? 'Direct' : 'Indirect'} ${rel.length === 1 ? 'rival' : 'rivals'}`;
+}
+
+export function buildReportPages(stored: Report, reportUrl?: string): { pages: ReactNode[]; appendix: AppendixItem[] } {
+  // The stored report with the readings worked out at render time (measured fixes, small-sample confidence).
+  const report = forRender(stored);
   const c = new Cites(report);
   const pages: ReactNode[] = [];
   const v = report.visibility.detail;
@@ -213,7 +237,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <b>{own ? `${own.pct}%` : 'n/a'}</b>share of voice in Gemini answers
           </span>
           <span>
-            <b>{metricText(report.perception.metric)}</b>perception
+            <b>{metricText(report.perception.metric)}</b>perception{perceptionSmallSample(report) ? ', small sample' : ''}
           </span>
           <span>
             <b>{metricText(report.contentGap.metric)}</b>content gap, {HIGHER_WORSE}
@@ -250,7 +274,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         </p>
         <div className="g3">
           <Sbox cap="Gemini share of voice" n={own ? `${own.pct}%` : 'n/a'} sub={`of ${sov.total} brand mentions`} zero={own?.mentions === 0} />
-          <Sbox cap="Perception" n={per === null ? 'n/a' : String(per)} sub={report.perception.metric.status === 'scored' ? `of 100, ${report.perception.metric.confidence} confidence` : 'insufficient data'} />
+          <Sbox cap="Perception" n={per === null ? 'n/a' : String(per)} sub={report.perception.metric.status === 'scored' ? `of 100, ${report.perception.metric.confidence} confidence${perceptionSmallSample(report) ? ', small sample' : ''}` : 'insufficient data'} />
           <Sbox cap="Content gap" n={gap === null ? 'n/a' : String(gap)} sub={`severity, ${HIGHER_WORSE}; ${d.rows.length} buyer questions`} />
         </div>
         {top3.length > 0 ? (
@@ -278,13 +302,14 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
 
   /* 3 Brand at a glance */
   {
-    const firstFor = ownFirst[0]?.intent;
+    // The situation is named only when there is one; "named first in 5, for X" used to name the first of five.
+    const firstFor = ownFirst.length === 1 ? (ownFirst[0].specific ? ownFirst[0].question : ownFirst[0].intent) : undefined;
     // One row for AI visibility: how often Gemini named the brand and how often first (the separate "category demand"
     // row repeated the same count, Adyasha Chakra, 17 Dec 2026).
-    const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}`;
+    const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}${namedOnlyInBrandSpecific(report) ? '; all in brand-specific questions, none in the generic ones' : ''}`;
     const rows: [string, string, string][] = [
       ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstPart}`, 'Live, Gemini only'],
-      ['People', per === null ? 'Too few opinions for a score' : `${per} perception; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
+      ['People', per === null ? 'Too few opinions for a score' : `${per} perception${perceptionSmallSample(report) ? ' (small sample)' : ''}; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
       ['Proof', `${proofLine(report)}${t.discussions === 0 ? ' No Reddit threads found.' : ''}`, 'Live'],
       ['Product pages', d.rows.length ? `${d.missing} of ${d.rows.length} buyer questions unanswered; content gap ${gap === null ? 'n/a' : gap}, ${HIGHER_WORSE}` : 'Site not checked', 'Live'],
       ['Rivals', competitiveHeadline(report), 'Live'],
@@ -389,7 +414,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             {entries.map((e) => (
               <tr key={e.question} className={e.own ? 'me' : e.counted ? '' : 'hatch'}>
                 <td>
-                  {e.intent.charAt(0).toUpperCase() + e.intent.slice(1)}
+                  {e.label}
                   <Fn ns={[pc.ev(e.answerId)]} />
                 </td>
                 <td>{e.first ?? 'No brand named'}</td>
@@ -416,7 +441,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
         cites={c}
         pc={pc}
         key="p6"
-        note={`${o.counted} opinions counted; voices: ${by.customer} customer, ${by.creator} creator, ${by.publication} publication. The opinions read about the brand are ${tallyText(read)}. A theme is shown only when it rests on at least two independent sources (a separate author or site; a video and its comments are one source).`}
+        note={`${perceptionSmallSample(report) ? `Small sample: under ${PERCEPTION_SMALL_SAMPLE} counted opinions, so confidence is low. ` : ''}${o.counted} opinions counted; voices: ${by.customer} customer, ${by.creator} creator, ${by.publication} publication. The opinions read about the brand are ${tallyText(read)}. A theme is shown only when it rests on at least two independent sources (a separate author or site; a video and its comments are one source).`}
       >
         <p className="k">Voice of the buyer</p>
         <h2>{audienceHeadline(report)}</h2>
@@ -509,7 +534,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
             <tr>
               <td>Social proof</td>
               <td>
-                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.comments, 'comment')} read{t.sponsored ? `; ${t.sponsored} sponsored or affiliate items flagged` : ''}
+                {nOf(t.reviews, 'review')}, {nOf(t.videos, 'video')}, {nOf(t.comments, 'comment')} read{t.sponsored ? `; ${nOf(t.sponsored, 'sponsored or affiliate item')} flagged` : ''}
               </td>
             </tr>
             <tr>
@@ -618,12 +643,9 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                 <td>
                   {p.name}
                   {!p.audited && isSisterRival(report, p.name) ? <span className="g fixfor">Sister brand: same parent company as {report.brand}</span> : null}
-                  {!p.audited && rowOf(p.name)?.relation ? (
-                    <span className="g fixfor">
-                      {rowOf(p.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}
-                      {rowOf(p.name)!.reason ? `. ${rowOf(p.name)!.reason}` : ''}
-                    </span>
-                  ) : null}
+                  {/* The relation only; why each rival was compared is listed in the appendix, so the table stays on the
+                      sheet (the Aesop acceptance audit's page 9 ran into the footer, 25 Dec 2026). */}
+                  {!p.audited && rowOf(p.name)?.relation ? <span className="g fixfor">{rowOf(p.name)!.relation === 'direct' ? 'Direct rival' : 'Indirect rival'}</span> : null}
                 </td>
                 <td>{p.visibility}</td>
                 <td>
@@ -635,13 +657,15 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                 <td>{mapReading(p.visibility, p.sentiment)}</td>
               </tr>
             ))}
-            {map.unplaced.map((u) => (
-              <tr key={u.name} className="hatch">
+            {/* Brands not placed share one row per reason, so the table stays on the sheet (the Aesop acceptance audit's
+                two "Not searched" rows ran into the footer, 25 Dec 2026). Why each was chosen is in the appendix. */}
+            {unplacedGroups(map.unplaced).map((g) => (
+              <tr key={g.names.join()} className="hatch">
                 <td>
-                  {u.name}
-                  {rowOf(u.name)?.relation ? <span className="g fixfor">{rowOf(u.name)!.relation === 'direct' ? 'Direct' : 'Indirect'}{rowOf(u.name)!.reason ? `. ${rowOf(u.name)!.reason}` : ''}</span> : null}
+                  {listWords(g.names)}
+                  <span className="g fixfor">{relationsText(g.names.map((n) => rowOf(n)?.relation))}</span>
                 </td>
-                <td colSpan={4}>Not placed: {u.reason}</td>
+                <td colSpan={4}>{/^not (placed|searched)/i.test(g.reason) ? g.reason : `Not placed: ${g.reason}`}</td>
               </tr>
             ))}
           </tbody>
@@ -661,7 +685,8 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
       // A disagreement is a reading of the evidence, not a finding: labelled and styled as a hypothesis to test.
       ...report.disconnect.disagreements.map((x) => ({
         title: x.title,
-        tag: `${x.kind === 'risk' ? 'Risk' : x.kind === 'opportunity' ? 'Opportunity' : 'Disagreement'}, a hypothesis to test`,
+        // Sources counted under the one rule (a video and its comments are one source), and said when it is one.
+        tag: `${x.kind === 'risk' ? 'Risk' : x.kind === 'opportunity' ? 'Opportunity' : 'Disagreement'}, a hypothesis to test${sourceTally(x.audienceEvidenceIds, report.evidence).sources === 1 ? ', from one source' : ''}`,
         body: x.implication,
         ns: pc.many([...x.audienceEvidenceIds, ...x.geminiEvidenceIds], 2),
         hyp: true,
@@ -790,6 +815,7 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
                   <tr key={f.action}>
                     <td style={{ width: '27%' }}>
                       <b>{f.action}</b>
+                      {isMeasuredFix(f) ? <span className="g fixfor">{MEASURED_LABEL}</span> : null}
                       <span className="g fixfor">Answers: {answersOf(report, f).map(findingWord).join(', ') || 'no headline finding'}</span>
                       {f.where ? <span className="g fixfor">Where: {f.where}</span> : null}
                     </td>
@@ -1003,6 +1029,12 @@ export function buildReportPages(report: Report, reportUrl?: string): { pages: R
     }
   }
   const comp = report.competitors;
+  // Why each rival was compared (page 9 shows only whether it is a direct or indirect rival).
+  const unplacedWhy = comp.rows.filter((r) => !r.isAuditedBrand && r.relation);
+  if (unplacedWhy.length) {
+    appendix.push({ key: 'h-unplaced', heading: true, node: <p className="k">Why each rival was compared</p> });
+    for (const r of unplacedWhy) appendix.push({ key: `up-${r!.name}`, node: <p className="apx-line">{r!.name}: {r!.relation === 'direct' ? 'direct' : 'indirect'} rival{r!.reason ? `. ${rivalReason(r!.reason)}` : ''}</p> });
+  }
   if (comp.notChosen?.length) {
     appendix.push({ key: 'h-notchosen', heading: true, node: <p className="k">Brands Gemini named that were not compared</p> });
     for (const x of comp.notChosen) appendix.push({ key: `nc-${x.name}`, node: <p className="apx-line">{x.name}: {x.reason}</p> });

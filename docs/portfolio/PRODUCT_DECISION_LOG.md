@@ -360,6 +360,60 @@ project records made at the time. Options are listed only where they were docume
   changed, the page 2 and page 7 wording changes come out and the rest stands.
 - **Status:** in review on branch `quality-pass-v1.2`. Not in Production.
 
+### PD-28. Fixes from the V1.2 acceptance audit (Aesop, 25 Dec 2026)
+- **The audit:** approved by Adyasha Chakra for 25 Dec 2026 and run by her on the `v1.2-development` Preview: Aesop,
+  Skincare & Beauty, report `052e770aab28dfad25d00305` (format 12). 19 Gemini requests, 10 search credits
+  (DOCUMENTED, page 12 of the report). Claude read the PDF she saved, all 12 pages and the appendix.
+- **What it showed (DOCUMENTED):** perception 100 (17 of 17 counted opinions positive, no Reddit thread found),
+  visibility 63 (named in 5 of 8: 0 of 3 generic, 5 of 5 brand-specific), content gap 55, no fix passed the
+  two-source rule.
+- **Fixed (Claude, PROPOSED, for her review in the PR):**
+  - The cover said "Gemini recommends it often" and page 4 "Aesop leads the recommendations", although Gemini named
+    Aesop in none of the generic questions; every mention came from the brand-specific questions, which are built from
+    Aesop's own profile. When that happens the verdict now says "Gemini only names it in its niche" (Adyasha Chakra, 25 Dec 2026; first drafted as "Gemini names it only for questions about its
+    specialties"; the same words follow "Few people talk about it, and" and "People have doubts, and"), page 4 says the mentions are all in the brand-specific questions, page 3 says "all in
+    brand-specific questions, none in the generic ones", and page 9 adds "(niche only)" when it
+    ranks the brand first for visibility. The verdict words are hers; the page 3, 4 and 9 qualifiers await her review in the PR.
+  - Page 5 labelled three brand-specific rows "Discovery" (their shopping moment). Brand-specific rows now show the
+    question itself; page 9's "Owns" counts them ("5 brand-specific questions"); page 3 names a situation only when
+    there is one.
+  - "1 sponsored or affiliate items", "(1 answers in all)" and "Not placed: Not searched:" corrected, including in
+    stored reports at render time.
+- **Checks added:** a simulated report with the Aesop shape (TEST DATA), a check that brand-specific-only naming is
+  never called "often" or "leads", a check that page 5 repeats no brand-specific label, and wider plural checks.
+- **Seen, not changed (for her decision):** perception 100 on 17 opinions with no Reddit thread is shown with medium
+  confidence (the score and confidence rules are hers); page 11 has no recommendation because none rests on two
+  independent sources, although two customer questions raised by two sources each are unanswered on the site (a
+  code-written fix for that case would be new engine work).
+- **Status:** in review on branch `acceptance-fixes-v1.2`. Not in Production.
+- **Her release review, 25 Dec 2026 (Adyasha Chakra's decisions; Claude implemented):**
+  1. Verdict wording: "People like it. Gemini only names it in its niche." The same words follow the other openings.
+  2. An empty page 11 blocks release. Unanswered questions customers raise, and being named only in brand-specific
+     questions, are measured findings: fixes for them are written at render time from the stored report, like the
+     diagnosis, marked "Measured in this audit". Fixes resting on the brand's own site or Gemini's answers do not need
+     two outside sources. Each states that the audit cannot show the change will work.
+  3. Perception on fewer than 20 counted opinions is shown as a small sample, with low confidence (for stored reports
+     at render time, and in the engine for new audits; medium previously needed 12).
+  4. A brand-specific question may use at most one brand trait, and never the brand's home country, packaging or
+     signature ingredient (a new check for future audits; Claude chose the word lists, PROPOSED).
+  5. A video and its own comments are one source everywhere: citations list one number per independent source, and
+     a page 10 card resting on one source says "from one source". The page 10 wording names Gemini, not "AI".
+  6. Page 9: brands not placed share one row per reason (the reasons move to the appendix) and a midline label moves
+     off a bubble. Page 8: the same buyer question asked twice is one row, with the customers' wording and the weaker
+     site reading.
+  7. From 25 Dec 2026, commits and pull requests carry no AI attribution lines; the website's credit line is unchanged.
+- **The critical video (checked 25 Dec 2026 from the stored report, DOCUMENTED):** the report keeps the counts (17
+  positive, 0 mixed, 0 negative; 2 of 4 videos counted) but not each item's label, so whether "4 Skincare Products I
+  Won't Buy" was one of the two counted videos cannot be read back. If it was, it was counted as positive, because no
+  counted opinion was mixed or negative. For new audits, an item labelled positive whose own title or text rejects
+  products ("won't buy", "not worth it", "overrated" and similar) is now counted as mixed; a comment is judged by its
+  own words, never by the title of the video it sits under (Claude, PROPOSED).
+- **Also seen on the re-render (Claude):** three of the audit's five brand-specific questions led to Aesop (packaging,
+  "Australian", herbal ingredients); the new check rejects all three. The home page scrolled 5 px sideways on a
+  390 px phone because of the tilted card stack; the overflow is now clipped (no visual change).
+- **Re-rendered report:** saved to her Downloads as "Shelf Index - Aesop - 2026-12-25 (re-rendered).pdf" (A4, 17
+  sheets, with a text layer).
+
 ---
 
 ## Deferred or rejected, on record

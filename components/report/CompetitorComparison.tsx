@@ -1,4 +1,4 @@
-import { listWords, sisterBrandsShown, SMALL_SAMPLE } from '@/lib/report/pages';
+import { listWords, rivalReason, sisterBrandsShown, SMALL_SAMPLE } from '@/lib/report/pages';
 import type { MetricOrSkipped, Report } from '@/lib/types';
 import { CompetitorChart } from './CompetitorChart';
 import { Section } from './parts';
@@ -94,7 +94,7 @@ export function CompetitorComparison({ report }: { report: Report }) {
                       {!row.isAuditedBrand && row.relation ? (
                         <span className="block text-ink-soft">
                           {row.relation === 'direct' ? 'Direct rival' : 'Indirect rival'}
-                          {row.reason ? `. ${row.reason}` : ''}
+                          {row.reason ? `. ${rivalReason(row.reason)}` : ''}
                         </span>
                       ) : null}
                     </td>

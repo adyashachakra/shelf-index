@@ -236,6 +236,60 @@ export function categoryDrift(text: string, ctx: QuestionContext): string | null
   return inside ? null : "drifts outside the brand's own categories";
 }
 
+
+/**
+ * Leading questions (Adyasha Chakra, 25 Dec 2026, after the Aesop acceptance audit): a brand-specific question that
+ * describes the brand too closely all but names it. A question may use at most one of the brand's traits (what the
+ * profile says it is known for, or its strengths), and never the brand's home country, its packaging or its signature
+ * ingredient.
+ */
+const COUNTRY_WORDS: Record<string, string[]> = {
+  australia: ['australia', 'australian', 'aussie'], 'new zealand': ['new zealand', 'kiwi'], 'united states': ['america', 'american', 'usa', 'us-made'],
+  'united kingdom': ['britain', 'british', 'uk', 'english', 'scottish'], france: ['france', 'french', 'parisian'], italy: ['italy', 'italian'],
+  japan: ['japan', 'japanese', 'j-beauty'], korea: ['korea', 'korean', 'k-beauty'], sweden: ['sweden', 'swedish'], denmark: ['denmark', 'danish'],
+  germany: ['germany', 'german'], spain: ['spain', 'spanish'], switzerland: ['switzerland', 'swiss'], canada: ['canada', 'canadian'],
+  india: ['india', 'indian', 'ayurvedic'], china: ['china', 'chinese', 'c-beauty'], iceland: ['iceland', 'icelandic'], norway: ['norway', 'norwegian'],
+  netherlands: ['netherlands', 'dutch'], belgium: ['belgium', 'belgian'], israel: ['israel', 'israeli'], brazil: ['brazil', 'brazilian'], mexico: ['mexico', 'mexican'],
+};
+const PACKAGING = /\b(packag\w*|bottle[sd]?|amber|glass (jar|bottle|vessel)s?|jars?|refill\w*|vessels?|tins?|apothecary)\b/;
+const INGREDIENT_HINTS = /\b(botanical\w*|plant[- ]based|seed|extract|oil|oils|ingredient\w*|oat|ceramide\w*|retinol|niacinamide|vitamin|acid|peptide\w*|collagen|snail|ginseng|rose|lavender|parsley|tea tree|clay|charcoal|honey|aloe|shea|squalane|cica|centella|mushroom|probiotic\w*|marine|algae|kelp)\b/g;
+const TRAIT_STOP = new Set(['brand', 'brands', 'products', 'product', 'quality', 'high', 'luxury', 'premium', 'range', 'known', 'their', 'with', 'from', 'that', 'this', 'care', 'skincare', 'skin', 'body', 'hand', 'hair', 'face', 'good', 'best', 'great', 'effective', 'experience', 'experiences', 'formulations', 'formulas', 'formula', 'distinctive']);
+
+function countryWordsOf(profile: BrandProfile): string[] {
+  const text = `${profile.homeMarket ?? ''} ${profile.description}`.toLowerCase();
+  const out: string[] = [];
+  for (const [country, words] of Object.entries(COUNTRY_WORDS)) {
+    const home = (profile.homeMarket ?? '').toLowerCase();
+    if (home.includes(country) || words.some((w) => new RegExp(`\\b${w}\\b`).test(text))) out.push(...words);
+  }
+  return out;
+}
+
+function traitWords(t: string): string[] {
+  return t.toLowerCase().split(/[^a-z-]+/).filter((w) => w.length >= 5 && !TRAIT_STOP.has(w)).map((w) => w.replace(/(es|s)$/, ''));
+}
+
+/** Null when the question does not lead to the brand, else the check it failed. */
+export function leadingProblem(text: string, profile: BrandProfile | null): string | null {
+  if (!profile) return null;
+  const t = ` ${text.toLowerCase()} `;
+  const country = countryWordsOf(profile).find((w) => new RegExp(`[^a-z]${w}[^a-z]`).test(t));
+  if (country) return "uses the brand's home country";
+  const profileText = [profile.description, ...profile.knownFor, ...profile.strengths].join(' ').toLowerCase();
+  if (PACKAGING.test(t) && PACKAGING.test(profileText)) return "uses the brand's packaging";
+  const ingredients = new Set(profileText.match(INGREDIENT_HINTS) ?? []);
+  const usedIngredient = [...(t.match(INGREDIENT_HINTS) ?? [])].find((w) => ingredients.has(w));
+  if (usedIngredient) return "uses the brand's signature ingredient";
+  // A product is what the question is about, not a trait: product words ("cleanser" in "Oat cleanser") are left out.
+  const productWords = new Set([...(profile.heroProducts ?? []), ...profile.products].flatMap(traitWords));
+  const traits = [...profile.knownFor, ...profile.strengths].map((x) => traitWords(x).filter((w) => !productWords.has(w))).filter((ws) => ws.length > 0);
+  const used = traits.filter((ws) => ws.some((w) => new RegExp(`[^a-z]${w.replace(/-/g, '\\-')}`).test(t)));
+  // Two traits that share their words (a strength restating what it is known for) count once.
+  const distinct = new Set(used.map((ws) => ws.filter((w) => new RegExp(`[^a-z]${w.replace(/-/g, '\\-')}`).test(t)).sort().join(' ')));
+  if (distinct.size > 1) return "uses more than one of the brand's traits";
+  return null;
+}
+
 export function questionProblem(text: string, ctx: QuestionContext, tier: PriceTierName, accepted: string[]): string | null {
   if (mentionsBrand(text, ctx.brand)) return 'names the brand';
   const other = ctx.profile ? namesInProfile(ctx.profile).find((n) => mentionsBrand(text, n)) : undefined;
@@ -248,6 +302,8 @@ export function questionProblem(text: string, ctx: QuestionContext, tier: PriceT
   if (range) return range;
   const drift = categoryDrift(text, ctx);
   if (drift) return drift;
+  const leading = leadingProblem(text, ctx.profile);
+  if (leading) return leading;
   if (accepted.some((a) => sameQuestion(a, text, ctx.categoryNoun))) return 'repeats another question';
   return null;
 }
@@ -532,7 +588,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
       notChosen.push({ name: e.display, reason: `tier not known and named in only ${e.specific} brand-specific answer` });
       continue;
     }
-    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} answers in all)${d === null ? '; tier not checked' : ''}` });
+    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} ${e.all === 1 ? 'answer' : 'answers'} in all)${d === null ? '; tier not checked' : ''}` });
   }
 
   for (const e of named.values()) {

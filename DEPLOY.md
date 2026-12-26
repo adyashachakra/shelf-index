@@ -265,27 +265,36 @@ request from `v1.2-development` into `main`, merged with a merge commit after Ad
 release on the day. Work through this in order. Each part says who does it. Nothing reaches the live
 site until part C. None of the checks below runs an audit or uses audit quota.
 
-**Timing.** Adyasha Chakra decided (decision D-A) to keep the Instant Rollback route to V1.0 for now, to
-merge nothing into `main` and trigger no new Production deployment, and to revisit the first V1.2
-Production merge around **16 December 2026**. That is the date to revisit the decision, not an automatic
-release date: the release still needs her explicit approval on the day. Two facts behind the date:
-- The first V1.2 Production deployment ends Instant Rollback to V1.0 in any case. On the free plan
-  Instant Rollback can only return to the deployment immediately before the current one, which will be
-  V1.1.
-- The V1.0 deployments (15 and 16 November) can be deleted by Deployment Retention from about 15–16
-  December 2026 anyway (see "The 30-day limit" in the V1.1 checklist, part E).
+**Timing (updated 25 December 2026).** Adyasha Chakra approved the V1.2 release on 25 December 2026. Earlier
+she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to revisit the release around
+16 December 2026; that route has now lapsed in any case. Two facts matter on release day:
+- On the free plan Instant Rollback can only return to the deployment immediately before the current one. After
+  the release that is V1.1 (30 November 2026, `2e89df6`).
+- **The way back to V1.1 is short.** Deployment Retention can delete the V1.1 deployment from about
+  **30 December 2026** (it is kept longer only while it is one of the last three Ready Production deployments).
+  After that, going back to V1.1 means a planned rebuild from `main` at `2e89df6`, not a one-click rollback. Do
+  the read-only checks in part D on the day of the release, so any problem shows up while the rollback still works.
 
-**What V1.2 changes for saved reports (report format 11).**
-- New reports are saved as format 11 (`si:report:v11:`, cache pointers `si:cache:v11:`). V1.2 opens
-  formats 2 to 11, so reports made on V1.1 (format 10, or older) keep opening. Nothing is migrated,
-  rewritten or deleted.
+**What V1.2 changes for saved reports (report format 12).**
+- New reports are saved as format 12 (`si:report:v12:`, cache pointers `si:cache:v12:`). V1.2 opens
+  formats 2 to 12, so reports made on V1.1 (format 10, or older) keep opening. Nothing is migrated,
+  rewritten or deleted. (Format 11 was the V1.2 format until Part 2, PD-25; no format 11 report was ever made
+  on Production.)
 - A cached V1.1 result is not handed to a repeat audit: the first audit of a brand after the release
   runs fresh and uses one of the day's audits.
 - Reports made on V1.0 (format 1) still do not open, as since V1.1.
-- **V1.1 cannot read format 11.** After a rollback to V1.1 (part E), links to reports made on V1.2 show
+- **V1.1 cannot read format 12.** After a rollback to V1.1 (part E), links to reports made on V1.2 show
   "not found". They are hidden, not deleted: they stay stored until they expire (7 days after they
   were made) and open again if V1.2 is put back within that time. A brand last audited on V1.2 runs as
   a fresh audit on V1.1.
+
+**What else V1.2 changes for visitors and quota.**
+- A full audit reserves **10** search credits instead of 9 (the "best of" list search, PD-25). Under the default
+  ceiling of 800 credits a month that is about 80 full audits a month instead of 88 (ESTIMATED). Gemini use per
+  audit is unchanged (about 16 to 18 requests; the ceiling of 60 per audit is unchanged).
+- The home page shows a daily audit counter above the form (PD-26). It reads the existing limit counters only; the
+  limits themselves are unchanged. If the counters cannot be read it is hidden, never shown as 0.
+- No new environment variable. V1.2 reads the same names as V1.1.
 
 **A. On release day, before merging (you, in Vercel, AI Studio, Tavily and Upstash; read-only)**
 
@@ -357,8 +366,10 @@ release date: the release still needs her explicit approval on the day. Two fact
    open `si:job:<that ID>` and read `status` inside its `meta` field (view only), then ask Claude
    before continuing. Do not delete any key.
 7. **The Preview is healthy.** `/api/health` on the `v1.2-development` Preview shows `"ok": true` and
-   `keyNamespace` `"preview"`. The V1.2 acceptance audit (Sulwhasoo, Skincare, 13 December 2026,
-   report `868d378b4e31dcdf1f75c493`) already passed; no further audit is needed before release.
+   `keyNamespace` `"preview"`. The V1.2 acceptance audits: Sulwhasoo (Skincare, 13 December 2026, report
+   `868d378b4e31dcdf1f75c493`, before Part 2) and Aesop (Skincare & Beauty, 25 December 2026, report
+   `052e770aab28dfad25d00305`, format 12, read on all 12 pages; the fixes it prompted are in PD-28). No further audit is needed
+   before release.
 
 **B. Checks on GitHub (Claude prepares, you approve)**
 
@@ -389,7 +400,9 @@ release date: the release still needs her explicit approval on the day. Two fact
     `SI_VISITOR_HASH_KEY` `"set"` and `SI_VISITOR_HASH_KEY_PREVIOUS` `"unset"`; `keyNamespace`
     `"value": "none"`; `geminiLimits` and `quota` at the expected values.
 13. **Pages.** The home page form, **Privacy and data** and **Example report** open without errors. The
-    example report should show the V1.2 wording, for example "Not found in the pages read".
+    home page shows the daily audit counter above the form (or nothing, if the counters cannot be read; never 0).
+    The example report should show the V1.2 wording, for example "Perception 72, visibility 39: the people who
+    discuss the brand mostly like it, and Gemini sometimes brings it up." Check both at desktop and phone width.
 14. **Compatibility.** A report link made on V1.1 still opens. (Expected, not a fault: the first audit of
     a brand after the release runs fresh instead of reusing a V1.1 result.)
 15. **First real audit:** only when you decide to run one. It uses one of the day's audits and real
@@ -397,11 +410,21 @@ release date: the release still needs her explicit approval on the day. Two fact
 
 **E. Going back to V1.1**
 
+**In short (plain words).** If the live site breaks after the release:
+1. Open Vercel, then **Deployments**.
+2. Find the deployment from **30 November 2026** marked `2e89df6` (the V1.1 one you noted in part A, point 3).
+3. Click its **...** menu, then **Instant Rollback**. Check the dialog names that same deployment, then confirm.
+4. Within seconds the live site is V1.1 again. Open the home page and `/api/health` to check.
+5. Change nothing else, and tell Claude what you saw. Reports made on V1.2 are hidden while V1.1 is live, not
+   deleted. Possible only until about 30 December 2026 (see "Timing" above).
+
+The full steps and the reasons follow.
+
 Roll back **immediately, without troubleshooting first,** if the failure is serious or widespread:
 - the home, privacy or example page fails to load or shows an error for visitors;
 - audits from visitors fail or stop partway, again and again;
 - the Gemini or Tavily counters rise much faster than one audit's usage (about 18 Gemini requests and
-  9 credits), which could use up the shared allowances;
+  10 credits), which could use up the shared allowances;
 - anything that shows private data (a key, an IP address or a visitor identifier) on a page or in
   `/api/health`.
 
@@ -428,7 +451,7 @@ What a rollback to V1.1 changes:
 - **New pushes to `main` no longer go live by themselves.** Vercel switches off automatic promotion
   after a rollback. `main` still holds V1.2. When a fixed version is ready, it is put live with
   **Promote** on that deployment, which also switches automatic promotion back on.
-- **Reports made on V1.2 (format 11) are hidden, not deleted.** V1.1 opens formats 2 to 10 only. The
+- **Reports made on V1.2 (format 12) are hidden, not deleted.** V1.1 opens formats 2 to 10 only. The
   V1.2 reports stay stored until they expire and open again if V1.2 is put back within that time.
 - **Daily limits keep working.** Both versions use the same daily, monthly and per-visitor counters and
   the same keyed visitor identifier, so nobody gets extra audits from the switch.
