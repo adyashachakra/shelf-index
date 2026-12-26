@@ -174,7 +174,8 @@ export function PerceptualMap({ report, compact = false, page = false }: { repor
     return <p className="si-empty">No brand had both a Gemini visibility score and a sentiment score, so nothing can be placed on the map.</p>;
   }
   // Rivals whose sentiment rests on few counted opinions are flagged beside the map (the audited brand has its own sample).
-  const small = points.filter((p) => !p.audited && p.opinions < SMALL_SAMPLE).map((p) => p.name);
+  // Format 13 scores the audited brand from its review pages like its rivals, so its sample can be small too.
+  const small = points.filter((p) => (!p.audited || report.competitors.sentimentBasis === 'review_pages') && p.opinions < SMALL_SAMPLE).map((p) => p.name);
   // A midline label moves out of the way of a bubble it would sit on (Aesop acceptance audit, 25 Dec 2026).
   const spots = points.map((p) => mapPosition(p.visibility, p.sentiment));
   const lowX = spots.some((s) => s.left > 44 && s.left < 74 && s.top < 20);

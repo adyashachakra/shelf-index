@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { keptUntilIso } from '@/lib/report/dates';
-import { audienceHeadline, competitiveHeadline, contrastLine, shareHeadline } from '@/lib/report/pages';
+import { audienceHeadline, competitiveHeadline, contrastLine, shareHeadline, voiceGap, voiceGapLine } from '@/lib/report/pages';
 import { LocalTime } from '../site/LocalTime';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
@@ -20,6 +20,7 @@ import { ModuleTabs } from './ModuleTabs';
 import { NamedByAi, type NamedRow } from './NamedByAi';
 import { ScoreCards } from './ScoreCards';
 import { forRender } from '@/lib/report/render-ready';
+import { EvidenceRefs } from './parts';
 import { SourcesAndMethod } from './SourcesAndMethod';
 import { Box, DataTag, OpinionUnits, PerceptualMap, ShareOfVoice } from './visuals';
 
@@ -138,6 +139,12 @@ function Overview({ report }: { report: Report }) {
         </Box>
         <Box className="s5" title="What counted opinions say" tag={<DataTag report={report} />}>
           <OpinionUnits report={report} compact />
+          {voiceGapLine(report) ? (
+            <p className="mt-3">
+              {voiceGapLine(report)}
+              <EvidenceRefs ids={[...(voiceGap(report.perception.detail)?.customerIds ?? []).slice(0, 2), ...(voiceGap(report.perception.detail)?.publicationIds ?? []).slice(0, 2)]} report={report} />
+            </p>
+          ) : null}
           <p className="si-key">
             <a href="#audience">Open Audience</a>
           </p>

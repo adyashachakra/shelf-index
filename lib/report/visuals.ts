@@ -4,6 +4,7 @@
 
 import type { ChecklistItem, Report } from '../types';
 import { evidenceClass } from '../evidence/relevance';
+import { verifiedRecommendations } from '../scoring/visibility';
 
 export interface ShareRow {
   brand: string;
@@ -20,7 +21,9 @@ export function shareOfVoice(report: Report): { rows: ShareRow[]; total: number;
   const byBrand = new Map<string, { n: number; qs: string[] }>();
   for (const answer of report.answers) {
     if (answer.status !== 'answered' || !counted.has(answer.id)) continue;
-    for (const rec of answer.recommendations ?? []) {
+    // Only recommendations the answer text really names, as visibility and the rival counts use (rivalCounts), so the
+    // share of voice agrees with them (Our Place audit, 26 Dec 2026).
+    for (const rec of verifiedRecommendations(answer)) {
       const entry = byBrand.get(rec.brand) ?? { n: 0, qs: [] };
       entry.n += 1;
       entry.qs.push(answer.question);
@@ -91,10 +94,15 @@ export function perceptualMap(report: Report): { points: MapPoint[]; unplaced: {
       unplaced.push({ name: row.name, reason });
       continue;
     }
-    const evidenceIds = row.isAuditedBrand
-      ? [...new Set([...report.perception.praise, ...report.perception.complaints].flatMap((t) => t.evidenceIds))]
-      : report.evidence.filter((e) => e.competitor === row.name).map((e) => e.id);
-    points.push({ name: row.name, audited: row.isAuditedBrand, visibility: vis, sentiment: sent, opinions: row.isAuditedBrand ? report.perception.detail.raw.counted : row.sentimentSample, evidenceIds });
+    // Format 13: the audited brand is placed from its review pages, like its rivals, and cites those pages.
+    const reviewBasis = report.competitors.sentimentBasis === 'review_pages';
+    const evidenceIds = !row.isAuditedBrand
+      ? report.evidence.filter((e) => e.competitor === row.name).map((e) => e.id)
+      : reviewBasis
+        ? report.evidence.filter((e) => e.kind === 'review' && !e.competitor).map((e) => e.id)
+        : [...new Set([...report.perception.praise, ...report.perception.complaints].flatMap((t) => t.evidenceIds))];
+    const opinions = row.isAuditedBrand && !reviewBasis ? report.perception.detail.raw.counted : row.sentimentSample;
+    points.push({ name: row.name, audited: row.isAuditedBrand, visibility: vis, sentiment: sent, opinions, evidenceIds });
   }
   return { points, unplaced };
 }

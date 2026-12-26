@@ -437,6 +437,9 @@ function reddit(n: number) {
   return texts.slice(0, n).map((content, i) => ({ title: `Reddit thread ${i + 1}`, url: `https://www.reddit.com/r/SkincareAddiction/comments/abc${i}/thread_${i}/`, content, score: 0.9 - i * 0.05, raw_content: null }));
 }
 
+/** The review search words (reviewSearchTerms), used by the brand's review search and, since format 13, each rival's. */
+const REVIEW_QUERY = /review honest opinion|editor review|expert review|reviews honest opinions/;
+
 function tavilyResponse(body: Record<string, unknown>, state: MockState): unknown {
   const include = (body.include_domains as string[] | undefined) ?? [];
   const query = String(body.query ?? '');
@@ -447,12 +450,14 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
     if (include.includes('reddit.com')) results = shape(scenario.reddit ?? []);
     else if (scenario.siteDomain && include.includes(scenario.siteDomain)) {
       results = scenarioPages(scenario.brand, scenario.siteDomain).map(([url, title, content], i) => ({ title, url, content, score: 0.8 - i * 0.05, raw_content: `[Home](/) [Shop](/shop)\n\n# ${title}\n\n${content}` }));
-    } else if (/review honest opinion|editor review|expert review/.test(query)) results = shape(scenario.reviews);
-    else if (query.includes('reviews honest opinions')) {
+    } else if (REVIEW_QUERY.test(query) && !query.startsWith(scenario.brand)) {
+      // Format 13: a rival's sentiment search uses the same words as the brand's own review search, so it is told
+      // apart by the name it starts with.
       const name = query.split(` clothing`)[0];
       if (scenario.competitorResults) results = shape(scenario.competitorResults(name));
       else results = shape(Array.from({ length: 4 }, (_, i) => ({ title: `${name} review ${i + 1}`, url: `https://comp${i}.example.org/${encodeURIComponent(name)}/${i}`, content: `${name} has been reliable and worth the price according to this long-term reviewer of the brand.` })));
-    } else results = [];
+    } else if (REVIEW_QUERY.test(query)) results = shape(scenario.reviews);
+    else results = [];
     return { query, results, response_time: 0.4, usage: { credits: 1 }, request_id: 'mock' };
   }
   if (include.includes('reddit.com')) {
@@ -473,7 +478,7 @@ function tavilyResponse(body: Record<string, unknown>, state: MockState): unknow
           ['https://www.othersite.com/glowwell', 'Wrong domain', 'This result is from another domain and must be ignored by the page builder entirely.'],
         ];
     results = pages.map(([url, title, text], i) => ({ title, url, content: text, score: 0.8 - i * 0.05, raw_content: `[Home](/) [Shop](/shop) [About](/about)\n\n# ${title}\n\n${text}` }));
-  } else if (query.includes('reviews honest opinions')) {
+  } else if (REVIEW_QUERY.test(query) && !query.startsWith(BRAND)) {
     const name = query.split(' skincare')[0];
     results = Array.from({ length: 10 }, (_, i) => ({
       title: `${name} review ${i + 1}`,

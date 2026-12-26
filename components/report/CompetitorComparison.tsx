@@ -90,11 +90,11 @@ export function CompetitorComparison({ report }: { report: Report }) {
                   <tr key={row.name} className="border-b border-rule align-top">
                     <td className="py-2.5 pr-4">
                       <span className={row.isAuditedBrand ? 'font-bold' : ''}>{row.name}</span>
-                      {row.isAuditedBrand ? <span className="block text-ink-soft">Audited brand</span> : null}
+                      {row.isAuditedBrand ? <span className="block text-ink-soft">Audited brand{report.competitors.sentimentBasis === 'review_pages' ? '. Sentiment from review pages, like its rivals' : ''}</span> : null}
                       {!row.isAuditedBrand && row.relation ? (
                         <span className="block text-ink-soft">
                           {row.relation === 'direct' ? 'Direct rival' : 'Indirect rival'}
-                          {row.reason ? `. ${rivalReason(row.reason)}` : ''}
+                          {row.reason ? `. ${rivalReason(row.reason, report, row.name)}` : ''}
                         </span>
                       ) : null}
                     </td>
@@ -107,7 +107,7 @@ export function CompetitorComparison({ report }: { report: Report }) {
                       {row.sentiment.status === 'scored' ? (
                         <span className="block text-ink-soft">
                           {`${row.sentimentSample} counted opinions`}
-                          {!row.isAuditedBrand && row.sentimentSample < SMALL_SAMPLE ? <span className="font-semibold text-ink">{', small sample'}</span> : null}
+                          {(!row.isAuditedBrand || report.competitors.sentimentBasis === 'review_pages') && row.sentimentSample < SMALL_SAMPLE ? <span className="font-semibold text-ink">{', small sample'}</span> : null}
                         </span>
                       ) : null}
                     </td>

@@ -31,7 +31,7 @@ export const VOICE_WEIGHTS: Record<CountedVoice, number> = {
 };
 export const MIN_COUNTED_ITEMS = 8;
 export const MIN_DISTINCT_SOURCES = 3;
-const MIN_ITEMS_FOR_VOICE_SCORE = 5;
+export const MIN_ITEMS_FOR_VOICE_SCORE = 5;
 
 function emptyCounts(): SampleCounts {
   return { discussions: 0, reviews: 0, videos: 0, comments: 0 };
@@ -85,6 +85,7 @@ export function scorePerception(
   const domains = new Set<string>();
   let itemsLabeled = 0;
   const countedItems: EvidenceItem[] = [];
+  const voiceIds: { customer: string[]; creator: string[]; publication: string[] } = { customer: [], creator: [], publication: [] };
   // Material read -> material about the brand -> opinions counted, by kind of material.
   const sample = { read: emptyCounts(), aboutBrand: emptyCounts(), counted: emptyCounts() };
 
@@ -120,7 +121,10 @@ export function scorePerception(
     weighted[sentiment] += weight;
     weighted.total += weight;
     byVoice[voice] += 1;
-    if (voice !== 'unclear') perVoice[voice][sentiment] += 1;
+    if (voice !== 'unclear') {
+      perVoice[voice][sentiment] += 1;
+      voiceIds[voice].push(item.id);
+    }
     sources.add(item.sourceUrl || item.url);
     if (item.domain) domains.add(siteOf(`https://${item.domain}/`));
     countedItems.push(item);
@@ -150,6 +154,7 @@ export function scorePerception(
       creator: voiceScore('creator'),
       publication: voiceScore('publication'),
     },
+    voiceIds,
     sponsoredItems: items
       .filter((item) => item.sponsored && item.sponsored.length > 0)
       .map((item) => ({ evidenceId: item.id, signals: item.sponsored ?? [] })),

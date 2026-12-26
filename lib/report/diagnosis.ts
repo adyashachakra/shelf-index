@@ -10,8 +10,9 @@
 import { visibilitySplit } from '../audit/brand-plan';
 import { mentionsBrand } from '../evidence/brand-match';
 import { evidenceClass } from '../evidence/relevance';
-import type { CategoryQuestion, ChecklistItem, EvidenceItem, Metric, VisibilityDiagnosis, VisibilityRow } from '../types';
-import { AUDIENCE_KINDS, independentSourceKey, tallyItems } from './sources';
+import type { CategoryQuestion, ChecklistItem, EvidenceItem, FixItem, Metric, PerceptionDetail, VisibilityDiagnosis, VisibilityRow } from '../types';
+import { AUDIENCE_KINDS, independentSourceKey, sourceTally, tallyItems } from './sources';
+import { voiceGap } from './voices';
 
 /** Pages the "best of" list search must have read before the list check is used. */
 export const MIN_LIST_PAGES = 3;
@@ -37,6 +38,16 @@ export function fewFixesNote(count: number): string {
   return count === 1
     ? 'Only 1 recommendation rests on two or more independent sources in this audit, so only that one is shown. None is padded.'
     : `Only ${count} recommendations rest on two or more independent sources in this audit, so only those are shown. None is padded.`;
+}
+
+/** True when the list check is a possible reason: the brand is missing from most list pages found (fewer than half name it). */
+export function listIsReason(check: { pages: number; naming: number }): boolean {
+  return check.pages > 0 && check.naming * 2 < check.pages;
+}
+
+/** True when the list check is a strength: most list pages found (more than half) name the brand. */
+export function listIsStrength(check: { pages: number; naming: number }): boolean {
+  return check.pages > 0 && check.naming * 2 > check.pages;
 }
 
 /** True when a "best of" list page names the brand. */
@@ -89,7 +100,10 @@ export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis 
   if (lists?.searched && lists.items.length >= MIN_LIST_PAGES) {
     const naming = lists.items.filter((item) => listNamesBrand(item, brand));
     listCheck = { query: lists.query, pages: lists.items.length, naming: naming.length };
-    if (naming.length < lists.items.length) {
+    // A reason only when the brand is missing from most list pages. On most of them it is a strength, shown beside the
+    // reasons (listCheckLine), never a reason: "appears in 6 of 8 ... so few mentions may be one reason" contradicted
+    // its own count (Our Place audit, Adyasha Chakra, 26 Dec 2026).
+    if (listIsReason(listCheck)) {
       reasons.push({
         id: 'best_of_lists',
         text: `${brand} appears in ${naming.length} of the ${lists.items.length} "best of" pages found for '${lists.query}'. AI models learn from public pages like these, so few mentions there may be one reason Gemini names the brand less often; this audit cannot show whether it drew on them.`,
@@ -159,4 +173,31 @@ export function visibilityDiagnosis(input: DiagnosisInput): VisibilityDiagnosis 
   const withEvidence = reasons.filter((r) => r.evidenceIds.length > 0);
   if (withEvidence.length === 0) return null;
   return { reasons: withEvidence, ...(listCheck ? { listCheck } : {}) };
+}
+
+/**
+ * A fix for a strong gap between publications and customers (VOICE_GAP points or more, Adyasha Chakra, 26 Dec 2026),
+ * written in code from the perception scores (no Gemini request). It cites the counted opinions of both voices and is
+ * given only when they rest on two or more independent sources, with at least one opinion on each side. It asks the
+ * brand to find out what lies behind the gap; it never states a cause.
+ */
+export function voiceGapFix(brand: string, detail: PerceptionDetail, items: EvidenceItem[]): Omit<FixItem, 'priority' | 'evidenceBase'> | null {
+  const g = voiceGap(detail);
+  if (!g || g.customerIds.length === 0 || g.publicationIds.length === 0) return null;
+  const ids = [...new Set([...g.customerIds, ...g.publicationIds])];
+  if (sourceTally(ids, items).sources < 2) return null;
+  const customersLower = g.customer < g.publication;
+  return {
+    action: customersLower
+      ? `Find out why customers rate ${brand} far lower than publications do, starting with the customer opinions cited here`
+      : `Find out why publications rate ${brand} far lower than customers do, starting with the publication reviews cited here`,
+    why: `In this audit publications score ${brand} ${g.publication} and customers ${g.customer}, ${Math.abs(g.gap)} points apart.`,
+    effort: 'Low',
+    expectedImpact: `If what ${customersLower ? 'customers' : 'publications'} object to is found and addressed, a later audit may show the two scores closer together. This audit cannot show that it will.`,
+    evidenceIds: ids,
+    finding: 'Perception',
+    where: customersLower ? 'Customer reviews and comments, read alongside the publication reviews' : 'Publication reviews, read alongside customer reviews and comments',
+    metric: 'The gap between the customer and publication scores',
+    nextAuditCheck: `The next audit scores customers and publications again and compares the gap with this audit's ${Math.abs(g.gap)} points.`,
+  };
 }
