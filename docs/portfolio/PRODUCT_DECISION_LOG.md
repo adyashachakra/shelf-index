@@ -466,6 +466,18 @@ project records made at the time. Options are listed only where they were docume
 - **Health check:** `quota.auditsLeftThisMonth` (full depth), `quota.auditsLeftThisMonthAtLightestDepth` and
   `quota.tavilyCreditsLeftThisMonth`.
 - **Lighter audit:** planned in `docs/specs/2026-12-25-lighter-audit-plan.md` (PROPOSED, not built).
+- **Release record (added 26 Dec 2026):**
+  - V1.2 went live with release PR #27 (merged 26 Dec 2026, 02:49 UTC, `52369e2`). It included #28 but not #29.
+  - #29 went live with release PR #30 (merged 26 Dec 2026, `f1bc8d1`). She set `DAILY_SCAN_LIMIT` to 3 on Production
+    before merging it.
+  - She deferred the lighter audit ("skip it for now").
+- **Live check (26 Dec 2026, VERIFIED, read-only, no audit started):**
+  - the health check is OK, with a daily limit of 3, 755 credits left and 75 full audits left this month;
+  - `/api/limits` reports 3 of 3 left;
+  - 66 Playwright checks on the live site pass in Chromium, Firefox and WebKit at 1440 px and 390 px (home page and
+    counter, report page and tabs, 12-page reader, print sheets).
+  - The saved-report choice was not tried live: pressing Start for a brand that turned out not to be saved would
+    start a live audit. It was verified on a local production build (PR #29).
 
 ---
 ## Deferred or rejected, on record
