@@ -36,8 +36,22 @@ export function monthKey(timeZone: string, now: Date = new Date()): string {
 /** Days remaining in the current month, counting today. */
 export function daysLeftInMonth(timeZone: string, now: Date = new Date()): number {
   const p = parts(timeZone, now);
-  const daysInMonth = new Date(Date.UTC(p.year, p.month, 0)).getUTCDate();
-  return Math.max(1, daysInMonth - p.day + 1);
+  return Math.max(1, daysInMonth(timeZone, now) - p.day + 1);
+}
+
+/** How many days the current month has in `timeZone`. */
+export function daysInMonth(timeZone: string, now: Date = new Date()): number {
+  const p = parts(timeZone, now);
+  return new Date(Date.UTC(p.year, p.month, 0)).getUTCDate();
+}
+
+/** The moment the next quota month starts: midnight on the 1st in `timeZone`. */
+export function nextMonthReset(timeZone: string, now: Date = new Date()): Date {
+  const p = parts(timeZone, now);
+  const midnightAsUtc = Date.UTC(p.year, p.month, 1);
+  let guess = midnightAsUtc;
+  for (let i = 0; i < 2; i++) guess = midnightAsUtc - zoneOffsetMs(timeZone, new Date(guess));
+  return new Date(guess);
 }
 
 /**

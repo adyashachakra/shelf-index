@@ -434,8 +434,40 @@ project records made at the time. Options are listed only where they were docume
   (home page, sample report, report page, 12-page reader, print layout, Copy link). A4 and US Letter PDFs were
   printed and read, with one sheet per page and no content cut off or running into a footer.
 
----
+### PD-29. More people per day at $0, and the V1.2 release night (25 Dec 2026)
+- **Her request (25 Dec 2026), for tonight's V1.2 release:**
+  - the Safari and browser fixes (done in PR #28, see PD-28);
+  - the highest safe daily audit limit on the free Tavily budget, with a safety margin;
+  - a saved report for the same brand and category offered as a choice, never forced;
+  - a kind message when audits are used up;
+  - audits left this month in the health check;
+  - a plan only for a lighter audit.
+- **Daily limit (Claude, VERIFIED by simulation in the tests):** a full audit reserves 10 credits. The old pacing rule
+  assumed every daily slot is used every day, so raising `DAILY_SCAN_LIMIT` alone would have given early-month audits
+  the lighter depth even in a quiet month.
+  - Claude added an even-pace rule: a depth is also allowed when spending stays at or below an even share of the
+    month's budget up to the end of today. The old rule and the atomic 800-credit ceiling are unchanged.
+  - With 3 a day and every slot used every day, a 31-day month spends at most 800 credits, refuses no audit, and runs
+    at least 2 a day at full depth (the third at the reduced depth).
+  - With 4 a day, the month runs short: late audits drop to the lightest depth or are refused.
+  - Recommendation: set `DAILY_SCAN_LIMIT` to 3 on Production. If the 700-credit policy in PD-03 is ever applied,
+    keep it at 2.
+  - The safety margin comes from two things: the even pace, and real use far below capacity (45 of 800 credits used
+    by 25 Dec). The month counter is shared with Preview.
+- **Saved report as a choice (Claude):** pressing Start audit for a brand and category audited in the last 7 days now
+  offers "See the report from [date]" or "Run a fresh audit". Nothing is used until the visitor chooses. A fresh audit
+  skips the saved report and counts toward every limit as normal. Before this, the saved report was opened
+  automatically.
+- **Limits used up (Claude):**
+  - the form says so kindly and gives the reset in the visitor's own time;
+  - it links to the sample report, and to the recent report for that brand when there is one;
+  - the counter's "Used today" state also links to the sample report.
+  The wording is listed in PR #29 for her review.
+- **Health check:** `quota.auditsLeftThisMonth` (full depth), `quota.auditsLeftThisMonthAtLightestDepth` and
+  `quota.tavilyCreditsLeftThisMonth`.
+- **Lighter audit:** planned in `docs/specs/2026-12-25-lighter-audit-plan.md` (PROPOSED, not built).
 
+---
 ## Deferred or rejected, on record
 - **Deferred beyond V1.2:**
   - the optional market selector and Tavily country boost (M4) and transliteration (M5), by Adyasha Chakra on

@@ -171,7 +171,7 @@ test('P5: without the secret no new audit starts and nothing is written, while a
   const cached = input('Glowwell');
   await saveReport({ ...EXAMPLE_REPORT, id: 'abcdefghij0123456789' }, cached.cacheKey);
   const again = await startAudit(cached, IP);
-  assert.deepEqual(again.body, { status: 'cached', id: 'abcdefghij0123456789' }, 'saved reports do not need the secret');
+  assert.deepEqual(again.body, { status: 'cached', id: 'abcdefghij0123456789', createdAt: EXAMPLE_REPORT.createdAt }, 'saved reports do not need the secret');
 });
 
 test('P6: a counter under the V1.0 unkeyed identifier no longer limits the visitor', async () => {

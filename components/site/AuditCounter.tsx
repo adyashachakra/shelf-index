@@ -96,7 +96,8 @@ export function AuditCounterView({ limits, now }: { limits: LimitsResponse; now:
           <p className="si-counter-h">You have used your audit for today</p>
           <p className="si-counter-t">
             Each visitor gets one free audit a day. You can start another {when}. A brand audited in the last 7 days still
-            opens instantly, and your reports are kept for 7 days in <Link href="/history">My audits</Link>.
+            opens instantly, and your reports are kept for 7 days in <Link href="/history">My audits</Link>. In the
+            meantime, you can read the <Link href="/example">sample report</Link>.
           </p>
         </>
       ) : (

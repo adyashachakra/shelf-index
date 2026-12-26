@@ -4,7 +4,7 @@ import { config, RESERVATION_MAX_AGE_MS, TIER_CREDITS, TIER_ORDER } from '../con
 import { logEvent, safeErrorMessage } from '../log';
 import { envKeys, sharedKeys } from '../cache/keys';
 import type { Tier } from '../types';
-import { dayKey, daysLeftInMonth, monthKey } from './dates';
+import { dayKey, daysInMonth, daysLeftInMonth, monthKey } from './dates';
 import {
   OVERAGE_SCRIPT,
   RESERVE_SCRIPT,
@@ -49,9 +49,16 @@ export function currentQuotaKeys(visitorHash: string, jobId: string, now: Date =
 export function allowedTiers(creditsUsed: number, now: Date = new Date()): Tier[] {
   const ceiling = config.tavilyMonthlyCeiling();
   const remaining = Math.max(0, ceiling - creditsUsed);
-  const auditsLeft = Math.max(1, daysLeftInMonth(config.quotaTimezone(), now) * Math.max(1, config.dailyScanLimit()));
+  const tz = config.quotaTimezone();
+  const auditsLeft = Math.max(1, daysLeftInMonth(tz, now) * Math.max(1, config.dailyScanLimit()));
   const perAudit = Math.floor(remaining / auditsLeft);
-  const tiers = TIER_ORDER.filter((tier) => TIER_CREDITS[tier] <= perAudit);
+  // Even pace (25 Dec 2026): a depth is also allowed when, after it, the month's spending is still at or below an even
+  // share of the budget up to the end of today. The rule above assumes every daily slot is used, so on its own a higher
+  // daily limit gave every early-month audit the lighter depth even when few audits ran. With both rules, a quiet month
+  // keeps full depth, a busy one slows to lighter depths, and the atomic script still refuses anything past the ceiling.
+  const days = daysInMonth(tz, now);
+  const paceLine = (ceiling * (days - daysLeftInMonth(tz, now) + 1)) / days;
+  const tiers = TIER_ORDER.filter((tier) => TIER_CREDITS[tier] <= perAudit || creditsUsed + TIER_CREDITS[tier] <= paceLine);
   // Near the end of the budget the pace can drop below the smallest depth; the atomic
   // script still refuses anything that would cross the ceiling.
   return tiers.length > 0 ? tiers : ['minimal'];
@@ -189,6 +196,24 @@ export interface QuotaSnapshot {
   scanLimit: number;
   creditsThisMonth: number;
   creditCeiling: number;
+}
+
+/**
+ * How many audits this month's research budget still covers (PD-29), for the owner to watch in the health check.
+ * Counted from the credits not yet reserved or spent. Full depth is the most an audit can cost; the lightest depth
+ * the fewest, so the real number lies between the two. The counter is shared by Preview and Production.
+ */
+export function auditsLeftThisMonth(creditsThisMonth: number, ceiling: number = config.tavilyMonthlyCeiling()): {
+  creditsLeft: number;
+  fullAudits: number;
+  lightestAudits: number;
+} {
+  const creditsLeft = Math.max(0, ceiling - creditsThisMonth);
+  return {
+    creditsLeft,
+    fullAudits: Math.floor(creditsLeft / TIER_CREDITS.full),
+    lightestAudits: Math.floor(creditsLeft / TIER_CREDITS.minimal),
+  };
 }
 
 export async function quotaSnapshot(now: Date = new Date()): Promise<QuotaSnapshot> {

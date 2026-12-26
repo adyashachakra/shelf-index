@@ -51,6 +51,15 @@ export async function loadReport(id: string): Promise<Report | null> {
   return null;
 }
 
+/** A cached report for this brand + category, with when it was made (null if unreadable), if one is still stored. */
+export async function findCachedReport(cacheKey: string): Promise<{ id: string; createdAt: string | null } | null> {
+  const id = await findCachedReportId(cacheKey);
+  if (!id) return null;
+  const report = await getJson<Report>(reportKey(id));
+  if (!report) return null;
+  return { id, createdAt: typeof report.createdAt === 'string' ? report.createdAt : null };
+}
+
 /** Id of a cached report for this brand + category, if one exists and is still stored. */
 export async function findCachedReportId(cacheKey: string): Promise<string | null> {
   const id = await getString(pointerKey(cacheKey));
