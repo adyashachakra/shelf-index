@@ -370,10 +370,10 @@ project records made at the time. Options are listed only where they were docume
 - **Fixed (Claude, PROPOSED, for her review in the PR):**
   - The cover said "Gemini recommends it often" and page 4 "Aesop leads the recommendations", although Gemini named
     Aesop in none of the generic questions; every mention came from the brand-specific questions, which are built from
-    Aesop's own profile. When that happens the verdict now says "Gemini names it only for questions about its
-    specialties", page 4 says the mentions are all in the brand-specific questions, page 3 says "all in
+    Aesop's own profile. When that happens the verdict now says "Gemini only names it in its niche" (Adyasha Chakra, 25 Dec 2026; first drafted as "Gemini names it only for questions about its
+    specialties"; the same words follow "Few people talk about it, and" and "People have doubts, and"), page 4 says the mentions are all in the brand-specific questions, page 3 says "all in
     brand-specific questions, none in the generic ones", and page 9 adds "(all in brand-specific questions)" when it
-    ranks the brand first for visibility. This is new wording users see, so it needs her approval.
+    ranks the brand first for visibility. The verdict words are hers; the page 3, 4 and 9 qualifiers await her review in the PR.
   - Page 5 labelled three brand-specific rows "Discovery" (their shopping moment). Brand-specific rows now show the
     question itself; page 9's "Owns" counts them ("5 brand-specific questions"); page 3 names a situation only when
     there is one.

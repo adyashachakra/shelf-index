@@ -86,6 +86,15 @@ function channelIndex(items: readonly EvidenceItem[]): Map<string, string> {
   return out;
 }
 
+/**
+ * The independent-source key of every evidence item, by id, under the same rule as the counts (a video and its
+ * comments share one key). Used where citations are listed, so one source is never cited as if it were two.
+ */
+export function sourceKeyById(evidence: readonly EvidenceItem[]): Map<string, string> {
+  const keys = sourceKeys(evidence, channelIndex(evidence));
+  return new Map(evidence.map((e, i) => [e.id, keys[i]]));
+}
+
 export interface SourceTally {
   excerpts: number;
   sources: number;

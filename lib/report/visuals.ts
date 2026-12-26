@@ -107,12 +107,46 @@ export interface DiscoverabilityRow {
   state: QuestionState;
 }
 
+/** Content words of a buyer question, without the brand's name, for spotting the same question asked twice. */
+function questionWords(text: string, brand: string): Set<string> {
+  const stop = new Set(['the', 'and', 'for', 'are', 'is', 'do', 'does', 'what', 'which', 'how', 'can', 'any', 'these', 'this', 'their', 'its', 'products', 'product', 'brand', 'brands', 'with', 'from', 'about', 'there', 'they', 'or', 'of', 'to', 'in', 'on', 'a', 'an', 'my', 'i', 'it', 'be']);
+  const own = new Set(brand.toLowerCase().split(/[^a-z0-9]+/));
+  return new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !stop.has(w) && !own.has(w)).map((w) => w.replace(/s$/, '')));
+}
+
+/**
+ * The same question asked twice (a category question and a customer's: "Are the products suitable for sensitive
+ * skin?" and "Are Aesop products suitable for sensitive or acne-prone skin?", Aesop acceptance audit, 25 Dec 2026):
+ * true when every content word of the shorter (at least two) is in the longer.
+ */
+export function sameBuyerQuestion(a: string, b: string, brand: string): boolean {
+  const [x, y] = [questionWords(a, brand), questionWords(b, brand)].sort((p, q) => p.size - q.size);
+  return x.size >= 2 && [...x].every((w) => y.has(w));
+}
+
+const STATE_ORDER: Record<QuestionState, number> = { missing: 0, partial: 1, uncertain: 2, answered: 3 };
+
 export function discoverability(report: Report): { rows: DiscoverabilityRow[]; answered: number; partial: number; missing: number } {
-  const rows = report.contentGap.detail.checklist.map((item) => {
+  const all = report.contentGap.detail.checklist.map((item) => {
     const cls = evidenceClass(item);
     const state: QuestionState = cls === 'clear' ? 'answered' : cls === 'touched_on' ? 'partial' : cls === 'uncertain' ? 'uncertain' : 'missing';
     return { item, state };
   });
+  // Duplicates are merged into one row. The customer's wording is kept (it says customers raised it), with the
+  // weaker of the two site readings, so a merged row never shows more coverage than either check found.
+  const rows: typeof all = [];
+  for (const row of all) {
+    const twin = rows.findIndex((r) => sameBuyerQuestion(r.item.text, row.item.text, report.brand));
+    if (twin === -1) {
+      rows.push(row);
+      continue;
+    }
+    const kept = rows[twin];
+    const item = row.item.source === 'customer_concern' && kept.item.source !== 'customer_concern' ? row.item : kept.item;
+    const state = STATE_ORDER[row.state] < STATE_ORDER[kept.state] ? row.state : kept.state;
+    const from = state === row.state ? row.item : kept.item;
+    rows[twin] = { item: { ...from, id: item.id, source: item.source, text: item.text }, state };
+  }
   return {
     rows,
     answered: rows.filter((r) => r.state === 'answered').length,

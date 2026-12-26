@@ -8,7 +8,7 @@
 import type { BetweenLinesCheck, CategoryQuestion, ChecklistItem, ClaimCheck, FixItem, Report, Theme } from '../types';
 import { sisterBrandsOf, visibilitySplit } from '../audit/brand-plan';
 import { MARKET_DISCLOSURE } from './disclosures';
-import { AUDIENCE_KINDS, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
+import { AUDIENCE_KINDS, sourceKeyById, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
 import { discoverability, opinionSplit, perceptualMap, shareOfVoice, type QuestionState } from './visuals';
 
 export const PAGE_TITLES = [
@@ -48,6 +48,7 @@ export type CiteKind = 'gemini' | 'audience' | 'site' | 'other';
 
 export class Cites {
   private byKey = new Map<string, Citation>();
+  private keys: Map<string, string> | undefined;
   readonly list: Citation[] = [];
   constructor(private report: Report) {}
 
@@ -81,7 +82,15 @@ export class Cites {
 
   many(ids: string[], max = 3): number[] {
     const out: number[] = [];
+    // One citation per independent source: a video and its own comments (or two pages of one site) are one source,
+    // so citing both read as two sources (Aesop acceptance audit, 25 Dec 2026, the page 10 risk box).
+    // Only what people say is collapsed; the brand's own pages are cited one by one, as each answers its own question.
+    this.keys ??= sourceKeyById(this.report.evidence.filter((e) => AUDIENCE_KINDS.has(e.kind)));
+    const seen = new Set<string>();
     for (const id of ids) {
+      const key = this.keys.get(id);
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
       const n = this.ev(id);
       if (n !== null && !out.includes(n)) out.push(n);
       if (out.length >= max) break;
@@ -252,7 +261,7 @@ export function namedOnlyInBrandSpecific(report: Report): boolean {
   const s = visibilitySplitOf(report);
   return !!s && s.generic.counted > 0 && s.generic.named === 0 && s.specific.named > 0;
 }
-export const SPECIFIC_ONLY_PHRASE = 'names it only for questions about its specialties';
+export const SPECIFIC_ONLY_PHRASE = 'only names it in its niche';
 
 /** How often Gemini names the brand, as the words after "Gemini", qualified when only brand-specific questions did. */
 export function geminiPhrase(report: Report): string | null {

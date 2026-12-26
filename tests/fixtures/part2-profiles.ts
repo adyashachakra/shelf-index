@@ -58,6 +58,7 @@ export const AESOP: TestBrand = {
       { text: 'Is Aesop worth the price for everyday hand care?', moment: 'comparison', why: 'Shoppers weigh its price' },
       // Fails: a budget question for a premium brand.
       { text: 'What are some cheap alternatives to fancy hand soap?', moment: 'comparison', why: 'Price comparison' },
+      // Fails since 25 Dec 2026: leads with the signature ingredient.
       { text: 'Which botanical body balms feel rich without being greasy?', moment: 'comparison', why: 'Body balms are a hero product' },
       { text: "What's a good gift for someone who loves herbal scents?", moment: 'ready_to_buy', why: 'Buying a host gift' },
     ],
@@ -65,6 +66,8 @@ export const AESOP: TestBrand = {
   expectRejected: [
     { text: 'Is Aesop worth the price for everyday hand care?', reason: 'names the brand' },
     { text: 'What are some cheap alternatives to fancy hand soap?', reason: 'asks about budget buys' },
+    // Leading (25 Dec 2026): "botanical" is the brand's signature ingredient in its profile.
+    { text: 'Which botanical body balms feel rich without being greasy?', reason: "uses the brand's signature ingredient" },
   ],
   // Drugstore brands (CeraVe, La Roche-Posay, Cetaphil) are named only in the generic answers, as in the saved Aesop
   // report. Sister brands also appear in brand-specific answers, to prove they are flagged and never chosen.

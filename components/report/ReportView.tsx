@@ -19,6 +19,7 @@ import { FixList } from './FixList';
 import { ModuleTabs } from './ModuleTabs';
 import { NamedByAi, type NamedRow } from './NamedByAi';
 import { ScoreCards } from './ScoreCards';
+import { forRender } from '@/lib/report/render-ready';
 import { SourcesAndMethod } from './SourcesAndMethod';
 import { Box, DataTag, OpinionUnits, PerceptualMap, ShareOfVoice } from './visuals';
 
@@ -233,7 +234,9 @@ function Planned({ title, text, rows }: { title: string; text: string; rows: str
   );
 }
 
-export function ReportView({ report, pdfHref, linkPath }: { report: Report; pdfHref?: string; linkPath?: string }) {
+export function ReportView({ report: stored, pdfHref, linkPath }: { report: Report; pdfHref?: string; linkPath?: string }) {
+  // The stored report with the readings worked out at render time (measured fixes, small-sample confidence).
+  const report = forRender(stored);
   const readerHref = pdfHref?.replace(/\?print=1$/, '');
   const pdf = pdfHref ? (
     <>

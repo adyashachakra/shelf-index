@@ -132,7 +132,9 @@ test('perception: weighted formula, raw counts kept separately', () => {
   }
   const fourSites = items.slice(0, 12).map((item, i) => ({ ...item, domain: `s${i % 4}.com`, url: `https://s${i % 4}.com/p${i}`, sourceUrl: `https://s${i % 4}.com/p${i}` }));
   const four = scorePerception(fourSites, labels.slice(0, 12));
-  assert.equal(four.metric.status === 'scored' ? four.metric.confidence : '', 'medium', '12 items from 4 independent sources is medium');
+  // Since 25 Dec 2026, fewer than 20 counted opinions is a small sample with low confidence (Adyasha Chakra).
+  assert.equal(four.metric.status === 'scored' ? four.metric.confidence : '', 'low', '12 items from 4 independent sources is a small sample: low');
+  assert.match(four.metric.status === 'scored' ? four.metric.confidenceReason : '', /small sample, fewer than 20/);
   assert.equal(detail.voiceScores.customer, sentimentScore({ positive: 4, mixed: 1, negative: 1 }));
   assert.equal(detail.voiceScores.creator, null, 'fewer than 5 creator items: not scored on its own');
   assert.deepEqual(detail.sourceTypes, ['customer', 'creator', 'publication']);

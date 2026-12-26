@@ -9,6 +9,7 @@ import {
   BRAND_SPECIFIC_QUESTIONS,
   GENERIC_QUESTIONS,
   languageProblem,
+  leadingProblem,
   MAX_RIVALS,
   MIN_DIRECT_RIVALS,
   namesInProfile,
@@ -461,4 +462,25 @@ test('sister brands: every known brand of the parent is flagged, even when Gemin
   const c = planCompetitors({ brand: 'Aesop', profile, questions: plan.questions, answers })!;
   assert.ok(!c.chosen.some((r) => r.name === 'La Roche-Posay'), 'La Roche-Posay is never a rival of Aesop');
   assert.ok(c.sisters.includes('La Roche-Posay'), 'and it is flagged as a sister brand');
+});
+
+// Leading questions (Adyasha Chakra, 25 Dec 2026): at most one brand trait; never the home country, packaging or
+// signature ingredient. Checked with the Aesop profile, whose traits are botanical skin care, amber packaging, herbal
+// scents and an Australian home.
+test('a brand-specific question never leads to the brand', () => {
+  const p = AESOP.profile;
+  assert.equal(leadingProblem('What are the best Australian skincare brands?', p), "uses the brand's home country");
+  assert.equal(leadingProblem('Which hand washes come in amber glass bottles?', p), "uses the brand's packaging");
+  assert.equal(leadingProblem('Which botanical face serums are worth it?', p), "uses the brand's signature ingredient");
+  assert.equal(leadingProblem('Which cruelty-free hand washes have signature herbal scents?', p), "uses more than one of the brand's traits");
+  assert.equal(leadingProblem("What's a good gift for someone who loves herbal scents?", p), null, 'one trait is allowed');
+  assert.equal(leadingProblem('What are the best high-end hand washes?', p), null);
+  // A brand with no packaging, country or ingredient in its profile is not blocked by those words.
+  const plain: BrandProfile = { ...p, description: 'A skincare brand.', knownFor: ['Gentle cleansers'], strengths: ['Good value'], homeMarket: undefined };
+  assert.equal(leadingProblem('Which cleansers come in glass bottles?', plain), null);
+  for (const t of TEST_BRANDS) {
+    for (const q of planFor(t).questions.filter((x) => x.kind === 'brand_specific')) {
+      assert.equal(leadingProblem(q.text, t.profile), null, `${t.brand}: "${q.text}" is asked, so it must not lead`);
+    }
+  }
 });

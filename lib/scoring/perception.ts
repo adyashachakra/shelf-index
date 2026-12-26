@@ -166,11 +166,14 @@ export function scorePerception(
   const discussions = sample.counted.discussions;
   let confidence: ConfidenceLevel = 'low';
   if (raw.counted >= 25 && independent >= 8 && sourceTypes.length >= 2 && discussions > 0) confidence = 'high';
-  else if (raw.counted >= 12 && independent >= 4) confidence = 'medium';
+  // Under 20 counted opinions is a small sample: low confidence (Adyasha Chakra, 25 Dec 2026; was 12).
+  else if (raw.counted >= 20 && independent >= 4) confidence = 'medium';
   const notHigh =
     confidence === 'high'
       ? ''
-      : raw.counted < 25
+      : raw.counted < 20
+        ? ' Low: a small sample, fewer than 20 counted opinions.'
+        : raw.counted < 25
         ? ' Not high: fewer than 25 counted opinions.'
         : independent < 8
           ? ' Not high: fewer than 8 independent sources.'
