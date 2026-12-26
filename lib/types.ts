@@ -816,5 +816,8 @@ export type StartErrorCode =
   | 'too_many_requests';
 
 export type StartResponse =
-  | { status: 'started' | 'in_progress' | 'cached'; id: string }
-  | { status: 'error'; code: StartErrorCode; message: string };
+  | { status: 'started' | 'in_progress'; id: string }
+  /** A report for the same brand and category from the last 7 days. The visitor chooses: open it, or run a fresh audit. */
+  | { status: 'cached'; id: string; createdAt: string | null }
+  /** resetAt (ISO): when a refused limit opens again, so the browser can say it in the visitor's own time. */
+  | { status: 'error'; code: StartErrorCode; message: string; resetAt?: string };

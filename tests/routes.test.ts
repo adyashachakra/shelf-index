@@ -115,8 +115,13 @@ test('unknown or malformed audit ids give a 404, never an error page', async () 
 test('the setup self-check reports pass/fail and never a secret', async () => {
   const response = await health();
   const text = await response.text();
-  const body = JSON.parse(text) as { ok: boolean; environment: Record<string, string>; atomicScripts: { ok: boolean }; geminiLimits: { mode: string } };
+  const body = JSON.parse(text) as { ok: boolean; environment: Record<string, string>; atomicScripts: { ok: boolean }; geminiLimits: { mode: string }; quota: Record<string, number> };
   assert.equal(body.ok, true);
+  // PD-29: the audits this month's research budget still covers, at full and at the lightest depth.
+  const q = body.quota;
+  assert.equal(q.tavilyCreditsLeftThisMonth, Math.max(0, q.tavilyMonthlyCeiling - q.tavilyCreditsReservedOrSpentThisMonth));
+  assert.equal(q.auditsLeftThisMonth, Math.floor(q.tavilyCreditsLeftThisMonth / 10));
+  assert.equal(q.auditsLeftThisMonthAtLightestDepth, Math.floor(q.tavilyCreditsLeftThisMonth / 3));
   assert.equal(body.atomicScripts.ok, true);
   assert.equal(body.environment.GEMINI_API_KEY, 'set');
   assert.equal(body.geminiLimits.mode, 'one request at a time, reactive');

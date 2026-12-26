@@ -12,12 +12,12 @@ import {
   releaseJobLock,
   saveMeta,
 } from '../cache/jobs';
-import { findCachedReportId } from '../cache/reports';
+import { findCachedReport } from '../cache/reports';
 import { config, GEMINI_REQUESTS_PER_AUDIT, missingRequiredEnv, STAGE_BUDGET_MS, USER_MESSAGES } from '../config';
 import { brandKey } from '../evidence/brand-match';
 import { identityStopMessage } from '../evidence/identity';
 import { logEvent, safeErrorMessage } from '../log';
-import { dayKey } from '../quota/dates';
+import { dayKey, nextMonthReset, nextQuotaReset } from '../quota/dates';
 import { hasDailyRoomForAudit, isGeminiDailyExhausted } from '../quota/gemini-limiter';
 import { reserveAudit, settleReservation, sweepStaleReservations } from '../quota/reservations';
 import { VISITOR_KEY_ENV, VISITOR_KEY_PREVIOUS_ENV, visitorIds, visitorKeyProblem } from '../quota/visitor-id';
@@ -59,14 +59,28 @@ export interface StartResult {
 }
 
 function startError(httpStatus: number, code: StartErrorCode, message: string): StartResult {
-  return { httpStatus, body: { status: 'error', code, message } };
+  // The limits say when they open again, so the browser can show it in the visitor's own time. Gemini's daily
+  // allowance resets at midnight Pacific, like the daily counters; the research budget on the 1st of the month.
+  const tz = config.quotaTimezone();
+  const resetAt =
+    code === 'daily_limit' || code === 'visitor_limit' || code === 'gemini_quota'
+      ? nextQuotaReset(tz).toISOString()
+      : code === 'monthly_limit'
+        ? nextMonthReset(tz).toISOString()
+        : undefined;
+  return { httpStatus, body: resetAt ? { status: 'error', code, message, resetAt } : { status: 'error', code, message } };
 }
 
 /**
  * Begin an audit, or point the visitor at an existing report or a running audit for the same
  * brand + category. All limits are claimed in one atomic step before any API is called.
  */
-export async function startAudit(input: AuditInput, visitorIp: string): Promise<StartResult> {
+/**
+ * `fresh`: the visitor saw the report saved for this brand and category in the last 7 days and chose "Run a fresh
+ * audit". The saved report is then skipped and the audit runs under every normal limit. Without it, a saved report is
+ * offered first and nothing is used: the browser lets the visitor choose, and never opens it for them.
+ */
+export async function startAudit(input: AuditInput, visitorIp: string, options: { fresh?: boolean } = {}): Promise<StartResult> {
   const missing = missingRequiredEnv();
   if (missing.length > 0) {
     logEvent('start_blocked_setup', { missing: missing.join(',') });
@@ -79,8 +93,10 @@ export async function startAudit(input: AuditInput, visitorIp: string): Promise<
     return startError(503, 'setup', USER_MESSAGES.keyNamespace);
   }
 
-  const cached = await findCachedReportId(input.cacheKey);
-  if (cached) return { httpStatus: 200, body: { status: 'cached', id: cached } };
+  if (!options.fresh) {
+    const cached = await findCachedReport(input.cacheKey);
+    if (cached) return { httpStatus: 200, body: { status: 'cached', id: cached.id, createdAt: cached.createdAt } };
+  }
 
   const running = await getInflight(input.cacheKey);
   if (running) {

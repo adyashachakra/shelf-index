@@ -11,7 +11,7 @@ import { getNumber } from '../lib/clients/redis';
 import { USER_MESSAGES } from '../lib/config';
 import { redact } from '../lib/log';
 import { reservationState } from '../lib/quota/reservations';
-import type { JobSnapshot, Report } from '../lib/types';
+import type { JobSnapshot, Report, StartResponse } from '../lib/types';
 import { validateAuditInput } from '../lib/validation/input';
 import { installMockFetch, newMockState, type MockState } from './helpers/mock-apis';
 import { startShim, type Shim } from './helpers/upstash-shim';
@@ -368,12 +368,27 @@ test('keys travel only in headers and never reach the logs', () => {
   );
 });
 
-test('repeat requests are served from the cache; limits and duplicates are enforced', async () => {
+/** A refused start, with the reset time it now carries checked separately (PD-29). */
+function refused(body: StartResponse, code: string, message: string, resetIn: 'day' | 'month'): void {
+  assert.equal(body.status, 'error');
+  if (body.status !== 'error') return;
+  const { resetAt, ...rest } = body;
+  assert.deepEqual(rest, { status: 'error', code, message });
+  const wait = Date.parse(resetAt ?? '') - Date.now();
+  assert.ok(wait > 0 && wait <= (resetIn === 'day' ? 25 : 32 * 24) * 3_600_000, `resetAt ${resetAt} is the next ${resetIn}`);
+}
+
+test('repeat requests are offered the saved report; limits and duplicates are enforced', async () => {
   const again = await startAudit(input('glowwell'), '198.51.100.1');
-  assert.deepEqual(again.body, { status: 'cached', id: firstId }, 'same brand + category within 7 days costs nothing');
+  const saved = await loadReport(firstId);
+  assert.deepEqual(again.body, { status: 'cached', id: firstId, createdAt: saved?.createdAt }, 'same brand + category within 7 days costs nothing');
+
+  // "Run a fresh audit" skips the saved report and meets the normal limits: this visitor has used today's audit.
+  const freshRefused = await startAudit(input('glowwell'), '203.0.113.9', { fresh: true });
+  refused(freshRefused.body, 'visitor_limit', USER_MESSAGES.visitorLimit, 'day');
 
   const sameVisitor = await startAudit(input('Brand Two'), '203.0.113.9');
-  assert.deepEqual(sameVisitor.body, { status: 'error', code: 'visitor_limit', message: USER_MESSAGES.visitorLimit });
+  refused(sameVisitor.body, 'visitor_limit', USER_MESSAGES.visitorLimit, 'day');
 
   const second = await startAudit(input('Brand Two'), '198.51.100.2');
   assert.equal(second.body.status, 'started');
@@ -391,7 +406,7 @@ test('repeat requests are served from the cache; limits and duplicates are enfor
   assert.equal(resv?.state, 'settled');
   assert.equal(resv?.spent, 0, 'a search the provider refused is not charged to the budget');
   const blocked = await startAudit(input('Brand Three'), '198.51.100.4');
-  assert.deepEqual(blocked.body, { status: 'error', code: 'monthly_limit', message: USER_MESSAGES.monthlyLimit });
+  refused(blocked.body, 'monthly_limit', USER_MESSAGES.monthlyLimit, 'month');
 });
 
 test('YouTube being unavailable does not stop an audit', async () => {
@@ -415,6 +430,9 @@ test('the daily limit refuses the next audit with the agreed message', async () 
   const third = await startAudit(input('Brand Four'), '198.51.100.6');
   assert.equal(third.body.status, 'started');
   const fourth = await startAudit(input('Brand Five'), '198.51.100.7');
-  assert.deepEqual(fourth.body, { status: 'error', code: 'daily_limit', message: USER_MESSAGES.dailyLimit });
+  refused(fourth.body, 'daily_limit', USER_MESSAGES.dailyLimit, 'day');
   assert.equal(fourth.httpStatus, 429);
+  // A fresh audit of a saved brand counts toward the daily limit like any other.
+  const freshFull = await startAudit(input('glowwell'), '198.51.100.8', { fresh: true });
+  refused(freshFull.body, 'daily_limit', USER_MESSAGES.dailyLimit, 'day');
 });

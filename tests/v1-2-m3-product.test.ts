@@ -403,13 +403,16 @@ test('allowedTiers: the depth pace follows Pacific days and the real 800-credit 
     // 15 Nov 2026, noon Pacific: 16 days left, 800 / 48 = 16 credits per audit, so every depth is allowed.
     assert.deepEqual(allowedTiers(0, new Date('2026-11-15T20:00:00Z')), ['full', 'reduced', 'minimal']);
     // A full audit needs 10 credits since format 12 (the "best of" list search), so the dates below changed with it.
-    // 1 Dec 2026, noon Pacific: 31 days left, 800 / 93 = 8, below the 10 a full audit needs.
-    assert.deepEqual(allowedTiers(0, new Date('2026-12-01T20:00:00Z')), ['reduced', 'minimal']);
-    // 6 Dec 2026 05:00 UTC is still 5 Dec in Pacific time: 27 days left, 800 / 81 = 9, so no full depth.
-    // (Counting UTC days would give 26 days and 800 / 78 = 10, wrongly allowing full depth.)
-    assert.deepEqual(allowedTiers(0, new Date('2026-12-06T05:00:00Z')), ['reduced', 'minimal']);
-    // Later that day in Pacific time (6 Dec, noon): 26 days left, 800 / 78 = 10, full depth is allowed again.
-    assert.deepEqual(allowedTiers(0, new Date('2026-12-06T20:00:00Z')), ['full', 'reduced', 'minimal']);
+    // 1 Dec 2026, noon Pacific: 31 days left, 800 / 93 = 8, below the 10 a full audit needs by the slot rule. The even
+    // pace (25 Dec 2026) still allows it: nothing spent, and today's even share is 800 / 31 = 25.8 credits.
+    assert.deepEqual(allowedTiers(0, new Date('2026-12-01T20:00:00Z')), ['full', 'reduced', 'minimal']);
+    // Same day, 20 credits already spent: 30 would pass today's 25.8, and 780 / 93 = 8, so no full depth.
+    assert.deepEqual(allowedTiers(20, new Date('2026-12-01T20:00:00Z')), ['reduced', 'minimal']);
+    // 6 Dec 2026 05:00 UTC is still 5 Dec in Pacific time: the even share is 800 x 5 / 31 = 129, so 125 spent leaves no
+    // room for 10. (Counting UTC days would give 6 days and 154, wrongly allowing full depth.)
+    assert.deepEqual(allowedTiers(125, new Date('2026-12-06T05:00:00Z')), ['reduced', 'minimal']);
+    // Later that day in Pacific time (6 Dec, noon): the even share is 154, so full depth is allowed again.
+    assert.deepEqual(allowedTiers(125, new Date('2026-12-06T20:00:00Z')), ['full', 'reduced', 'minimal']);
     // Nearly all of the 800 used: the pace drops below every depth and only "minimal" is offered.
     assert.deepEqual(allowedTiers(795, new Date('2026-12-15T20:00:00Z')), ['minimal']);
   } finally {
@@ -539,4 +542,56 @@ test('N4 whole audit: runClaimCheck passes each claim\'s type to the price gate'
   assert.equal(availability.verdict, 'supported', 'a shop description is not held to the price rule');
   assert.notEqual(pricing.verdict, 'supported', 'a pricing claim needs the price level in the quoted words');
   assert.match(pricing.note ?? '', /do not state the brand's price level/);
+});
+
+// PD-29 (25 Dec 2026): with 3 audits a day, a month where every slot is used every day stays inside the 800 credits,
+// with no audit refused and none below the reduced depth. With 4, the month runs short.
+function busiestMonth(dailyLimit: number, start: string, days: number): { spent: number; refused: number; tiers: Record<string, number> } {
+  const saved = { ceiling: process.env.TAVILY_MONTHLY_CREDIT_CEILING, daily: process.env.DAILY_SCAN_LIMIT, tz: process.env.QUOTA_TIMEZONE };
+  delete process.env.TAVILY_MONTHLY_CREDIT_CEILING;
+  delete process.env.QUOTA_TIMEZONE;
+  process.env.DAILY_SCAN_LIMIT = String(dailyLimit);
+  const credits = { full: 10, reduced: 5, minimal: 3 } as const;
+  let spent = 0;
+  let refused = 0;
+  const tiers: Record<string, number> = { full: 0, reduced: 0, minimal: 0 };
+  try {
+    for (let d = 0; d < days; d++) {
+      const at = new Date(Date.parse(start) + d * 86_400_000);
+      for (let a = 0; a < dailyLimit; a++) {
+        // The RESERVE script takes the deepest allowed depth that still fits under the ceiling.
+        const tier = allowedTiers(spent, at).find((t) => spent + credits[t] <= 800);
+        if (!tier) refused += 1;
+        else {
+          spent += credits[tier];
+          tiers[tier] += 1;
+        }
+      }
+    }
+  } finally {
+    for (const [key, value] of [['TAVILY_MONTHLY_CREDIT_CEILING', saved.ceiling], ['DAILY_SCAN_LIMIT', saved.daily], ['QUOTA_TIMEZONE', saved.tz]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+  return { spent, refused, tiers };
+}
+
+test('a 3-a-day limit fits the 800-credit month even when every slot is used; 4 a day does not', () => {
+  const three = busiestMonth(3, '2027-01-01T20:00:00Z', 31);
+  assert.ok(three.spent <= 800, `spent ${three.spent}`);
+  assert.equal(three.refused, 0);
+  assert.equal(three.tiers.minimal, 0, JSON.stringify(three.tiers));
+  assert.ok(three.tiers.full >= 62, `at least 2 full audits a day: ${JSON.stringify(three.tiers)}`);
+  const four = busiestMonth(4, '2027-01-01T20:00:00Z', 31);
+  assert.ok(four.refused > 0 || four.tiers.minimal > 0, JSON.stringify(four));
+  // A quiet month (1 audit a day) keeps full depth throughout, at any limit.
+  const saved = process.env.DAILY_SCAN_LIMIT;
+  process.env.DAILY_SCAN_LIMIT = '3';
+  try {
+    for (let d = 0; d < 31; d++) assert.equal(allowedTiers(d * 10, new Date(Date.parse('2027-01-01T20:00:00Z') + d * 86_400_000))[0], 'full');
+  } finally {
+    if (saved === undefined) delete process.env.DAILY_SCAN_LIMIT;
+    else process.env.DAILY_SCAN_LIMIT = saved;
+  }
 });
