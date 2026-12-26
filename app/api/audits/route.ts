@@ -34,7 +34,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!input.ok) return json(400, { status: 'error', code: 'invalid', message: input.message });
 
   try {
-    const result = await startAudit(input.value, ip);
+    // "Run a fresh audit": only an explicit true skips the saved report; anything else offers it first.
+    const fresh = typeof body === 'object' && body !== null && (body as Record<string, unknown>).fresh === true;
+    const result = await startAudit(input.value, ip, { fresh });
     return json(result.httpStatus, result.body);
   } catch (err) {
     logEvent('start_error', { error: safeErrorMessage(err) });

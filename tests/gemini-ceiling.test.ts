@@ -401,7 +401,7 @@ test('6e. a healthy audit is unchanged: 16 requests, no ceiling, no ceiling warn
   assert.deepEqual(await shim.raw('KEYS', 'si:cache:*'), [`si:cache:v12:${input().cacheKey}`]);
   ipCounter += 1;
   const repeat = await startAudit(input(), `203.0.113.${ipCounter}`);
-  assert.deepEqual(repeat.body, { status: 'cached', id });
+  assert.deepEqual(repeat.body, { status: 'cached', id, createdAt: report.createdAt });
   assert.equal(state.generateCalls, 16, 'serving the cached report sends nothing');
 });
 

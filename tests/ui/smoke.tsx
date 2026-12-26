@@ -11,6 +11,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { EvidenceRefs } from '@/components/report/parts';
 import { ReportView } from '@/components/report/ReportView';
 import { AuditCounterView, type LimitsResponse } from '@/components/site/AuditCounter';
+import { LimitNotice, RecentChoice } from '@/components/AuditForm';
 import { ReportDocument } from '@/components/report/ReportDocument';
 import { EXAMPLE_REPORT } from '@/lib/report/example-report';
 import type { Report, SetAsideEvidence } from '@/lib/types';
@@ -245,6 +246,24 @@ const checks: [string, string, string[]][] = [
     console.error('The counter must show nothing when the limits are not known');
     process.exitCode = 1;
   }
+}
+// PD-29: a brand audited in the last 7 days offers a choice; a refused start says when, kindly, and where to read now.
+{
+  const noop = () => undefined;
+  const at = new Date('2026-12-17T03:21:00.000Z');
+  const recent = { id: 'abcdefghij0123456789', createdAt: '2026-12-15T21:31:00.000Z' };
+  const choice = renderToStaticMarkup(<RecentChoice recent={recent} brand="Aesop" category="Skincare &amp; Beauty" busy={false} onFresh={noop} onOpen={noop} onChange={noop} timeZone="America/New_York" />);
+  const daily = renderToStaticMarkup(<LimitNotice code="daily_limit" message="x" resetAt="2026-12-17T08:00:00.000Z" recent={null} now={at} />);
+  const visitor = renderToStaticMarkup(<LimitNotice code="visitor_limit" message="x" resetAt="2026-12-17T08:00:00.000Z" recent={recent} now={at} timeZone="America/New_York" />);
+  const monthly = renderToStaticMarkup(<LimitNotice code="monthly_limit" message="This month's budget is used up." resetAt="2027-01-01T08:00:00.000Z" recent={null} now={at} timeZone="America/Los_Angeles" />);
+  const expect: [string, string, string[]][] = [
+    ['recent-choice', choice, ['was audited on 15 Dec 2026', 'See the report from 15 Dec 2026', 'href="/report/abcdefghij0123456789"', 'Run a fresh audit', 'counts as one of your free daily', 'Change brand or category']],
+    ['limit-daily', daily, ["Sorry, today&#x27;s free audits are all used.", 'your time, in 4 h 39 min.', 'Read the sample report', 'href="/example"']],
+    ['limit-visitor', visitor, ['You have used your free audit for today.', 'See the report from 15 Dec 2026', 'the recent report for this brand', 'Read the sample report']],
+    ['limit-monthly', monthly, ["This month&#x27;s budget is used up.", 'New audits open again on 1 Jan 2027', 'Read the sample report']],
+  ];
+  for (const [name, out, needles] of expect) for (const n of needles) if (!out.includes(n)) { console.error(`MISSING in ${name}: ${n}`); process.exitCode = 1; }
+  if (daily.includes('recent report')) { console.error('No recent report link without a recent report'); process.exitCode = 1; }
 }
 // The illustrative example never offers a link to a report that does not exist.
 {

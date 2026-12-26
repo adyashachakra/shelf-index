@@ -339,6 +339,12 @@ she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to
    - `GEMINI_RPM` and `GEMINI_RPD`, and any of `DAILY_SCAN_LIMIT`, `PER_VISITOR_DAILY_LIMIT`,
      `TAVILY_MONTHLY_CREDIT_CEILING`, `QUOTA_TIMEZONE`, holding the values you intend (unset means the
      defaults: 2 audits a day, 1 per visitor, 800 credits a month, Pacific time).
+   - **The one change for V1.2 (PD-29, do it before merging):** `DAILY_SCAN_LIMIT` = `3`, for **Production**
+     only. If the name exists, edit its value to 3. If not, add it with the value 3 and only "Production" ticked.
+     Leave Preview as it is. Done before merging, the release deployment picks it up, so no redeploy is needed.
+     V1.1 keeps serving 2 a day until the release deployment is live. This is the highest limit that the
+     800-credit month covers even if every slot is used every day. Keep 2 if the 700-credit policy (PD-03)
+     is ever applied.
 5. **Quotas.** On the live site's `/api/health` (no audit, one Gemini model check):
    - `"ok": true`; `geminiLimits.requestsSentToday` well below `requestsPerDay`;
    - `quota.tavilyCreditsReservedOrSpentThisMonth` matches this month's usage on app.tavily.com. If
@@ -404,11 +410,14 @@ she had decided (decision D-A) to keep the Instant Rollback route to V1.0 and to
 
 12. **`/api/health`** on the live address shows `"ok": true` and `"notes": []`;
     `SI_VISITOR_HASH_KEY` `"set"` and `SI_VISITOR_HASH_KEY_PREVIOUS` `"unset"`; `keyNamespace`
-    `"value": "none"`; `geminiLimits` and `quota` at the expected values.
+    `"value": "none"`; `geminiLimits` and `quota` at the expected values: `quota.dailyLimit` 3 (PD-29), and
+    `quota.auditsLeftThisMonth`, the full audits the month's research budget still covers. Watch that number.
 13. **Pages.** The home page form, **Privacy and data** and **Example report** open without errors. The
     home page shows the daily audit counter above the form (or nothing, if the counters cannot be read; never 0).
     The example report should show the V1.2 wording, for example "Perception 72, visibility 39: the people who
     discuss the brand mostly like it, and Gemini sometimes brings it up." Check both at desktop and phone width.
+    For a brand audited in the last 7 days, **Review audit** then **Start audit** offers "See the report from
+    [date]" or "Run a fresh audit" (PD-29). Use "See the report"; "Run a fresh audit" would start a live audit.
 14. **Compatibility.** A report link made on V1.1 still opens. (Expected, not a fault: the first audit of
     a brand after the release runs fresh instead of reusing a V1.1 result.)
 15. **First real audit:** only when you decide to run one. It uses one of the day's audits and real

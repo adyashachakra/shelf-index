@@ -4,7 +4,7 @@ import { keyNamespaceProblem } from '@/lib/cache/keys';
 import { config } from '@/lib/config';
 import { safeErrorMessage } from '@/lib/log';
 import { geminiRequestsToday } from '@/lib/quota/gemini-limiter';
-import { quotaSnapshot } from '@/lib/quota/reservations';
+import { auditsLeftThisMonth, quotaSnapshot } from '@/lib/quota/reservations';
 import { visitorKeyProblem, visitorKeyStatus, visitorPreviousKeyStatus } from '@/lib/quota/visitor-id';
 
 // GET /api/health : a setup self-check to open after deploying.
@@ -80,6 +80,11 @@ async function runChecks(): Promise<Record<string, unknown>> {
           tavilyCreditsReservedOrSpentThisMonth: snapshot.creditsThisMonth,
           tavilyMonthlyCeiling: snapshot.creditCeiling,
         };
+        // Audits the month's research budget still covers: at full depth, and at the lightest depth (PD-29).
+        const left = auditsLeftThisMonth(snapshot.creditsThisMonth, snapshot.creditCeiling);
+        quota.tavilyCreditsLeftThisMonth = left.creditsLeft;
+        quota.auditsLeftThisMonth = left.fullAudits;
+        quota.auditsLeftThisMonthAtLightestDepth = left.lightestAudits;
         requestsToday = await geminiRequestsToday();
       } catch {
         quota = null;
