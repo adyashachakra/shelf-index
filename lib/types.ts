@@ -268,6 +268,11 @@ export interface PerceptionDetail {
   byVoice: Record<CountedVoice, number>;
   /** Same formula on one voice only; null when that voice has fewer than 5 counted items. */
   voiceScores: { customer: number | null; creator: number | null; publication: number | null };
+  /**
+   * Format 13. The counted opinions behind each voice score, by evidence id, so a gap between two voices can cite them
+   * (the summary page and the voice-gap fix, Adyasha Chakra, 26 Dec 2026). Absent in older reports.
+   */
+  voiceIds?: { customer: string[]; creator: string[]; publication: string[] };
   sponsoredItems: { evidenceId: string; signals: string[] }[];
   /** The path from material read to opinions counted, by kind of material. */
   sample: { read: SampleCounts; aboutBrand: SampleCounts; counted: SampleCounts };
@@ -501,6 +506,13 @@ export interface CompetitorSection {
   parentCompany?: string;
   /** Format 12. Brands Gemini named that were not chosen, with the reason. */
   notChosen?: { name: string; reason: string }[];
+  /**
+   * Format 13. "review_pages": every sentiment score in this section, the audited brand's included, comes from the
+   * same kind of source (one open-web review search per brand, the same words and sites left out), so the scores
+   * compare. Absent before format 13: the audited brand's row held its full perception score, which also reads
+   * YouTube and discussions, so liking is not ranked across brands (Adyasha Chakra, 26 Dec 2026).
+   */
+  sentimentBasis?: 'review_pages';
 }
 
 // ---------- Synthesis ----------
@@ -690,7 +702,7 @@ export interface IdentitySection {
 
 export interface Report {
   /** 12 for new reports. Older reports are still read: every field added since is optional. */
-  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   id: string;
   /** True only for the bundled example with a fictional brand. */
   illustrative?: boolean;

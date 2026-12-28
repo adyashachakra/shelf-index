@@ -7,7 +7,12 @@
 
 import type { BetweenLinesCheck, CategoryQuestion, ChecklistItem, ClaimCheck, FixItem, Report, Theme } from '../types';
 import { sisterBrandsOf, visibilitySplit } from '../audit/brand-plan';
+import { rivalCounts, type RivalCounts } from '../scoring/competitors';
+import { sameBrand } from '../evidence/brand-match';
 import { MARKET_DISCLOSURE } from './disclosures';
+import { listIsStrength } from './diagnosis';
+import { voiceGap } from './voices';
+export { voiceGap, VOICE_GAP, type VoiceGap } from './voices';
 import { AUDIENCE_KINDS, sourceKeyById, sourceTally, tallyItems, tallyText, type SourceTally } from './sources';
 import { discoverability, opinionSplit, perceptualMap, shareOfVoice, type QuestionState } from './visuals';
 
@@ -455,16 +460,31 @@ function standing(me: number, others: number[]): 'all-similar' | 'top' | 'top-le
   return level ? 'middle-level' : above + 1;
 }
 
+/**
+ * True when the audited brand's sentiment in the competitor table rests on the same kind of source as its rivals'
+ * (Adyasha Chakra, 26 Dec 2026: never rank "least liked" across different evidence types). Format 13 scores every
+ * brand from one review search; an older report compares like with like only when the brand's own counted opinions
+ * all came from review pages.
+ */
+export function sentimentComparable(report: Report): boolean {
+  if (report.competitors.sentimentBasis === 'review_pages') return true;
+  const c = report.perception.detail.sample?.counted;
+  return !!c && c.discussions + c.videos + c.comments === 0;
+}
+
+export const NOT_LIKE_FOR_LIKE = 'Liking not ranked: different kinds of sources';
+
 export function competitiveHeadline(report: Report): string {
   const { points } = perceptualMap(report);
   const me = points.find((p) => p.audited);
   if (!me || points.length < 2) return 'Too few brands placed to compare';
   const n = points.length;
   const rivals = points.filter((p) => !p.audited);
-  const liked = standing(me.sentiment, rivals.map((p) => p.sentiment));
+  const liked = sentimentComparable(report) ? standing(me.sentiment, rivals.map((p) => p.sentiment)) : null;
   const named = standing(me.visibility, rivals.map((p) => p.visibility));
   const likedText =
-    liked === 'all-similar' ? 'Liked about as much as rivals'
+    liked === null ? NOT_LIKE_FOR_LIKE
+    : liked === 'all-similar' ? 'Liked about as much as rivals'
     : liked === 'top' ? 'Best liked'
     : liked === 'top-level' ? 'Among the best liked'
     : liked === 'bottom' ? 'Least liked'
@@ -713,9 +733,67 @@ export function marketLine(report: Report): string {
   return market ? `Market assumed: ${market}. Gemini is asked without a location, so it answers for its default market.` : MARKET_DISCLOSURE;
 }
 
-/** A stored rival reason, with the count of one made singular for reports saved before the fix ("(1 answers in all)"). */
-export function rivalReason(t: string | undefined): string {
-  return (t ?? '').replace(/\(1 answers in all\)/g, '(1 answer in all)');
+/** The counts behind a rival's line, in words: one wording, from rivalCounts, wherever they are shown. */
+export function rivalCountText(c: RivalCounts): string {
+  if (c.named === 0) return "not named in this audit's counted Gemini answers";
+  const rec = c.recommended !== c.named ? ` (recommended in ${c.recommended})` : '';
+  const specific = c.specific > 0 ? `, ${c.specific} of them brand-specific` : '';
+  return `named in ${c.named} of ${c.counted} counted Gemini ${c.counted === 1 ? 'answer' : 'answers'}${rec}${specific}`;
+}
+
+/** A rival's counts read from the stored report, the same way the report was built. */
+export function rivalCountsOf(report: Report, name: string): RivalCounts {
+  const counted = new Set(report.visibility.detail.rows.filter((r) => r.state === 'counted').map((r) => r.questionId));
+  const specific = new Set(report.answers.filter((a) => a.kind === 'brand_specific').map((a) => a.questionId));
+  return rivalCounts(name, report.answers, counted, specific);
+}
+
+/** Counts stored inside a rival's reason by reports saved before format 13, which counted differently. */
+const STORED_COUNTS = [
+  /;\s*(?:not )?named in (?:\d+ of \d+ |this audit's )(?:counted )?Gemini answers?(?: \(recommended in \d+\))?(?:, \d+ of them brand-specific)?/g,
+  /;\s*not named in this audit's (?:counted )?Gemini answers/g,
+];
+
+/**
+ * A rival's reason as shown: why it was chosen, then its counts worked out from the stored answers, so they agree with
+ * the table and the share of voice whatever format the report was saved in ("Named by Gemini in 2 of the brand-specific
+ * answers (4 answers in all)" read 4 where the table read 5, Our Place audit, 26 Dec 2026). Without the report, the
+ * stored line is shown with the count of one made singular.
+ */
+export function rivalReason(t: string | undefined, report?: Report, name?: string): string {
+  const stored = (t ?? '').replace(/\(1 answers in all\)/g, '(1 answer in all)');
+  if (!report || !name || !stored) return stored;
+  let why = stored;
+  for (const re of STORED_COUNTS) why = why.replace(re, '');
+  why = why.replace(/Named by Gemini in \d+ of the brand-specific answers \(\d+ answers? in all\)/, 'Named by Gemini in the brand-specific answers').trim();
+  const c = rivalCountsOf(report, name);
+  // A rival chosen from the brand-specific answers but named only in answers left out of the count says so, instead of
+  // "Named by Gemini ...; not named" (review, 26 Dec 2026).
+  if (c.named === 0 && /^Named by Gemini/.test(why)) return `${why}; named only in answers this audit did not count`;
+  return `${why}; ${rivalCountText(c)}`;
+}
+
+/**
+ * Every place a rival's mentions are counted must agree (Adyasha Chakra, 26 Dec 2026). Returns one line per
+ * disagreement, empty when they all agree: the table's "named in", the reason's counts and page 5's share of voice.
+ */
+export function rivalCountProblems(report: Report): string[] {
+  const out: string[] = [];
+  const sov = shareOfVoice(report).rows;
+  for (const row of report.competitors.rows) {
+    if (row.isAuditedBrand) continue;
+    const c = rivalCountsOf(report, row.name);
+    if (row.appearances !== c.named) out.push(`${row.name}: the table says named in ${row.appearances}, the answers say ${c.named}`);
+    const share = sov.filter((r) => sameBrand(r.brand, row.name)).reduce((n, r) => n + r.mentions, 0);
+    if (share !== c.recommended) out.push(`${row.name}: the share of voice says recommended in ${share}, the answers say ${c.recommended}`);
+    if (row.reason) {
+      const shown = rivalReason(row.reason, report, row.name);
+      const nums = shown.match(/named in (\d+) of (\d+) counted/);
+      if (c.named > 0 && (!nums || Number(nums[1]) !== c.named)) out.push(`${row.name}: the reason does not say named in ${c.named}`);
+      if (/\(\d+ answers? in all\)|named in \d+ of \d+ Gemini answers/.test(shown)) out.push(`${row.name}: the reason still shows an older count`);
+    }
+  }
+  return out;
 }
 
 /** A stored reason shown as a sentence: first letter capitalised, one full stop. */
@@ -864,4 +942,23 @@ export function sisterBrandsShown(report: Report): string[] {
 /** True when a compared rival is in fact a sister brand (same parent company). */
 export function isSisterRival(report: Report, name: string): boolean {
   return sisterBrandsShown(report).some((s) => lc(s) === lc(name));
+}
+
+/**
+ * The "best of" list check beside the visibility reasons, when no reason already states it. On most list pages it is
+ * a strength and says so (Adyasha Chakra, 26 Dec 2026); otherwise the count is given plainly.
+ */
+export function listCheckLine(report: Report): string | null {
+  const diag = report.visibilityDiagnosis;
+  const check = diag?.listCheck;
+  if (!diag || !check || diag.reasons.some((r) => r.id === 'best_of_lists')) return null;
+  if (listIsStrength(check)) return `A strength: ${report.brand} appears in ${check.naming} of the ${check.pages} "best of" pages found for '${check.query}'.`;
+  return `"Best of" list search (${check.query}): ${check.naming} of ${check.pages} list pages read name ${report.brand}.`;
+}
+
+/** The summary page's line for a strong voice gap, or null. */
+export function voiceGapLine(report: Report): string | null {
+  const g = voiceGap(report.perception.detail);
+  if (!g) return null;
+  return `Publications and customers disagree strongly: publications score ${report.brand} ${g.publication} and customers ${g.customer}, ${Math.abs(g.gap)} points apart.`;
 }

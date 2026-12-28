@@ -62,7 +62,7 @@ export function QuestionExplorer() {
           ))}
         </div>
         <div className="si-qr" aria-live="polite">
-          <p className="g">{category.coverage === 'fixed' ? 'A question this audit asks' : 'An example of the questions this category gets'}</p>
+          <p className="g">{category.coverage === 'fixed' ? 'A question from the curated set' : 'An example of the questions this category gets'}</p>
           <h3>{q}</h3>
           {example ? (
             <>

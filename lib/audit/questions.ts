@@ -1,5 +1,6 @@
-// The category question bank. Every brand in a category is asked the same eight questions,
-// which is what makes two brands' visibility scores comparable. Questions never name a brand.
+// The category question bank. Since format 12, each audit asks 3 of these (picked to fit the brand's tier and range)
+// and 5 brand-specific questions (lib/audit/brand-plan.ts), so visibility scores from different brands' audits do not
+// compare directly. Questions never name a brand.
 // Each question covers a different shopper intent.
 //
 // EDIT ME: these are a first draft. Changing a question changes what the score measures,

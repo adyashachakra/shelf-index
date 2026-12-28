@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import { advanceJob, startAudit } from '../lib/audit/pipeline';
 import { loadReport } from '../lib/cache/reports';
+import { rivalCountProblems } from '../lib/report/pages';
 import { resetGeminiFeatureMemory } from '../lib/clients/gemini';
 import { getNumber } from '../lib/clients/redis';
 import { USER_MESSAGES } from '../lib/config';
@@ -100,7 +101,7 @@ test('a full audit runs stage by stage to a finished report', async () => {
   assert.equal(report.model, 'gemini-3.5-flash-lite', 'the model name comes from what the API reported');
   assert.equal(report.methodology.modelConfigured, 'gemini-3.5-flash-lite');
   assert.ok(report.methodology.modelNote.includes('free tier'));
-  assert.equal(report.version, 12);
+  assert.equal(report.version, 13);
   // Format 12: 3 generic questions from the bank and 5 brand-specific ones from the profile, each with its kind and reason.
   assert.deepEqual(report.answers.map((a) => a.questionId), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']);
   assert.ok(report.questionPlan, 'how the questions were chosen is in the report');
@@ -313,6 +314,24 @@ test('competitors: visibility from the same questions; nothing invented', () => 
     assert.equal(row.contentCoverage.status, 'not_measured');
     assert.ok(row.sentiment.status === 'scored' || row.sentiment.status === 'insufficient');
   }
+  // Format 13, like with like (Our Place fixes, 26 Dec 2026): the brand's row is scored from its own review pages only,
+  // the same kind of source as each rival's one search, and its full perception score stays on the perception page.
+  assert.equal(report.competitors.sentimentBasis, 'review_pages');
+  const own = rows[0];
+  const reviewIds = new Set(report.evidence.filter((e) => e.kind === 'review' && !e.competitor).map((e) => e.id));
+  assert.ok(reviewIds.size > 0);
+  assert.ok(own.sentimentSample <= reviewIds.size, 'only review pages are counted in the table row');
+  assert.ok(own.sentimentSample < report.perception.detail.raw.counted, 'fewer than the full perception count, which also reads Reddit and YouTube');
+  if (own.sentiment.status === 'scored') assert.match(own.sentiment.confidenceReason, /^From review pages only/);
+  // Each rival's sentiment search used the brand's own review words, and the rivals Gemini named most were searched.
+  const reviewQuery = state.tavilyQueries.find((q) => q.startsWith('Glowwell skincare'))!;
+  const words = reviewQuery.replace(/^Glowwell skincare /, '');
+  const rivalQueries = state.tavilyQueries.filter((x) => /^(Alba Dermics|Mirelle|Verano Labs) /.test(x));
+  assert.equal(rivalQueries.length, 3, 'three rival searches');
+  for (const q of rivalQueries) assert.equal(q.replace(/^(Alba Dermics|Mirelle|Verano Labs) skincare /, ''), words);
+  // Every count of a rival agrees: the table, the reason and the share of voice.
+  assert.deepEqual(rivalCountProblems(report), []);
+  for (const row of rows.slice(1)) assert.match(row.reason ?? '', /named in \d+ of \d+ counted Gemini answers|not named in this audit's counted Gemini answers/);
 });
 
 test('AI visibility diagnosis: hypotheses worked out in code, each citing evidence from this audit', () => {

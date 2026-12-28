@@ -2,18 +2,18 @@ import 'server-only';
 import { differentBusinessItems, mixedByReaderReason, readablePages } from '../audit/evidence-builders';
 import type { JobData, JobMeta } from '../audit/job';
 import { QUESTION_BANK_VERSION } from '../audit/questions';
-import { AUDIT_MARKET, RIVALS_SEARCHED } from '../audit/brand-plan';
+import { AUDIT_MARKET, RIVALS_SEARCHED, rivalsToSearch } from '../audit/brand-plan';
 import { config, GEMINI_REQUESTS_PER_AUDIT, REPORT_FORMAT_VERSION, USER_MESSAGES } from '../config';
 import { buildAuditNotice } from './audit-notice';
 import { siteOf, sourceTally, tallyText } from './sources';
 import { MARKET_DISCLOSURE } from './disclosures';
-import { marketLine } from './pages';
+import { marketLine, rivalCountText } from './pages';
 import { mostCommonCasing } from '../evidence/brand-match';
 import { addSetAside, brandNotRecognised, identitySection } from '../evidence/identity';
 import { clip } from '../evidence/normalize';
 import { complaintPassagesFor } from '../evidence/themes';
 import { overallConfidence } from '../scoring/confidence';
-import { rankCompetitors, visibilityOverQuestions } from '../scoring/competitors';
+import { rankCompetitors, rivalCounts, visibilityOverQuestions } from '../scoring/competitors';
 import { MIN_COUNTED_ITEMS, scorePerception } from '../scoring/perception';
 import { placementOf, verifiedRecommendations, MIN_COUNTED_QUESTIONS } from '../scoring/visibility';
 import type {
@@ -22,6 +22,7 @@ import type {
   CompetitorSection,
   DisconnectSection,
   EvidenceItem,
+  EvidenceLabel,
   InsightEvidence,
   Methodology,
   Metric,
@@ -50,11 +51,60 @@ function insightList(index: EvidenceIndex, ids: string[], passages: ReadonlyMap<
   return out;
 }
 
+/**
+ * A sentiment score for the competitor table, by the perception formula. Under the perception minimum it is still
+ * given, at low confidence and flagged "small sample" (Adyasha Chakra, 18 Dec 2026). With no counted opinion it stays
+ * unavailable, never 0.
+ */
+function tableSentiment(items: EvidenceItem[], labels: EvidenceLabel[]): { metric: Metric; sample: number } {
+  const scored = scorePerception(items, labels);
+  const sample = scored.detail.raw.counted;
+  const w = scored.detail.weighted;
+  if (scored.metric.status !== 'scored' && sample > 0 && w.total > 0) {
+    return {
+      sample,
+      metric: {
+        status: 'scored',
+        score: Math.round((100 * (w.positive + 0.5 * w.mixed)) / w.total),
+        confidence: 'low',
+        confidenceReason: `Small sample: ${sample} counted opinion${sample === 1 ? '' : 's'}, below the ${MIN_COUNTED_ITEMS} the audited brand needs. Same formula as the audited brand.`,
+      },
+    };
+  }
+  return { metric: scored.metric, sample };
+}
+
 function competitorSection(meta: JobMeta, data: JobData, core: Core): CompetitorSection {
   const answers = data.answers ?? [];
   const names = data.competitors?.names ?? rankCompetitors(answers, meta.brand).map((r) => r.name);
   const brandVisibility = core.visibility.metric;
   const notMeasured = (reason: string) => ({ status: 'not_measured' as const, reason });
+  const plan = data.competitors?.plan;
+  const specificIds = new Set((data.questions ?? []).filter((q) => q.kind === 'brand_specific').map((q) => q.id));
+
+  // Format 13, like with like (Adyasha Chakra, 26 Dec 2026): with a rival plan, the audited brand's row is scored from
+  // its own open-web review search only, the same kind of source as each rival's one search. Its full perception
+  // score, which also reads YouTube and discussions, stays on the perception page and is never ranked against rivals.
+  const likeForLike = !!plan && meta.tier === 'full' && !brandNotRecognised(data.identity);
+  let brandSentiment: MetricOrSkipped = core.perception.metric;
+  let brandSample = core.perception.detail.raw.counted;
+  if (likeForLike) {
+    const reviews = core.items.filter((i) => i.kind === 'review');
+    const own = tableSentiment(reviews, data.labels?.available ? data.labels.labels : []);
+    brandSample = own.sample;
+    // Said as it is: the opinions could not be read, no review page was found, or none counted.
+    const why = !data.labels?.available
+      ? `What people say about ${meta.brand} could not be read in this audit`
+      : reviews.length === 0
+        ? `No review page about ${meta.brand} was found`
+        : `No counted opinion about ${meta.brand} on review pages`;
+    brandSentiment =
+      own.sample > 0
+        ? own.metric.status === 'scored'
+          ? { ...own.metric, confidenceReason: `From review pages only, the same kind of source as each rival: ${own.metric.confidenceReason}` }
+          : own.metric
+        : notMeasured(`${why}, so it is not placed against its rivals, which are scored from review pages. Its full perception score is on the perception page.`);
+  }
 
   const rows: CompetitorRow[] = [
     {
@@ -62,11 +112,12 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       isAuditedBrand: true,
       visibility: brandVisibility,
       appearances: core.visibility.detail.appearances,
-      sentiment: core.perception.metric,
-      sentimentSample: core.perception.detail.raw.counted,
+      sentiment: brandSentiment,
+      sentimentSample: brandSample,
       contentCoverage: notMeasured('See the content gap section for the audited brand.'),
     },
   ];
+  const toSearch = data.competitors ? (data.competitors.toSearch ?? data.competitors.names.slice(0, RIVALS_SEARCHED)) : rivalsToSearch(names, answers);
 
   // When Gemini did not recognise the audited brand, the brands it recommended are not verified competitors of it.
   // They are listed as what they are, with no comparison drawn and no sentiment searched.
@@ -94,32 +145,26 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment = notMeasured('Not searched: the audited brand was not recognised in this category.');
     } else if (meta.tier !== 'full') {
       sentiment = notMeasured('Skipped in this audit to stay inside the monthly research budget.');
-    } else if (competitorData?.plan && competitorData.names.indexOf(name) >= RIVALS_SEARCHED) {
-      sentiment = notMeasured(`Not searched: sentiment is searched for the first ${RIVALS_SEARCHED} rivals only, to stay inside the research budget. Visibility is measured for every rival.`);
+    } else if (competitorData?.plan && !toSearch.includes(name)) {
+      sentiment = notMeasured(
+        competitorData.toSearch
+          ? `Not searched: sentiment is searched for the ${RIVALS_SEARCHED} rivals Gemini named most often, to stay inside the research budget. Visibility is measured for every rival.`
+          : `Not searched: sentiment is searched for the first ${RIVALS_SEARCHED} rivals only, to stay inside the research budget. Visibility is measured for every rival.`,
+      );
     } else if (!competitorData || !competitorData.searchedNames.includes(name)) {
       sentiment = { status: 'insufficient', reason: 'The search for this competitor did not run or returned nothing usable.' };
     } else if (!competitorData.labeled || competitorData.labels.length === 0) {
       sentiment = { status: 'insufficient', reason: 'The evidence for this competitor could not be analysed.' };
     } else {
       const items = competitorData.items.filter((i) => i.competitor === name);
-      const scored = scorePerception(items, competitorData.labels);
+      const scored = tableSentiment(items, competitorData.labels);
       sentiment = scored.metric;
-      sample = scored.detail.raw.counted;
-      // A rival with fewer counted opinions than the perception minimum is still placed, by the same formula, at low
-      // confidence and flagged "small sample" (Adyasha Chakra, 18 Dec 2026). With no counted opinion it stays
-      // unavailable, never 0.
-      const w = scored.detail.weighted;
-      if (sentiment.status !== 'scored' && sample > 0 && w.total > 0) {
-        sentiment = {
-          status: 'scored',
-          score: Math.round((100 * (w.positive + 0.5 * w.mixed)) / w.total),
-          confidence: 'low',
-          confidenceReason: `Small sample: ${sample} counted opinion${sample === 1 ? '' : 's'}, below the ${MIN_COUNTED_ITEMS} the audited brand needs. Same formula as the audited brand.`,
-        };
-      }
+      sample = scored.sample;
     }
 
     const choice = data.competitors?.plan?.chosen.find((c) => c.name === name);
+    // The counts in the reason come from rivalCounts, like the table's "named in" (v.appearances), so they agree.
+    const counts = rivalCounts(name, answers, core.countedQuestionIds, specificIds);
     rows.push({
       name,
       isAuditedBrand: false,
@@ -128,7 +173,7 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
       sentiment,
       sentimentSample: sample,
       contentCoverage: notMeasured('Competitor content coverage is not measured in V1.'),
-      ...(choice ? { relation: choice.relation, reason: choice.reason } : {}),
+      ...(choice ? { relation: choice.relation, reason: counts.named === 0 && /^Named by Gemini/.test(choice.reason) ? `${choice.reason}; named only in answers this audit did not count` : `${choice.reason}; ${rivalCountText(counts)}` } : {}),
     });
   }
 
@@ -143,11 +188,12 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
     };
   }
 
-  const plan = data.competitors?.plan;
   const note =
     names.length === 0
       ? 'Gemini did not recommend other brands often enough to name competitors.'
-      : plan
+      : plan && likeForLike
+        ? `Rivals are chosen from ${meta.brand}'s competitive set: brands in the same tier with the same hero products (direct), then brands Gemini named for the brand-specific questions (indirect). Brands owned by the same parent company are flagged, not compared. Visibility uses the same formula over the same answers as ${meta.brand}. Sentiment here comes from one review search per brand, ${meta.brand} included, so every score rests on the same kind of source; it is searched for the ${RIVALS_SEARCHED} rivals Gemini named most often. ${meta.brand}'s full perception score, which also reads YouTube and discussions, is on the perception page and is not compared with rivals.`
+        : plan
         ? `Rivals are chosen from ${meta.brand}'s competitive set: brands in the same tier with the same hero products (direct), then brands Gemini named for the brand-specific questions (indirect). Brands owned by the same parent company are flagged, not compared. Visibility uses the same formula over the same answers as ${meta.brand}; sentiment comes from one search each for the first ${RIVALS_SEARCHED}, a lighter sample than the audited brand received.`
         : 'Competitors are the brands Gemini recommended most across the same questions. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors in V1, and nothing is estimated in its place.';
   return {
@@ -155,6 +201,7 @@ function competitorSection(meta: JobMeta, data: JobData, core: Core): Competitor
     rows,
     note,
     ...(plan ? { sisterBrands: plan.sisters, notChosen: plan.notChosen, ...(data.profile?.parentCompany ? { parentCompany: data.profile.parentCompany } : {}) } : {}),
+    ...(likeForLike ? { sentimentBasis: 'review_pages' as const } : {}),
   };
 }
 
