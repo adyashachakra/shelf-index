@@ -65,7 +65,7 @@ export function ContentGaps({ report }: { report: Report }) {
                   <td className="py-2.5">
                     <span className={item.level === 'none' ? 'font-semibold' : ''}>
                       {CLASS_TEXT[evidenceClass(item)]}
-                      {item.brandClaim && evidenceClass(item) === 'touched_on' ? ' \u2014 brand claim' : ''}
+                      {item.brandClaim && evidenceClass(item) === 'touched_on' ? ', brand claim' : ''}
                     </span>
                     {item.url ? (
                       <>

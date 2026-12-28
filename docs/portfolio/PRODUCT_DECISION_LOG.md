@@ -536,6 +536,20 @@ project records made at the time. Options are listed only where they were docume
 - **Open for her:** the new home page wording, the voice-gap line and fix wording, the 30-point threshold, and
   whether the illustrative example report should be moved to format 13 (today its rival headline reads "Liking not
   ranked", because its brand score mixes kinds of source).
+- **Her decisions (28 Dec 2026):** she merged #32 and release PR #33, so PD-30 is live. She approved all of
+  Claude's proposed wording (the home page category notes and "Curated questions" label, the voice-gap line and fix,
+  "Liking not ranked: different kinds of sources", the page 9 notes) and the 30-point voice-gap threshold. She asked
+  for the illustrative example report to move to format 13 so it no longer shows "Liking not ranked".
+- **Done (Claude, 28 Dec 2026), follow-up PR:** the example report is format 13. Its rival-table row for Northmere
+  Skin is scored from its 6 counted review-page opinions (73, small sample), its full perception score stays 72 on
+  the perception page, and Sollune is scored from its 5 opinions (62, small sample), as a new audit does. All
+  numbers stay invented and labelled illustrative. Its rival headline is now "Second most liked, among the least
+  named by Gemini, of 4 brands placed". Also fixed: the content checklist label "Touched on, brand claim" was
+  shown with an em dash (written as an escape, so text checks missed it); a test now checks the rendered sample.
+- **Live check (28 Dec 2026, VERIFIED, read-only, no audit):** `/api/health` showed `"ok": true` and `"notes": []`,
+  daily limit 3, 74 audits left this month. Home, privacy, example, example PDF, and the Our Place report and PDF
+  opened with status 200, no script errors and no sideways scroll in Chromium, Firefox and WebKit at 1440 and
+  390 px, and showed the PD-30 changes (180 of 192 checks; the 12 misses were the em dash above).
 
 ---
 ## Deferred or rejected, on record
