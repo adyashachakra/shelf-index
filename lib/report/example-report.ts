@@ -6,10 +6,17 @@
 //   visibility  = 100 × (0 + 0.70 + 0.85 + 0 + 0.20 + 1.00 + 0) ÷ 7 = 39
 //   perception  = 100 × (12 + 0.5 × 4) ÷ 19.5 = 72   (weighted counts)
 //   content gap = 100 × (4 × 1.0 + 5 × 0.5) ÷ 9 = 72   (two items are the brand's own claims, so touched on, not clear)
+//   rival table, Northmere Skin from its 6 counted review-page opinions only (format 13):
+//                 100 × (3.5 + 0.5 × 1) ÷ 5.5 = 73   (4 positive, one of them commission-earning so weighted half; 1 mixed; 1 negative)
 //
 // Report format 12 (Part 2, 17 Dec 2026): 3 generic questions from the category bank and 5 brand-specific questions,
 // the questions not asked and the proposals not used, the market assumed, each rival's relation and reason, a sister
 // brand, the fields of each fix, and the hypotheses on why Gemini may not name the brand. All invented.
+//
+// Report format 13 (Our Place fixes, PD-30, moved here 28 Dec 2026): in the rival table the brand is scored from its
+// review pages only, the same kind of source as each rival's one review search, so liking is ranked like with like.
+// Its full perception score (72) stays on the perception page. Every rival with any counted opinion is scored, with a
+// small-sample flag under 15 opinions, as a new audit does.
 
 import type { EvidenceItem, GeminiAnswer, Report } from '../types';
 
@@ -114,7 +121,7 @@ const EVIDENCE: EvidenceItem[] = [
 ];
 
 export const EXAMPLE_REPORT: Report = {
-  version: 12,
+  version: 13,
   id: 'example',
   illustrative: true,
   brand: BRAND,
@@ -276,15 +283,16 @@ export const EXAMPLE_REPORT: Report = {
     { id: 'k3', text: 'Dermatologists occasionally recommend it.', type: 'reputation', polarity: 'positive', origin: 'G6', verdict: 'unverified', note: 'The sources retrieved do not address this.' },
   ],
   competitors: {
-    note: "Rivals are chosen from the brand's own competitive set: brands in the same price tier that sell the same hero products, and brands Gemini names in the brand-specific answers. Their sentiment comes from one search each, a lighter sample than the audited brand received. Content coverage is not measured for competitors, and nothing is estimated in its place.",
+    note: `Rivals are chosen from ${BRAND}'s competitive set: brands in the same tier with the same hero products (direct), then brands Gemini named for the brand-specific questions (indirect). Brands owned by the same parent company are flagged, not compared. Visibility uses the same formula over the same answers as ${BRAND}. Sentiment here comes from one review search per brand, ${BRAND} included, so every score rests on the same kind of source; it is searched for the 3 rivals Gemini named most often. ${BRAND}'s full perception score, which also reads YouTube and discussions, is on the perception page and is not compared with rivals.`,
+    sentimentBasis: 'review_pages',
     parentCompany: 'Harrow Brands Group',
     sisterBrands: ['Calder Bath'],
     notChosen: [{ name: 'Veloria Paris', reason: 'A luxury brand, more than one price tier from Northmere Skin.' }],
     rows: [
-      { name: BRAND, isAuditedBrand: true, visibility: { status: 'scored', score: 39, confidence: 'medium', confidenceReason: '7 questions counted.' }, appearances: 4, sentiment: { status: 'scored', score: 72, confidence: 'medium', confidenceReason: '23 counted opinions.' }, sentimentSample: 23, contentCoverage: { status: 'not_measured', reason: 'See the content gap section for the audited brand.' } },
+      { name: BRAND, isAuditedBrand: true, visibility: { status: 'scored', score: 39, confidence: 'medium', confidenceReason: '7 questions counted.' }, appearances: 4, sentiment: { status: 'scored', score: 73, confidence: 'low', confidenceReason: 'From review pages only, the same kind of source as each rival: Small sample: 6 counted opinions, below the 8 the audited brand needs. Same formula as the audited brand.' }, sentimentSample: 6, contentCoverage: { status: 'not_measured', reason: 'See the content gap section for the audited brand.' } },
       { name: 'Ovalis Labs', isAuditedBrand: false, visibility: { status: 'scored', score: 77, confidence: 'medium', confidenceReason: 'Same formula over the same counted questions as the audited brand.' }, appearances: 6, sentiment: { status: 'scored', score: 66, confidence: 'low', confidenceReason: '9 counted opinions from 5 sources across 3 unique domains.' }, sentimentSample: 9, contentCoverage: { status: 'not_measured', reason: 'Competitor content coverage is not measured in V1.' }, relation: 'direct', reason: 'Same price tier; also sells gentle cleansers and moisturisers.' },
       { name: 'Kindra & Co', isAuditedBrand: false, visibility: { status: 'scored', score: 65, confidence: 'medium', confidenceReason: 'Same formula over the same counted questions as the audited brand.' }, appearances: 5, sentiment: { status: 'scored', score: 81, confidence: 'low', confidenceReason: '8 counted opinions from 4 sources across 3 unique domains.' }, sentimentSample: 8, contentCoverage: { status: 'not_measured', reason: 'Competitor content coverage is not measured in V1.' }, relation: 'direct', reason: 'Same price tier; known for skincare for sensitive skin.' },
-      { name: 'Sollune', isAuditedBrand: false, visibility: { status: 'scored', score: 36, confidence: 'medium', confidenceReason: 'Same formula over the same counted questions as the audited brand.' }, appearances: 3, sentiment: { status: 'insufficient', reason: 'Only 5 usable opinions about the brand were found (at least 8 are needed).' }, sentimentSample: 5, contentCoverage: { status: 'not_measured', reason: 'Competitor content coverage is not measured in V1.' }, relation: 'indirect', reason: 'Named by Gemini in the brand-specific answers; best known for sun care.' },
+      { name: 'Sollune', isAuditedBrand: false, visibility: { status: 'scored', score: 36, confidence: 'medium', confidenceReason: 'Same formula over the same counted questions as the audited brand.' }, appearances: 3, sentiment: { status: 'scored', score: 62, confidence: 'low', confidenceReason: 'Small sample: 5 counted opinions, below the 8 the audited brand needs. Same formula as the audited brand.' }, sentimentSample: 5, contentCoverage: { status: 'not_measured', reason: 'Competitor content coverage is not measured in V1.' }, relation: 'indirect', reason: 'Named by Gemini in the brand-specific answers; best known for sun care.' },
     ],
   },
   disconnect: {
