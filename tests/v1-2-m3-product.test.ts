@@ -427,9 +427,9 @@ test('allowedTiers: the depth pace follows Pacific days and the real 800-credit 
 // Format 11 and the variance disclosure
 // ---------------------------------------------------------------------------------------------------------------
 
-test('format 11 (now 12): the constants, and every earlier format from 2 still readable', () => {
-  assert.equal(REPORT_FORMAT_VERSION, 12, 'Part 2 moved new reports to format 12');
-  assert.deepEqual([...READABLE_REPORT_VERSIONS], [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+test('format 11 (now 13): the constants, and every earlier format from 2 still readable', () => {
+  assert.equal(REPORT_FORMAT_VERSION, 13, 'Part 2 moved new reports to format 12, the Our Place fixes to format 13');
+  assert.deepEqual([...READABLE_REPORT_VERSIONS], [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
 });
 
 test('variance: the approved Option 2 text, word for word, used on the score cards and in Sources and methodology', () => {
@@ -498,7 +498,7 @@ async function auditGlowwell(): Promise<Report> {
 
 let report: Report;
 
-test('whole audit: runs to a format 12 report under the simulated services', async () => {
+test('whole audit: runs to a format 13 report under the simulated services', async () => {
   state.failQuestionContaining = 'gift set'; // question 8 (the brand-specific gift question) never gets an answer
   state.profileClaims = [
     { text: 'Glowwell is sold in luxury department stores', type: 'availability', polarity: 'neutral' },
@@ -506,7 +506,7 @@ test('whole audit: runs to a format 12 report under the simulated services', asy
   ];
   state.supportAllClaims = true;
   report = await auditGlowwell();
-  assert.equal(report.version, 12);
+  assert.equal(report.version, 13);
 });
 
 // Since format 12 the anti-aging question is q3 (one of the 3 generic questions) and the sensitive-skin one is q4.

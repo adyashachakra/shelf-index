@@ -4,7 +4,7 @@ import { asHypothesis, overclaims, stripSourceCounts, withoutOverclaim, withoutS
 import { normalizeForMatch } from '../../evidence/quotes';
 import { computeCore } from '../../report/core';
 import { buildDigest, buildEvidenceIndex, describeEvidenceBase, diagnosisFor, siteStatements } from '../../report/digest';
-import { listNamesBrand } from '../../report/diagnosis';
+import { listNamesBrand, voiceGapFix } from '../../report/diagnosis';
 import { sourceTally } from '../../report/sources';
 import type { Core } from '../../report/core';
 import type { EvidenceItem, FixItem, Metric, VisibilityDiagnosis } from '../../types';
@@ -260,6 +260,26 @@ export async function runSynthesis(ctx: StageContext): Promise<'done' | 'continu
         const priority = Math.min(5, Math.max(0, ...state.fixes.map((f) => f.priority)) + 1);
         state.fixes.push({ ...listFix, priority, evidenceBase: describeEvidenceBase(listFix.evidenceIds, index) });
       }
+    }
+  }
+  // Format 13: a strong gap between publications and customers becomes a fix when two independent sources back it,
+  // unless a fix already answers perception with the same evidence (Adyasha Chakra, 26 Dec 2026).
+  if (state.fixesAvailable) {
+    const gapFix = voiceGapFix(meta.brand, core.perception.detail, fixSourceItems(data, core));
+    const gapIds = new Set(gapFix?.evidenceIds ?? []);
+    const voices = core.perception.detail.voiceIds;
+    // Already answered: a fix on perception that cites opinions from both voices.
+    const answered = state.fixes.some((f) => f.action === gapFix?.action || (f.finding === 'Perception' && voices && f.evidenceIds.some((id) => voices.customer.includes(id)) && f.evidenceIds.some((id) => voices.publication.includes(id))));
+    if (gapFix && gapIds.size > 0 && !answered) {
+      // At most 5 fixes: the lowest-priority model fix makes way, never the list fix written in code above.
+      if (state.fixes.length >= 5) {
+        const listAction = listCoverageFix(meta.brand, diagnosis, data.lists)?.action;
+        const ordered = [...state.fixes].sort((a, b) => a.priority - b.priority);
+        const drop = [...ordered].reverse().find((f) => f.action !== listAction) ?? ordered[ordered.length - 1];
+        state.fixes = ordered.filter((f) => f !== drop);
+      }
+      const priority = Math.min(5, Math.max(0, ...state.fixes.map((f) => f.priority)) + 1);
+      state.fixes.push({ ...gapFix, priority, evidenceBase: describeEvidenceBase(gapFix.evidenceIds, index) });
     }
   }
   state.phase = 'done';

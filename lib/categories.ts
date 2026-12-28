@@ -31,22 +31,25 @@ export interface CategoryDef {
   examples: string[];
 }
 
-const FIXED_NOTE = 'Fixed question set';
+const FIXED_NOTE = 'Curated questions';
 const WRITTEN_NOTE = 'Questions written for this category';
 
 export const COVERAGE_TEXT: Record<CategoryCoverage, { label: string; detail: string }> = {
   fixed: {
     label: FIXED_NOTE,
-    detail: 'Every brand in this category is asked the same eight curated questions, so scores compare across brands.',
+    // Reworded 26 Dec 2026 (Adyasha Chakra): since format 12 only three questions come from the curated set, so
+    // scores from different brands' audits no longer compare directly.
+    detail:
+      "Each audit asks eight questions: three from a curated set for this category, picked to fit the brand's price tier and range, and five built from Gemini's profile of the brand. Because those five differ from brand to brand, scores from different brands' audits do not compare directly. If Gemini does not recognise the brand, all eight come from the set.",
   },
   written: {
     label: WRITTEN_NOTE,
     detail:
-      'This category has no curated question set yet. Gemini writes eight questions for it once and they are reused for 30 days, so brands audited in that window are asked the same questions. The wording is not hand-checked.',
+      "This category has no curated question set yet. Gemini writes a set of category questions once and reuses it for 30 days. Each audit asks three of them, picked to fit the brand, and five built from Gemini's profile of the brand, or eight of them if Gemini does not recognise the brand. The wording is not hand-checked.",
   },
   custom: {
     label: 'Your own category',
-    detail: 'Describe the category and Gemini writes eight questions for it. They are reused for 30 days for the same category.',
+    detail: "Describe the category and Gemini writes a set of questions for it, reused for 30 days for the same category. Each audit asks three of them and five built from Gemini's profile of the brand, or eight of them if Gemini does not recognise the brand.",
   },
 };
 

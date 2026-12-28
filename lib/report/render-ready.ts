@@ -10,6 +10,7 @@
 import { overallConfidence } from '../scoring/confidence';
 import type { FixItem, Metric, Report } from '../types';
 import { discoverability } from './visuals';
+import { listIsReason } from './diagnosis';
 import { hostOf, namedOnlyInBrandSpecific, visibilitySplitOf } from './pages';
 import { sourceTally, tallyText } from './sources';
 
@@ -58,6 +59,13 @@ export function forRender(report: Report): Report {
   if (out.disconnect.disagreements.some((d) => /\bAI\b/.test(`${d.title} ${d.implication}`))) {
     const g = (t: string) => t.replace(/\bAI\b/g, 'Gemini');
     out = { ...out, disconnect: { ...out.disconnect, disagreements: out.disconnect.disagreements.map((d) => ({ ...d, title: g(d.title), implication: g(d.implication) })) } };
+  }
+  // The "best of" list is a possible reason only when the brand is missing from most list pages. Reports saved before
+  // the rule (Our Place audit, 26 Dec 2026) gave it whenever one page left the brand out; on most pages it is now
+  // shown as a strength instead (listCheckLine).
+  const diag = out.visibilityDiagnosis;
+  if (diag?.listCheck && !listIsReason(diag.listCheck) && diag.reasons.some((r) => r.id === 'best_of_lists')) {
+    out = { ...out, visibilityDiagnosis: { ...diag, reasons: diag.reasons.filter((r) => r.id !== 'best_of_lists') } };
   }
   const extra = measuredFixes(out);
   if (extra.length > 0) {

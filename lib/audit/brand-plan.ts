@@ -11,7 +11,7 @@
 //  - Sources, site questions and the "best of" list search are chosen from the profile and the category.
 
 import { mentionsBrand } from '../evidence/brand-match';
-import { verifiedRecommendations } from '../scoring/visibility';
+import { placementOf, verifiedRecommendations } from '../scoring/visibility';
 import type { BrandProfile, CategoryId, CategoryQuestion, GeminiAnswer, PriceTierName, QuestionMoment } from '../types';
 
 export const GENERIC_QUESTIONS = 3;
@@ -111,9 +111,19 @@ function profileText(profile: BrandProfile): string {
   return [profile.description, ...profile.knownFor, ...profile.products, ...(profile.heroProducts ?? []), ...(profile.buyingSituations ?? [])].join(' ');
 }
 
+/**
+ * Everything the profile says the brand sells or is judged on, for the range check: its products, what it is known for,
+ * its strengths, its criticisms and the claims Gemini made about it. A criticism names what the brand sells too ("the
+ * non-stick coating can wear down"): the Our Place audit of 26 Dec 2026 skipped "best nonstick pans" because only the
+ * criticisms said non-stick (Adyasha Chakra, 26 Dec 2026).
+ */
+function rangeText(profile: BrandProfile): string {
+  return [profileText(profile), ...(profile.strengths ?? []), ...(profile.criticisms ?? []), ...(profile.claims ?? []).map((c) => c.text)].join(' ');
+}
+
 /** Why a question is outside the brand's range as Gemini's profile describes it, or null when it fits. */
 export function rangeConflict(text: string, profile: BrandProfile, category: CategoryId): string | null {
-  const known = profileText(profile);
+  const known = rangeText(profile);
   for (const need of NEEDS[category] ?? []) {
     if (need.term.test(text) && !need.term.test(known)) return `asks about ${need.label}, which Gemini's profile of the brand does not list`;
   }
@@ -186,6 +196,167 @@ export function namesInProfile(profile: BrandProfile): string[] {
     ...(profile.sisterBrands ?? []),
     ...(profile.directRivals ?? []).map((r) => r.name),
   ].filter((n) => n.trim().length > 1);
+}
+
+// ---------- the brand's own product names (trademarks) ----------
+//
+// Adyasha Chakra, 26 Dec 2026, after the Our Place audit: brand-specific questions must never use the brand's own
+// product names or trademarks ("What are the best high-end always Pans?", "Are high-end perfect Pots worth the extra
+// cost?"), and their capitalisation must be normal. A question that uses a product name all but names the brand.
+
+/** Words that describe a kind of product or what it is made of, never a name. Matched as word starts, like CATEGORY_WORDS. */
+const GENERIC_PRODUCT_WORDS = [
+  'set', 'collection', 'kit', 'range', 'line', 'accessor', 'apparel', 'essential', 'gift', 'bundle', 'mini', 'travel', 'size',
+  'cast', 'iron', 'stainless', 'steel', 'ceramic', 'carbon', 'copper', 'aluminium', 'aluminum', 'nonstick', 'non-stick', 'enamel',
+  'titanium', 'glass', 'drinking', 'dinner', 'ovenware', 'bakeware', 'cookware', 'tableware', 'glassware', 'frying', 'sauce', 'saut',
+  'stock', 'chef', 'utensil', 'spatula', 'board', 'cutting', 'storage', 'container', 'kettle', 'mug', 'cup', 'plate', 'bowl',
+  'organic', 'natural', 'daily', 'everyday', 'gentle', 'hydrating', 'moisturising', 'moisturizing', 'cleansing', 'facial', 'night',
+  'day', 'sheet', 'treatment', 'gel', 'foam', 'mist', 'scrub', 'essence', 'ampoule', 'perfume', 'eau', 'candle', 'diffuser',
+  'tee', 'shirt', 'dress', 'jean', 'denim', 'sweater', 'jumper', 'coat', 'jacket', 'trouser', 'pant', 'sneaker', 'shoe', 'boot', 'bag',
+  'wool', 'cotton', 'linen', 'cashmere', 'silk', 'leather', 'knit',
+];
+/** Everyday describing words, often written in title case in a product list ("Running Shoes", "Green Tea"). */
+const DESCRIPTIVE_WORDS = [
+  'running', 'walking', 'hiking', 'yoga', 'training', 'green', 'black', 'white', 'red', 'rose', 'blue', 'cold', 'hot', 'iced',
+  'brew', 'grill', 'paring', 'bread', 'carving', 'vitamin', 'slim', 'fit', 'straight', 'wide', 'leg', 'baking', 'roasting',
+  'sparkling', 'still', 'loose', 'leaf', 'herbal', 'whole', 'bean', 'ground', 'instant', 'tea', 'coffee', 'wine', 'oat', 'milk',
+  'sun', 'eye', 'lip', 'hand', 'body', 'face', 'hair', 'nail', 'foot', 'kids', 'baby', 'men', 'women', 'unisex',
+];
+/** Words that are capitalised in normal English wherever they stand: a question may use them mid-sentence. */
+const ALWAYS_CAPITALISED = [
+  'i', "i'm", "i've", 'dutch', 'european', 'asian', 'greek', 'scandinavian', 'nordic', 'mediterranean', 'irish', 'thai',
+  'vietnamese', 'turkish', 'moroccan', 'portuguese', 'african', 'caribbean', 'hawaiian', 'latin', 'christmas', 'easter', 'thanksgiving', 'diwali', 'hanukkah', 'eid', 'ramadan',
+  'valentine', "valentine's", "mother's", "father's", 'mothers', 'fathers', 'day', 'new', 'year', "year's", 'black', 'friday', 'lunar',
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+];
+/** Small words that may stay lower case inside a product name in title case ("Bread and Butter Plates"). */
+const NAME_JOINERS = new Set(['and', 'of', 'the', 'for', 'with', 'de', 'du', 'la', 'le', '&', '+']);
+
+let properWords: Set<string> | null = null;
+/** ALWAYS_CAPITALISED and the country words (built on first use: COUNTRY_WORDS is defined further down). */
+function isProperWord(word: string): boolean {
+  properWords ??= new Set([...ALWAYS_CAPITALISED, ...Object.values(COUNTRY_WORDS).flat()]);
+  return properWords.has(word.toLowerCase());
+}
+
+const stem = (w: string) => w.toLowerCase().replace(/[^a-z'+&-]/g, '').replace(/(es|s)$/, '');
+
+function isGenericWord(word: string, category: CategoryId): boolean {
+  const w = word.toLowerCase().replace(/[^a-z-]/g, '');
+  if (!w) return true;
+  const starts = [...GENERIC_PRODUCT_WORDS, ...DESCRIPTIVE_WORDS, ...(CATEGORY_WORDS[category] ?? [])];
+  // A plural, or a longer word on a stem of 4 letters or more ("cookware" on "cook"). A short stem matches only itself,
+  // so a name such as "Kitson" or "Panache" is not read as "kit" or "pan".
+  return starts.some((s) => w === s || w === `${s}s` || w === `${s}es` || (s.length >= 4 && w.startsWith(s))) || isProperWord(w);
+}
+
+/** A product name the profile shows as a name: its own words, with the generic words that follow it as its type. */
+export interface ProductName {
+  /** The name as the profile writes it ("Always Pan"). */
+  display: string;
+  /** Lower-case words of the name part, the last one without a plural ending, for matching ("always pan"). */
+  words: string[];
+  /** The kind of product in shopper words, or "" when the name says none ("pans" for "Always Pans"). */
+  generic: string;
+}
+
+/**
+ * The brand's own product names in Gemini's profile: an entry in its products or hero products written in title case
+ * ("Always Pan", "Perfect Pots") with at least one word that is not a kind of product or a material, or a single word
+ * the description capitalises mid-sentence. "Dutch Ovens" or "Cast Iron Skillets" are kinds of product, not names.
+ */
+export function productNamesOf(profile: BrandProfile | null, category: CategoryId): ProductName[] {
+  if (!profile) return [];
+  const out: ProductName[] = [];
+  const description = ` ${profile.description ?? ''} ${(profile.claims ?? []).map((c) => c.text).join(' ')} ${[...(profile.strengths ?? []), ...(profile.criticisms ?? []), ...(profile.knownFor ?? [])].join('. ')}`;
+  const entries = [...(profile.heroProducts ?? []), ...(profile.products ?? [])].map((e) => e.trim().replace(/\s+/g, ' '));
+  // Title case marks a name only when the profile writes other products in sentence case ("Always Pan" beside
+  // "Drinking glasses"). A profile that writes every product in title case says nothing by its case, so then an entry
+  // is a name only when the description or claims also capitalise it mid-sentence.
+  const multi = entries.filter((e) => e.includes(' '));
+  const caseTells = multi.some((e) => e.split(' ').slice(1).some((w) => /^[a-z]/.test(w) && !NAME_JOINERS.has(w)));
+  const capitalisedInText = (entry: string) => new RegExp(`[a-z,] ${entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/(e?s)$/, '')}`).test(description);
+  for (const raw of entries) {
+    const entry = raw.trim().replace(/\s+/g, ' ');
+    const words = entry.split(' ');
+    const titled = words.every((w, i) => /^[A-Z0-9]/.test(w) || (i > 0 && NAME_JOINERS.has(w.toLowerCase())));
+    // An abbreviation ("Vitamin C", "SPF") is not a name either.
+    const ownWord = (w: string) => !NAME_JOINERS.has(w.toLowerCase()) && !isGenericWord(w, category) && !/^[A-Z0-9]{1,5}$/.test(w);
+    const own = words.filter(ownWord);
+    let isName = false;
+    if (words.length >= 2) isName = titled && own.length > 0 && (caseTells || capitalisedInText(entry));
+    else if (own.length === 1) isName = capitalisedInText(entry);
+    if (!isName) continue;
+    // The name is every word up to the last non-generic word; what follows is the kind of product ("Always" + "Pans").
+    const lastOwn = words.map(ownWord).lastIndexOf(true);
+    const nameWords = words.slice(0, lastOwn + 1);
+    const tail = words.slice(lastOwn + 1);
+    // "Always Pan": the whole entry is the name, and its last word is also the kind of product.
+    const matchWords = (tail.length > 0 ? [...nameWords, ...tail] : nameWords).map((w) => w.toLowerCase());
+    matchWords[matchWords.length - 1] = stem(matchWords[matchWords.length - 1]);
+    const key = matchWords.join(' ');
+    if (out.some((n) => n.words.join(' ') === key)) continue;
+    out.push({ display: entry, words: matchWords, generic: shopperCase(tail.join(' ')) });
+  }
+  return out;
+}
+
+/** The product name a question uses, or null. Plural or singular, any capitalisation ("always pans" for "Always Pan"). */
+export function productNameIn(text: string, names: ProductName[]): ProductName | null {
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9'&+\s-]/g, ' ')} `;
+  for (const n of names) {
+    const esc = n.words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    esc[esc.length - 1] = `${esc[esc.length - 1]}(?:e?s)?`;
+    if (new RegExp(`\\s${esc.join('\\s+')}\\s`).test(t)) return n;
+  }
+  return null;
+}
+
+/**
+ * A product as a shopper writes it in a question: lower case, except words that are always capitalised ("Dutch ovens")
+ * and short abbreviations ("SPF"). "Always Pans" never reaches here: a product name is replaced by its kind first.
+ */
+export function shopperCase(text: string): string {
+  return text
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => {
+      if (/^[A-Z]{2,5}s?$/.test(w)) return w; // SPF, UV
+      const lower = w.toLowerCase();
+      // Only nationality words keep their capital ("Dutch ovens", "Japanese knives"); "may" or "day" stay lower case.
+      const national = ['dutch', 'european', 'asian'].includes(lower) || Object.values(COUNTRY_WORDS).some((ws) => ws.includes(lower));
+      return national && lower !== 'uk' ? w.charAt(0).toUpperCase() + lower.slice(1) : lower;
+    })
+    .join(' ');
+}
+
+/** A product from the profile in shopper words: a product name becomes its kind ("pans"), or null when it says none. */
+export function shopperProduct(entry: string, names: ProductName[]): string | null {
+  const name = productNameIn(entry, names);
+  if (name) return name.generic || null;
+  const out = shopperCase(entry);
+  return out || null;
+}
+
+/**
+ * Why a question's capitalisation is not normal, or null. After the first word, only words that are always capitalised
+ * (countries, holidays, months, "I") and short abbreviations may start with a capital: anything else is a name, often a
+ * product name or trademark ("always Pans"), and a shopper question names no brand or product.
+ */
+export function caseProblem(text: string): string | null {
+  const words = text.trim().split(/\s+/).slice(1);
+  for (const raw of words) {
+    const w = raw.replace(/^[^A-Za-z]+|[^A-Za-z']+$/g, '');
+    if (!w || !/^[A-Z]/.test(w)) continue;
+    if (/^[A-Z]{1,5}s?$/.test(w)) continue; // SPF, UV, vitamin C
+    // A capital letter or abbreviation joined by a hyphen is a kind of product: T-shirts, A-line, USB-C.
+    if (w.includes('-') && w.split('-').some((part) => /^[A-Z]{1,5}s?$/.test(part))) continue;
+    if (isProperWord(w)) continue;
+    return `capitalises "${w}" mid-question, which reads as a name or trademark`;
+  }
+  return null;
 }
 
 // ---------- the question plan ----------
@@ -294,8 +465,13 @@ export function questionProblem(text: string, ctx: QuestionContext, tier: PriceT
   if (mentionsBrand(text, ctx.brand)) return 'names the brand';
   const other = ctx.profile ? namesInProfile(ctx.profile).find((n) => mentionsBrand(text, n)) : undefined;
   if (other) return `names ${other}`;
+  // The brand's own product names and trademarks are as leading as its name (Our Place audit, 26 Dec 2026).
+  const product = productNameIn(text, productNamesOf(ctx.profile, ctx.categoryId));
+  if (product) return `uses the brand's product name (${product.display})`;
   const language = languageProblem(text);
   if (language) return language;
+  const capitals = caseProblem(text);
+  if (capitals) return capitals;
   const tierIssue = tierConflict(text, tier);
   if (tierIssue) return tierIssue;
   const range = ctx.profile ? rangeConflict(text, ctx.profile, ctx.categoryId) : null;
@@ -308,15 +484,18 @@ export function questionProblem(text: string, ctx: QuestionContext, tier: PriceT
   return null;
 }
 
-function lcFirst(s: string): string {
-  return s.length > 1 && s[1] === s[1].toLowerCase() ? s.charAt(0).toLowerCase() + s.slice(1) : s;
-}
-
 /** Templates, used only for a slot whose proposed question failed a check. Built from the profile, in moment order. */
 export function templateCandidates(ctx: QuestionContext, tier: PriceTierName): { text: string; moment: QuestionMoment; reason: string }[] {
   const p = ctx.profile;
-  const hero = [...(p?.heroProducts ?? []), ...(p?.products ?? [])].map((h) => lcFirst(h.trim())).filter(Boolean);
-  const known = (p?.knownFor ?? []).map((k) => lcFirst(k.trim())).filter(Boolean);
+  // Products in shopper words: a product name becomes its kind ("Always Pans" -> "pans"), in normal capitalisation,
+  // and the same kind is used once ("pans" and "pan" are one).
+  const names = productNamesOf(p, ctx.categoryId);
+  const hero: string[] = [];
+  for (const entry of [...(p?.heroProducts ?? []), ...(p?.products ?? [])]) {
+    const product = shopperProduct(entry, names);
+    if (product && !hero.some((h) => stem(h) === stem(product) || h.split(' ').map(stem).join(' ') === product.split(' ').map(stem).join(' '))) hero.push(product);
+  }
+  const known = (p?.knownFor ?? []).map((k) => shopperCase(k)).filter((k) => k && !productNameIn(k, names));
   const word = tierWord(tier);
   const giftable = !['agencies', 'other'].includes(ctx.categoryId);
   const out: { text: string; moment: QuestionMoment; reason: string }[] = [];
@@ -509,6 +688,26 @@ export function sisterBrandsOf(brand: string, parent: string | undefined, listed
   return out;
 }
 
+/** True when an answer names the brand the way visibility counts it: recommended, or named without a warning. */
+export function namedInAnswer(answer: GeminiAnswer, brand: string): boolean {
+  const p = placementOf(answer, brand);
+  return p.kind === 'recommended' || p.kind === 'mentioned';
+}
+
+/**
+ * The rivals whose sentiment is searched (RIVALS_SEARCHED, 1 credit each): the ones Gemini named most often in this
+ * audit's answers first, then in the plan's order. The Our Place audit (26 Dec 2026) searched Caraway, Staub and Great
+ * Jones, two of them never named, and not Le Creuset or All-Clad, which Gemini named in 4 and 5 answers.
+ */
+export function rivalsToSearch(names: string[], answers: GeminiAnswer[], limit = RIVALS_SEARCHED): string[] {
+  const answered = answers.filter((a) => a.status === 'answered');
+  return names
+    .map((name, i) => ({ name, i, n: answered.filter((a) => namedInAnswer(a, name)).length }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.name);
+}
+
 /**
  * The brand's competitive set: the profile's direct rivals (same tier and hero products) first, then brands Gemini
  * names in the brand-specific answers, never a sister brand, never a brand more than one tier away. At most 5, at
@@ -523,25 +722,27 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
   const isSelf = (name: string) => norm(name) === norm(brand) || mentionsBrand(name, brand);
   const specificIds = new Set(questions.filter((q) => q.kind === 'brand_specific').map((q) => q.id));
   const named = new Map<string, { display: string; all: number; specific: number }>();
-  for (const a of answers) {
-    if (a.status !== 'answered') continue;
+  const answered = answers.filter((a) => a.status === 'answered');
+  for (const a of answered) {
     // Only brands the answer text really names: a listed brand missing from the text is not a rival (nothing invented).
     for (const r of verifiedRecommendations(a)) {
       const key = norm(r.brand);
-      const e = named.get(key) ?? { display: r.brand, all: 0, specific: 0 };
+      if (!named.has(key)) named.set(key, { display: r.brand, all: 0, specific: 0 });
+    }
+  }
+  // Counted the way visibility counts (recommended or named without a warning), so a rival's counts agree everywhere
+  // in the report (All-Clad showed 5, 4 and 4 in the Our Place audit, 26 Dec 2026).
+  for (const e of named.values()) {
+    for (const a of answered) {
+      if (!namedInAnswer(a, e.display)) continue;
       e.all += 1;
       if (specificIds.has(a.questionId)) e.specific += 1;
-      named.set(key, e);
     }
   }
   const chosen: RivalChoice[] = [];
   const nearTier: RivalChoice[] = [];
   const notChosen: { name: string; reason: string }[] = [];
   const has = (name: string) => chosen.some((c) => norm(c.name) === norm(name));
-  const answersText = (name: string) => {
-    const e = named.get(norm(name));
-    return e ? `named in ${e.all} of ${answers.filter((a) => a.status === 'answered').length} Gemini answers` : 'not named in this audit\'s Gemini answers';
-  };
 
   const direct = (profile.directRivals ?? [])
     .filter((r) => r.name.trim() && !isSelf(r.name))
@@ -558,15 +759,15 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
     const products = r.heroProducts?.length ? r.heroProducts.slice(0, 2).join(' and ').toLowerCase() : 'the same hero products';
     // Direct means the same tier (the plan). A rival one tier away is kept, as an indirect rival.
     if (d === 1) {
-      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, one tier away (${tierOf(r.tier)}): ${products}; ${answersText(r.name)}` });
+      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, one tier away (${tierOf(r.tier)}): ${products}` });
       continue;
     }
     // A tier that could not be checked is never called direct.
     if (d === null) {
-      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, tier not checked: ${products}; ${answersText(r.name)}` });
+      nearTier.push({ name: r.name, relation: 'indirect', reason: `Rival in Gemini's profile, tier not checked: ${products}` });
       continue;
     }
-    chosen.push({ name: r.name, relation: 'direct', reason: `Direct rival in Gemini's profile: ${tierOf(r.tier)}, ${products}; ${answersText(r.name)}` });
+    chosen.push({ name: r.name, relation: 'direct', reason: `Direct rival in Gemini's profile: ${tierOf(r.tier)}, ${products}` });
   }
   // Same-tier rivals from the profile come first (up to 4), then profile rivals one tier away, then brands found
   // only in the answers.
@@ -588,7 +789,7 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
       notChosen.push({ name: e.display, reason: `tier not known and named in only ${e.specific} brand-specific answer` });
       continue;
     }
-    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in ${e.specific} of the brand-specific answers (${e.all} ${e.all === 1 ? 'answer' : 'answers'} in all)${d === null ? '; tier not checked' : ''}` });
+    chosen.push({ name: e.display, relation: 'indirect', reason: `Named by Gemini in the brand-specific answers${d === null ? '; tier not checked' : ''}` });
   }
 
   for (const e of named.values()) {
@@ -635,8 +836,12 @@ export function reviewSearchTerms(category: CategoryId, tier: PriceTierName): st
 }
 
 /** The "best of" list search (+1 credit): what pages rank for when a shopper looks for the brand's hero product. */
-export function bestOfQuery(profile: BrandProfile | null, categoryNoun: string, tier: PriceTierName): string {
-  const hero = (profile?.heroProducts?.[0] ?? profile?.products?.[0] ?? categoryNoun).toLowerCase();
+export function bestOfQuery(profile: BrandProfile | null, categoryNoun: string, tier: PriceTierName, category: CategoryId = 'other'): string {
+  // The kind of product, never the brand's own product name: 'best high-end always pans' found pages about the brand's
+  // own pan (Our Place audit, 26 Dec 2026), so it said little about whether lists of pans name the brand.
+  const names = productNamesOf(profile, category);
+  const entries = [...(profile?.heroProducts ?? []), ...(profile?.products ?? [])];
+  const hero = (entries.map((e) => shopperProduct(e, names)).find((x): x is string => !!x) ?? categoryNoun).toLowerCase();
   return `best ${tierWord(tier)} ${hero} ${new Date().getUTCFullYear()}`.replace(/\s+/g, ' ').trim();
 }
 

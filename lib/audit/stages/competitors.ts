@@ -8,7 +8,7 @@ import type { StageContext } from '../context';
 import { resultsToEvidence, sourceLabel } from '../evidence-builders';
 import type { CompetitorsData } from '../job';
 import { competitorLabelsPrompt } from '../prompts';
-import { bestOfQuery, planCompetitors, RIVALS_SEARCHED, tierOf } from '../brand-plan';
+import { bestOfQuery, planCompetitors, reviewSearchTerms, RIVALS_SEARCHED, rivalsToSearch, tierOf } from '../brand-plan';
 
 /**
  * Stage 9: the top three competitors are the brands Gemini recommended most in the same answers,
@@ -20,10 +20,12 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
   // Format 12: the brand's real competitive set from its profile and the brand-specific answers (no extra request).
   // Without a usable profile, the older rule: the three brands Gemini recommended most.
   const plan = data.competitors ? undefined : planCompetitors({ brand: meta.brand, profile: data.profile ?? null, questions: data.questions ?? [], answers: data.answers ?? [] });
+  const names = plan ? plan.chosen.map((c) => c.name) : rankCompetitors(data.answers ?? [], meta.brand).map((r) => r.name);
   const state: CompetitorsData = data.competitors ?? {
-    names: plan ? plan.chosen.map((c) => c.name) : rankCompetitors(data.answers ?? [], meta.brand).map((r) => r.name),
+    names,
     ...(plan ? { plan } : {}),
     searchedNames: [],
+    toSearch: rivalsToSearch(names, data.answers ?? []),
     items: [],
     labels: [],
     labeled: false,
@@ -46,16 +48,22 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
   }
 
   const seen = new Set(state.items.map((i) => canonicalUrl(i.url)));
-  // Sentiment is searched for the first three rivals only (1 credit each, as before); any others show visibility only.
-  for (const name of state.names.slice(0, RIVALS_SEARCHED)) {
+  // Sentiment is searched for three rivals only (1 credit each, as before), the ones Gemini named most often; any
+  // others show visibility only. A job saved before format 13 keeps its own order.
+  const profile = data.profile ?? null;
+  const reviewTerms = reviewSearchTerms(meta.categoryId, tierOf(profile?.tier ?? profile?.pricePositioning));
+  for (const name of state.toSearch ?? state.names.slice(0, RIVALS_SEARCHED)) {
     const attemptKey = `competitor:${name}`;
     if (state.searchedNames.includes(name) || (meta.attempts[attemptKey] ?? 0) > 0) continue;
     if (ctx.timeLeft() < 14_000) return 'continue';
     meta.attempts[attemptKey] = 1;
+    // Format 13: the same words and the same shared list of left-out sites as the audited brand's own review search
+    // (stages/audience-search.ts), so the brand and its rivals are compared on the same kind of source. The brand's
+    // search also leaves out the brand's own site; a rival's own site is not known here, so it cannot be left out.
     const outcome = await ctx.search(`Competitor sentiment: ${name}`, 'open web, excluding social platforms and document-sharing sites', {
-      query: `${name} ${meta.categoryNoun} reviews honest opinions`,
+      query: `${name} ${meta.categoryNoun} ${reviewTerms}`,
       maxResults: 10,
-      excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'youtube.com'],
+      excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'reddit.com', 'youtube.com'],
     });
     if (outcome) {
       const items = resultsToEvidence({
@@ -128,7 +136,7 @@ async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
   const { meta, data } = ctx;
   if (!data.lists && meta.tier === 'full' && data.profile?.recognized && !brandNotRecognised(data.identity)) {
     if (ctx.timeLeft() < 12_000) return 'continue';
-    const query = bestOfQuery(data.profile, meta.categoryNoun, tierOf(data.profile.tier ?? data.profile.pricePositioning));
+    const query = bestOfQuery(data.profile, meta.categoryNoun, tierOf(data.profile.tier ?? data.profile.pricePositioning), meta.categoryId);
     const outcome = await ctx.search('Third-party "best of" lists for the hero product', 'open web, excluding social platforms and the brand site', {
       query,
       maxResults: 8,

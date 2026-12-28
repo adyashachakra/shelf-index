@@ -56,3 +56,35 @@ export function visibilityOverQuestions(
   }
   return { score: counted > 0 ? Math.round((100 * credit) / counted) : null, appearances, counted };
 }
+
+/** How often a rival is named in the counted answers, counted the way visibility counts it. */
+export interface RivalCounts {
+  /** Counted answers that recommend it or name it without a warning (the table's "named in"). */
+  named: number;
+  /** Counted answers that recommend it (page 5's share of voice counts these). */
+  recommended: number;
+  /** Counted answers. */
+  counted: number;
+  /** Counted brand-specific answers that name it. */
+  specific: number;
+}
+
+/**
+ * One count for every place a rival's mentions are shown (Adyasha Chakra, 26 Dec 2026: All-Clad was "named in 5
+ * answers", "4 of 8" and "4 answers in all" in the Our Place report). The table, the rival's reason and the share of
+ * voice all read it from here.
+ */
+export function rivalCounts(name: string, answers: GeminiAnswer[], countedQuestionIds: Set<string>, specificQuestionIds: Set<string>): RivalCounts {
+  const out: RivalCounts = { named: 0, recommended: 0, counted: 0, specific: 0 };
+  for (const answer of answers) {
+    if (answer.status !== 'answered' || !countedQuestionIds.has(answer.questionId)) continue;
+    out.counted += 1;
+    const placement = placementOf(answer, name);
+    if (placement.kind === 'recommended') out.recommended += 1;
+    if (placement.kind === 'recommended' || placement.kind === 'mentioned') {
+      out.named += 1;
+      if (specificQuestionIds.has(answer.questionId)) out.specific += 1;
+    }
+  }
+  return out;
+}

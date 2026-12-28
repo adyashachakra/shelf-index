@@ -216,6 +216,11 @@ export interface CompetitorsData {
   /** Format 12. Why each rival was chosen, the sister brands flagged, and the brands not chosen. */
   plan?: { chosen: { name: string; relation: 'direct' | 'indirect'; reason: string }[]; sisters: string[]; notChosen: { name: string; reason: string }[] };
   searchedNames: string[];
+  /**
+   * Format 13: the rivals whose sentiment is searched, the ones Gemini named most often first (rivalsToSearch). Jobs
+   * saved before it searched the first RIVALS_SEARCHED of `names`.
+   */
+  toSearch?: string[];
   items: EvidenceItem[];
   labels: EvidenceLabel[];
   labeled: boolean;

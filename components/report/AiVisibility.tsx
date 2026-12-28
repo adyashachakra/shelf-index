@@ -1,4 +1,4 @@
-import { KIND_LABEL, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
+import { KIND_LABEL, listCheckLine, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
 import { EvidenceRefs, Section, SourceLink } from './parts';
 
@@ -70,11 +70,7 @@ export function AiVisibility({ report }: { report: Report }) {
               </li>
             ))}
           </ul>
-          {report.visibilityDiagnosis.listCheck ? (
-            <p className="ui mt-2 text-[0.9rem] text-ink-soft">
-              &ldquo;Best of&rdquo; list search ({report.visibilityDiagnosis.listCheck.query}): {report.visibilityDiagnosis.listCheck.naming} of {report.visibilityDiagnosis.listCheck.pages} list pages read name {report.brand}.
-            </p>
-          ) : null}
+          {listCheckLine(report) ? <p className="ui mt-2 text-[0.9rem] text-ink-soft">{listCheckLine(report)}</p> : null}
         </div>
       ) : null}
 

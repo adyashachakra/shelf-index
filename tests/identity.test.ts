@@ -370,12 +370,13 @@ test('a correctly identified COS fashion brand still proceeds to a full report, 
   const { last } = await runToEnd(id);
   assert.equal(last.status, 'complete');
   const report = (await loadReport(id)) as Report;
-  assert.equal(report.version, 12);
+  assert.equal(report.version, 13);
   assert.equal(report.identity?.status, 'recognised');
   assert.equal(report.visibility.metric.status, 'scored');
   assert.equal(report.competitors.kind, 'competitors');
   assert.ok(report.competitors.rows.length > 1);
-  assert.ok(state.tavilyQueries.some((q) => q.includes('Arket clothing reviews honest opinions')), 'competitor sentiment is searched for a recognised brand');
+  // Format 13: a rival's sentiment search uses the brand's own review words, so it starts with the rival's name.
+  assert.ok(state.tavilyQueries.some((q) => /^Arket clothing .*review/.test(q)), 'competitor sentiment is searched for a recognised brand');
   assert.equal(state.youtubeCalls > 0, true);
 
   // The lookalikes did not become evidence, in any section.
@@ -459,7 +460,7 @@ test('with the brand not recognised, Gemini\'s recommendations are labelled as s
     assert.ok(row.appearances > 0, 'how often each was named is still shown');
   }
   assert.ok(
-    state.tavilyQueries.every((q) => !q.includes('reviews honest opinions')),
+    state.tavilyQueries.every((q) => !/^(Arket|Uniqlo)\b/.test(q) && !q.includes('reviews honest opinions')),
     'no search was spent on the brands Gemini recommended',
   );
   // Recommendations: the ones that cite Gemini's answers (G1, GP) are dropped; the one resting on audience evidence stays.

@@ -466,6 +466,76 @@ project records made at the time. Options are listed only where they were docume
 - **Health check:** `quota.auditsLeftThisMonth` (full depth), `quota.auditsLeftThisMonthAtLightestDepth` and
   `quota.tavilyCreditsLeftThisMonth`.
 - **Lighter audit:** planned in `docs/specs/2026-12-25-lighter-audit-plan.md` (PROPOSED, not built).
+- **Release record (added 26 Dec 2026):**
+  - V1.2 went live with release PR #27 (merged 26 Dec 2026, 02:49 UTC, `52369e2`). It included #28 but not #29.
+  - #29 went live with release PR #30 (merged 26 Dec 2026, `f1bc8d1`). She set `DAILY_SCAN_LIMIT` to 3 on Production
+    before merging it.
+  - She deferred the lighter audit ("skip it for now").
+- **Live check (26 Dec 2026, VERIFIED, read-only, no audit started):**
+  - the health check is OK, with a daily limit of 3, 755 credits left and 75 full audits left this month;
+  - `/api/limits` reports 3 of 3 left;
+  - 66 Playwright checks on the live site pass in Chromium, Firefox and WebKit at 1440 px and 390 px (home page and
+    counter, report page and tabs, 12-page reader, print sheets).
+  - The saved-report choice was not tried live: pressing Start for a brand that turned out not to be saved would
+    start a live audit. It was verified on a local production build (PR #29).
+
+### PD-30. Fixes from the Our Place audit (26 Dec 2026)
+- **Her request (26 Dec 2026), after a live Production audit of Our Place (Cookware & Kitchen, report
+  `d05b41cdbe9c51a5ef638ea4`), general fixes for every brand, each with a check:**
+  1. "Why Gemini may not name it" must not contradict its data ("appears in 6 of 8 best-of pages ... so few mentions
+     may be one reason"): the list reason only when the brand is missing from most list pages, and a strength when it
+     is on most of them;
+  2. brand-specific questions never use the brand's own product names or trademarks ("always Pans", "perfect Pots"),
+     and their capitalisation is normal;
+  3. no wrong exclusion: check products, known-for and criticisms before excluding a question ("best nonstick pans"
+     was skipped, but the profile criticises the non-stick coating);
+  4. rival sentiment for the rivals Gemini names most often first;
+  5. compare like with like: score rivals from the same kinds of sources, or compare on matching sources only, and
+     never rank "least liked" across different evidence types;
+  6. every count of a rival agrees (All-Clad showed "named in 5 answers", "4 of 8" and "4 answers in all");
+  7. the home page line "Every brand in this category is asked the same eight curated questions, so scores compare
+     across brands" reworded to match how questions work now;
+  8. a strong disagreement between publications and customers (79 against 19) said on the summary page, and made a
+     fix when two independent sources back it;
+  9. check whether the two YouTube comments behind "Food sticking to pans" are on the same video.
+  No live audits.
+- **Done (Claude), in PR into `v1.2-development`:**
+  1. The list check is a possible reason only when fewer than half the list pages name the brand. When more than half
+     do, page 10 and the web report say "A strength: ... appears in 6 of the 8 ..." beside the reasons. Saved reports
+     follow the rule when shown. The "best of" search now uses the kind of product ("best high-end pans"), not the
+     brand's own product name ("best high-end always pans"), which found pages about the brand's own pan.
+  2. The brand's product names are read from Gemini's profile (title-case product entries with a word that is not a
+     kind of product or material, such as "Always Pan"). A question that uses one is refused, whatever its case. A
+     question with a capital mid-sentence (other than countries, holidays, months, "I" and short abbreviations) is
+     refused. Templates use the kind of product in normal case ("What are the best high-end pans?").
+  3. The range check reads the profile's strengths, criticisms and claims too.
+  4. Sentiment is searched for the 3 rivals Gemini named most often (Our Place: Caraway, All-Clad, Le Creuset).
+  5. Claude chose "compare on matching sources" (no extra quota). Each rival's search now uses the same words and
+     the same shared list of left-out sites as the brand's own review search (the brand's own site is also left out
+     of its search; a rival's own site is not known, so it cannot be). In the competitor table the audited brand is scored
+     from its own review pages only; its full score stays on page 6. Saved reports where the brand's score also read
+     YouTube or discussions no longer rank liking: "Liking not ranked: different kinds of sources".
+  6. One count rule for every place: named means recommended or named without a warning, as visibility counts it.
+     Rival reasons give "named in 5 of 8 counted Gemini answers (recommended in 4), 3 of them brand-specific", worked
+     out from the answers, also for saved reports. Page 4's share of voice counts only recommendations the answer
+     text really contains. An automatic check (`rivalCountProblems`) compares them.
+  7. New home page wording (PROPOSED, for her approval): "Each audit asks eight questions: three from a curated set for
+     this category, picked to fit the brand's price tier and range, and five built from Gemini's profile of the brand.
+     Because those five differ from brand to brand, scores from different brands' audits do not compare directly. If
+     Gemini does not recognise the brand, all eight come from the set." The label "Fixed question set" became "Curated questions", and the written and typed-in category notes were
+     corrected the same way.
+  8. When the publication and customer scores are 30 or more points apart (threshold PROPOSED, not tuned), page 2
+     and the web overview say "Publications and customers disagree strongly: publications score Our Place 79 and
+     customers 19, 60 points apart." A new audit adds a fix in code when the opinions behind both voices rest on two
+     or more independent sources (wording PROPOSED).
+  9. Checked (VERIFIED): the two comments are under two different videos from two different channels, so 2
+     independent sources is right. A test keeps it so.
+- **Report format 13.** New optional fields (`competitors.sentimentBasis`, `perception.detail.voiceIds`); formats 2
+  to 12 stay readable. As with earlier bumps, a saved format 12 report is not offered to a repeat audit of the same
+  brand.
+- **Open for her:** the new home page wording, the voice-gap line and fix wording, the 30-point threshold, and
+  whether the illustrative example report should be moved to format 13 (today its rival headline reads "Liking not
+  ranked", because its brand score mixes kinds of source).
 
 ---
 ## Deferred or rejected, on record

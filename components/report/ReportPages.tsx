@@ -51,6 +51,10 @@ import {
   trustSignals,
   wholeOrNothing,
   wholeSentences,
+  listCheckLine,
+  sentimentComparable,
+  voiceGap,
+  voiceGapLine,
 } from '@/lib/report/pages';
 import { keptUntilIso } from '@/lib/report/dates';
 import { sourceTally, tallyText } from '@/lib/report/sources';
@@ -258,6 +262,8 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
     const pc = new PageCites(c);
     const parts = diagnosisParts(report);
     const top3 = fixes.slice(0, 3);
+    const voices = voiceGap(report.perception.detail);
+    const gapIds = voices ? [...voices.customerIds.slice(0, 1), ...voices.publicationIds.slice(0, 1)] : [];
     pages.push(
       <Page n={1} report={report} cites={c} pc={pc} key="p2" note="Three separate scores, never combined. Fixes are hypotheses, tested by a second audit.">
         <p className="k">Executive summary</p>
@@ -269,7 +275,15 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
               {p.text}
               {p.claim !== 'none' ? <Fn ns={pc.many(p.ids, 2)} claim={p.claim} c={c} /> : null}
             </span>
-          ))}{' '}
+          ))}
+          {/* A strong disagreement between publications and customers is said on the summary (Adyasha Chakra, 26 Dec 2026). */}
+          {voiceGapLine(report) ? (
+            <span>
+              {' '}
+              {voiceGapLine(report)}
+              {gapIds.length ? <Fn ns={pc.many(gapIds, 2)} /> : null}
+            </span>
+          ) : null}{' '}
           <span className="g">{parts.at(-1)?.text}</span>
         </p>
         <div className="g3">
@@ -623,7 +637,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
     const sisters = sisterList.length ? ` Sister brands${comp.parentCompany ? ` under ${comp.parentCompany}` : ''}, not rivals: ${listWords(sisterList)}.` : '';
     const notChosen = comp.notChosen?.length ? ` ${comp.notChosen.length} other brand${comp.notChosen.length === 1 ? '' : 's'} Gemini named ${comp.notChosen.length === 1 ? 'is' : 'are'} not compared; the reasons are in the appendix.` : '';
     pages.push(
-      <Page n={8} report={report} cites={c} pc={pc} key="p9" note={`Two separate scores per brand, never combined. Rival sentiment rests on smaller samples; under ${SMALL_SAMPLE} opinions is marked small sample. Scores within 5 points are called similar.${sisters}${notChosen}`}>
+      <Page n={8} report={report} cites={c} pc={pc} key="p9" note={`Two separate scores per brand, never combined. ${comp.sentimentBasis === 'review_pages' ? `Sentiment here comes from one review search per brand, ${report.brand} included, so it compares like with like; ${report.brand}'s full score is on page 6.` : sentimentComparable(report) ? 'Rival sentiment rests on smaller samples.' : `${report.brand}'s sentiment also reads YouTube and discussions, rivals' one review search each, so liking is not ranked.`} Under ${SMALL_SAMPLE} opinions is marked small sample. Scores within 5 points are called similar.${sisters}${notChosen}`}>
         <p className="k">Competitive landscape</p>
         <h2>{competitiveHeadline(report)}</h2>
         <PerceptualMap report={report} page />
@@ -651,7 +665,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
                 <td>
                   {p.sentiment}
                   {sampleOf(p.name) !== null ? ` (${sampleOf(p.name)})` : ''}
-                  {!p.audited && sampleOf(p.name) === null ? <span className="g fixfor">sample not stored</span> : !p.audited && (sampleOf(p.name) as number) < SMALL_SAMPLE ? <span className="g fixfor">small sample</span> : null}
+                  {!p.audited && sampleOf(p.name) === null ? <span className="g fixfor">sample not stored</span> : (!p.audited || comp.sentimentBasis === 'review_pages') && sampleOf(p.name) !== null && (sampleOf(p.name) as number) < SMALL_SAMPLE ? <span className="g fixfor">small sample</span> : null}
                 </td>
                 <td>{(ownsMap.get(lc(p.name)) ?? []).join(', ') || '–'}</td>
                 <td>{mapReading(p.visibility, p.sentiment)}</td>
@@ -768,11 +782,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
               </ul>
             ) : null}
             {/* Shown only when no reason already states the list check. */}
-            {x.reasons && diag?.listCheck && !diag.reasons.some((r) => r.id === 'best_of_lists') ? (
-              <p className="g">
-                &ldquo;Best of&rdquo; list search ({diag.listCheck.query}): {diag.listCheck.naming} of {diag.listCheck.pages} list pages read name {report.brand}.
-              </p>
-            ) : null}
+            {x.reasons && listCheckLine(report) ? <p className="g">{listCheckLine(report)}</p> : null}
           </div>
         ))}
       </Page>,
@@ -1033,7 +1043,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
   const unplacedWhy = comp.rows.filter((r) => !r.isAuditedBrand && r.relation);
   if (unplacedWhy.length) {
     appendix.push({ key: 'h-unplaced', heading: true, node: <p className="k">Why each rival was compared</p> });
-    for (const r of unplacedWhy) appendix.push({ key: `up-${r!.name}`, node: <p className="apx-line">{r!.name}: {r!.relation === 'direct' ? 'direct' : 'indirect'} rival{r!.reason ? `. ${rivalReason(r!.reason)}` : ''}</p> });
+    for (const r of unplacedWhy) appendix.push({ key: `up-${r!.name}`, node: <p className="apx-line">{r!.name}: {r!.relation === 'direct' ? 'direct' : 'indirect'} rival{r!.reason ? `. ${rivalReason(r!.reason, report, r!.name)}` : ''}</p> });
   }
   if (comp.notChosen?.length) {
     appendix.push({ key: 'h-notchosen', heading: true, node: <p className="k">Brands Gemini named that were not compared</p> });

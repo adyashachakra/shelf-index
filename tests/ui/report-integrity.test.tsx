@@ -95,8 +95,33 @@ const CLOSE: Report = (() => {
   r.fixes = r.fixes.slice(0, 1);
   delete r.fixesNote;
   delete r.visibilityDiagnosis;
+  // Every sentiment score from the same kind of source (format 13), so liking may be compared at all.
+  r.competitors.sentimentBasis = 'review_pages';
   return r;
 })();
+
+/**
+ * The text with the report's verbatim quotations of its sources taken out: Gemini's own answers and the titles and
+ * text of the evidence. They are shown as written ("Why This Is Worth Buying...", "guaranteed to be free of"), so a
+ * wording rule about the report's own words does not apply to them (added with the Our Place report, 26 Dec 2026).
+ */
+function withoutQuotes(t: string, report: Report): string {
+  const quoted = [
+    ...[...report.answers, ...(report.signatureAnswer ? [report.signatureAnswer] : [])].flatMap((a) => [a.answer ?? '', ...(a.recommendations ?? []).map((r) => r.why ?? '')]),
+    ...report.evidence.flatMap((e) => [e.title, e.text]),
+  ]
+    .flatMap((q) => [q, ...q.split(/(?<=[.!?])\s+/)])
+    .map((q) => q.trim())
+    .filter((q) => q.length >= 12)
+    .sort((a, b) => b.length - a.length);
+  // Inline markup (a brand name in bold, say) can change the spacing of a rendered quote, so spacing is not compared.
+  let out = t;
+  for (const q of quoted) {
+    const re = new RegExp(q.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g');
+    out = out.replace(re, ' ');
+  }
+  return out;
+}
 
 const REPORTS: [string, Report][] = ([
   ['example', EXAMPLE_REPORT],
@@ -107,6 +132,8 @@ const REPORTS: [string, Report][] = ([
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => [`format ${v}`, load(`report-format-${v}.json`)] as [string, Report]),
   // The report that prompted these checks. Real audit output; see aesop-ac678f7a.README.md.
   ...(existsSync(new URL('aesop-ac678f7a.json', fixtureDir)) ? [['aesop', load('aesop-ac678f7a.json')] as [string, Report]] : []),
+  // The Our Place audit of 26 Dec 2026 (format 12). Real audit output; see ourplace-d05b41cd.README.md.
+  ['our place', load('ourplace-d05b41cd.json')] as [string, Report],
   // Each report as it is shown: the readings worked out at render time (lib/report/render-ready.ts) included.
 ] as [string, Report][]).map(([n, r]) => [n, forRender(r)] as [string, Report]);
 
@@ -197,7 +224,7 @@ for (const [name, report] of REPORTS) {
   });
 
   test(`${name}: no text is cut short`, () => {
-    for (const [where, t] of [['report pages', text(html)], ['web report', text(web)]] as const) {
+    for (const [where, t] of [['report pages', withoutQuotes(text(html), report)], ['web report', withoutQuotes(text(web), report)]] as const) {
       const cut = t.split('\n').filter((line) => /…|\.\.\./.test(line));
       assert.deepEqual(cut, [], `${where}: text cut short`);
     }
@@ -405,7 +432,8 @@ for (const [name, report] of REPORTS) {
     for (const r of report.competitors.rows.filter((x) => x.reason && !x.isAuditedBrand)) {
       if (r.relation) assert.ok(p9.includes(r.relation === 'direct' ? 'Direct rival' : 'Indirect rival'), `page 9 says how ${r.name} is a rival`);
       const where = r.relation ? apx : p9;
-      const reason = rivalReason(r.reason);
+      // The reason as shown: why it was chosen, with its counts worked out from the answers (Our Place fixes, 26 Dec 2026).
+      const reason = rivalReason(r.reason, report, r.name);
       assert.ok((where.includes(r.name) || where.includes(r.name.replace(/&/g, '&amp;'))) && (where.includes(reason) || where.includes(reason.replace(/'/g, '&#x27;'))), `the report shows why ${r.name} was chosen`);
     }
     if (report.competitors.sisterBrands?.length) assert.match(p9, /Sister brands/);
@@ -624,7 +652,7 @@ for (const [name, report] of REPORTS) {
 
   test(`${name}: no causal, guaranteed or jargon wording`, () => {
     for (const t of all) {
-      const m = t.match(OVERCLAIM);
+      const m = withoutQuotes(t, report).match(OVERCLAIM);
       assert.equal(m, null, `"${m?.[0]}"`);
     }
   });
