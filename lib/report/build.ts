@@ -210,6 +210,8 @@ function disconnectSection(data: JobData, core: Core): DisconnectSection {
   const note = data.synthesis?.insightsAvailable === false ? 'The comparison of specific points could not be generated for this audit.' : undefined;
   const v = core.visibility.metric;
   const p = core.perception.metric;
+  const by = core.perception.detail.byVoice;
+  const pubOnly = !!by && by.publication > 0 && by.customer === 0 && by.creator === 0 && (by.unclear ?? 0) === 0;
   if (v.status === 'not_recognised') {
     return {
       status: 'cannot_assess',
@@ -234,10 +236,10 @@ function disconnectSection(data: JobData, core: Core): DisconnectSection {
   let headline = `Gemini's recommendations and audience sentiment are broadly in line (visibility ${v.score}, perception ${p.score}).`;
   if (gap <= -20) {
     direction = 'ai_under';
-    headline = `People rate this brand better than Gemini recommends it: audience perception is ${p.score}, Gemini API recommendation visibility is ${v.score}.`;
+    headline = `${pubOnly ? 'Publications rate' : 'People rate'} this brand better than Gemini recommends it: audience perception is ${p.score}, Gemini API recommendation visibility is ${v.score}.`;
   } else if (gap >= 20) {
     direction = 'ai_over';
-    headline = `Gemini names this brand more readily than the people who discuss it rate it: visibility is ${v.score}, audience perception is ${p.score}.`;
+    headline = `Gemini names this brand more readily than ${pubOnly ? 'the publications that cover it' : 'the people who discuss it'} rate it: visibility is ${v.score}, audience perception is ${p.score}.`;
   }
   return { status: 'assessed', direction, gap, headline, disagreements, note };
 }

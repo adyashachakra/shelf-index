@@ -1,4 +1,4 @@
-import { KIND_LABEL, listCheckLine, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
+import { countWord, KIND_LABEL, listCheckLine, marketLine, reasonText, NOT_COMPARABLE, questionKinds, rejectedReason, sentenceCase, splitSentence, wholeOrNothing } from '@/lib/report/pages';
 import type { ClaimCheck, Placement, Report, VisibilityRow } from '@/lib/types';
 import { EvidenceRefs, Section, SourceLink } from './parts';
 
@@ -33,7 +33,7 @@ export function AiVisibility({ report }: { report: Report }) {
     <Section
       id="ai-recommendations"
       title="What Gemini says"
-      intro={`Eight shopper questions were put to ${report.model} through the Gemini API, one at a time, without naming ${report.brand} and without web search. This measures the Gemini API only. It does not reproduce the Gemini app, and it says nothing about other AI assistants.`}
+      intro={`${countWord(report.answers.length, 'shopper question')} ${report.answers.length === 1 ? 'was' : 'were'} put to ${report.model} through the Gemini API, one at a time, without naming ${report.brand} and without web search. This measures the Gemini API only. It does not reproduce the Gemini app, and it says nothing about other AI assistants.`}
     >
       {report.visibility.metric.status === 'not_recognised' ? (
         <p className="ui mb-4 max-w-3xl border-l-4 border-ink bg-surface px-4 py-3 text-[0.95rem]">

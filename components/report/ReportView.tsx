@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { keptUntilIso } from '@/lib/report/dates';
-import { audienceHeadline, competitiveHeadline, contrastLine, shareHeadline, voiceGap, voiceGapLine } from '@/lib/report/pages';
+import { audienceHeadline, competitiveHeadline, contrastLine, publicationsOnly, shareHeadline, voiceGap, voiceGapLine } from '@/lib/report/pages';
 import { LocalTime } from '../site/LocalTime';
 import { discoverability, opinionSplit } from '@/lib/report/visuals';
 import type { Report } from '@/lib/types';
@@ -303,7 +303,7 @@ export function ReportView({ report: stored, pdfHref, linkPath }: { report: Repo
       label: 'Audience',
       node: (
         <>
-          <ModuleHead cap="Audience" title={`${audienceHeadline(report)}.`} em="What people say in reviews, Reddit and YouTube." status={<Status kind="live" />} />
+          <ModuleHead cap="Audience" title={`${audienceHeadline(report)}.`} em={publicationsOnly(report) ? 'Every counted opinion here is from a publication.' : 'What people say in reviews, Reddit and YouTube.'} status={<Status kind="live" />} />
           <Box title={`What ${opinionSplit(report).counted} opinions say`} tag={<DataTag report={report} />}>
             <OpinionUnits report={report} />
           </Box>

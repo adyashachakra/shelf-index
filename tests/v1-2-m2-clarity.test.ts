@@ -18,7 +18,8 @@ import {
   REPORT_FORMAT_VERSION,
   USER_MESSAGES,
 } from '../lib/config';
-import { isLowQualityDomain, isSocialDomain, LOW_QUALITY_DOMAINS, OPEN_WEB_EXCLUDED_DOMAINS, SOCIAL_DOMAINS } from '../lib/evidence/normalize';
+import { isLowQualityDomain, isSocialDomain, LOW_QUALITY_DOMAINS,
+  MARKETPLACE_DOMAINS, OPEN_WEB_EXCLUDED_DOMAINS, SOCIAL_DOMAINS } from '../lib/evidence/normalize';
 import { MARKET_DISCLOSURE } from '../lib/report/disclosures';
 import { buildEvidenceIndex } from '../lib/report/digest';
 import { EXAMPLE_REPORT } from '../lib/report/example-report';
@@ -52,7 +53,8 @@ describe('E4: low-quality domains', () => {
 
   test('social platforms stay excluded, unchanged, and Reddit and YouTube are not added to the shared list', () => {
     assert.deepEqual(SOCIAL_DOMAINS, ['instagram.com', 'tiktok.com', 'facebook.com', 'x.com', 'twitter.com', 'pinterest.com', 'linkedin.com', 'threads.net', 'snapchat.com']);
-    assert.deepEqual(OPEN_WEB_EXCLUDED_DOMAINS, [...SOCIAL_DOMAINS, ...LOW_QUALITY_DOMAINS]);
+    // Marketplaces were added beside the approved D-C list, which is unchanged (Brightland audit, 28 Dec 2026).
+    assert.deepEqual(OPEN_WEB_EXCLUDED_DOMAINS, [...SOCIAL_DOMAINS, ...LOW_QUALITY_DOMAINS, ...MARKETPLACE_DOMAINS]);
     assert.equal(OPEN_WEB_EXCLUDED_DOMAINS.includes('reddit.com'), false);
     assert.equal(OPEN_WEB_EXCLUDED_DOMAINS.includes('youtube.com'), false);
     // Tavily documents a maximum of 150 excluded domains; the longest request adds reddit, youtube and the brand site.

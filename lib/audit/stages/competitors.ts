@@ -1,14 +1,14 @@
 import 'server-only';
 import { mentionsBrand } from '../../evidence/brand-match';
 import { brandNotRecognised } from '../../evidence/identity';
-import { canonicalUrl, clip, domainOf, isHttpUrl, isLowQualityDomain, isSocialDomain, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
+import { canonicalUrl, clip, domainOf, isHttpUrl, isLowQualityDomain, isMarketplaceDomain, isSocialDomain, OPEN_WEB_EXCLUDED_DOMAINS } from '../../evidence/normalize';
 import { rankCompetitors } from '../../scoring/competitors';
 import type { EvidenceLabel } from '../../types';
 import type { StageContext } from '../context';
 import { resultsToEvidence, sourceLabel } from '../evidence-builders';
 import type { CompetitorsData } from '../job';
 import { competitorLabelsPrompt } from '../prompts';
-import { bestOfQuery, planCompetitors, reviewSearchTerms, RIVALS_SEARCHED, rivalsToSearch, tierOf } from '../brand-plan';
+import { bestOfQuery, planCompetitors, reviewSearchTerms, RIVALS_SEARCHED, shopperNoun, rivalsToSearch, tierOf } from '../brand-plan';
 
 /**
  * Stage 9: the top three competitors are the brands Gemini recommended most in the same answers,
@@ -19,7 +19,7 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
   const { meta, data } = ctx;
   // Format 12: the brand's real competitive set from its profile and the brand-specific answers (no extra request).
   // Without a usable profile, the older rule: the three brands Gemini recommended most.
-  const plan = data.competitors ? undefined : planCompetitors({ brand: meta.brand, profile: data.profile ?? null, questions: data.questions ?? [], answers: data.answers ?? [] });
+  const plan = data.competitors ? undefined : planCompetitors({ brand: meta.brand, profile: data.profile ?? null, questions: data.questions ?? [], answers: data.answers ?? [], category: meta.categoryId, categoryNoun: meta.categoryNoun });
   const names = plan ? plan.chosen.map((c) => c.name) : rankCompetitors(data.answers ?? [], meta.brand).map((r) => r.name);
   const state: CompetitorsData = data.competitors ?? {
     names,
@@ -61,7 +61,7 @@ export async function runCompetitors(ctx: StageContext): Promise<'done' | 'conti
     // (stages/audience-search.ts), so the brand and its rivals are compared on the same kind of source. The brand's
     // search also leaves out the brand's own site; a rival's own site is not known here, so it cannot be left out.
     const outcome = await ctx.search(`Competitor sentiment: ${name}`, 'open web, excluding social platforms and document-sharing sites', {
-      query: `${name} ${meta.categoryNoun} ${reviewTerms}`,
+      query: `${name} ${shopperNoun(meta.categoryId, meta.categoryNoun, profile)} ${reviewTerms}`,
       maxResults: 10,
       excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'reddit.com', 'youtube.com'],
     });
@@ -148,7 +148,7 @@ async function runListSearch(ctx: StageContext): Promise<'done' | 'continue'> {
       // Excluded at the request too; this catches a page returned anyway (a social or low-quality site, the brand's own).
       .filter((r) => {
         const domain = domainOf(r.url);
-        return isHttpUrl(r.url) && domain !== '' && !isSocialDomain(domain) && !isLowQualityDomain(domain) && (!data.site?.domain || domain !== data.site.domain);
+        return isHttpUrl(r.url) && domain !== '' && !isSocialDomain(domain) && !isLowQualityDomain(domain) && !isMarketplaceDomain(domain) && (!data.site?.domain || domain !== data.site.domain);
       })
       .slice(0, 8)
       .map((r, i) => ({

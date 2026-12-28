@@ -5,6 +5,8 @@
 // never a cause, a sales effect or anything the audit did not measure. Citations are numbered in
 // the order they are first used and resolved in the evidence appendix.
 
+import { whereToBuy } from './retailers';
+import { isBrandNamedSubdomain, isMarketplaceDomain } from '../evidence/normalize';
 import type { BetweenLinesCheck, CategoryQuestion, ChecklistItem, ClaimCheck, FixItem, Report, Theme } from '../types';
 import { sisterBrandsOf, visibilitySplit } from '../audit/brand-plan';
 import { rivalCounts, type RivalCounts } from '../scoring/competitors';
@@ -275,7 +277,22 @@ export function geminiPhrase(report: Report): string | null {
   return namedOnlyInBrandSpecific(report) ? SPECIFIC_ONLY_PHRASE : FREQUENCY_PHRASE[f];
 }
 
+/**
+ * Who the counted opinions come from, in the verdict's words (Brightland audit, 28 Dec 2026): when every counted opinion
+ * is from a publication, the report says "publications", never "people".
+ */
+export function publicationsOnly(report: Report): boolean {
+  const v = report.perception.detail.byVoice;
+  return !!v && v.publication > 0 && v.customer === 0 && v.creator === 0 && (v.unclear ?? 0) === 0;
+}
+export function voiceWords(report: Report): { who: string; Who: string; discussIt: string; discussBrand: string; fewTalk: string } {
+  return publicationsOnly(report)
+    ? { who: 'publications', Who: 'Publications', discussIt: 'the publications that cover it', discussBrand: 'the publications that cover the brand', fewTalk: 'Few publications cover it' }
+    : { who: 'people', Who: 'People', discussIt: 'the people who discuss it', discussBrand: 'the people who discuss the brand', fewTalk: 'Few people talk about it' };
+}
+
 export function executiveHeadline(report: Report): string {
+  const w = voiceWords(report);
   const per = scoreOf(report.perception.metric);
   const f0 = geminiFrequency(report);
   // Named only in brand-specific questions is never called "often" (or "sometimes"): it reads as its own case.
@@ -286,12 +303,12 @@ export function executiveHeadline(report: Report): string {
   const fewForScore = per === null && report.perception.metric.status === 'insufficient';
   if (f === null || (per === null && !fewForScore)) return 'Not enough evidence yet to compare people and Gemini';
   const phrase = specificOnly ? SPECIFIC_ONLY_PHRASE : FREQUENCY_PHRASE[f];
-  if (per !== null && per >= LIKED_FROM) return `People like it. Gemini ${phrase}.`;
+  if (per !== null && per >= LIKED_FROM) return `${w.Who} like it. Gemini ${phrase}.`;
   if (fewForScore || report.perception.detail.raw.counted < FEW_OPINIONS) {
-    if (f === 'never') return "Few people talk about it, and Gemini doesn't either.";
-    return f === 'often' ? 'Few people talk about it, but Gemini recommends it often.' : `Few people talk about it, and Gemini ${phrase}.`;
+    if (f === 'never') return `${w.fewTalk}, and Gemini doesn't either.`;
+    return f === 'often' ? `${w.fewTalk}, but Gemini recommends it often.` : `${w.fewTalk}, and Gemini ${phrase}.`;
   }
-  return f === 'often' ? 'Gemini recommends it often. People have doubts.' : `People have doubts, and Gemini ${phrase}.`;
+  return f === 'often' ? `Gemini recommends it often. ${w.Who} have doubts.` : `${w.Who} have doubts, and Gemini ${phrase}.`;
 }
 
 export type ClaimKind = 'people' | 'ai' | 'site' | 'people+ai' | 'none';
@@ -318,7 +335,7 @@ export function diagnosis(report: Report): string[] {
   const v = report.visibility.detail;
   const o = opinionSplit(report);
   const d = discoverability(report);
-  if (per !== null) out.push(`${report.brand} scores ${per} of 100 with the people who discuss it: ${o.positive} of ${o.counted} counted opinions are positive.`);
+  if (per !== null) out.push(`${report.brand} scores ${per} of 100 with ${voiceWords(report).discussIt}: ${o.positive} of ${o.counted} counted opinions are positive.`);
   if (vis !== null) out.push(`Gemini named it in ${v.appearances} of ${v.counted} counted shopper questions (visibility ${vis}).`);
   // The contrast between perception and visibility is stated once, on its own line (contrastLine), never as a
   // difference in points: the two scores measure different things on different scales (quality pass, 25 Dec 2026).
@@ -343,7 +360,7 @@ export function contrastLine(report: Report): string | null {
   const f = geminiFrequency(report);
   if (vis === null || per === null || f === null) return null;
   const people = per >= LIKED_FROM ? 'mostly like it' : per >= 40 ? 'are divided on it' : 'mostly have doubts about it';
-  return `Perception ${per}, visibility ${vis}: the people who discuss the brand ${people}, and Gemini ${geminiPhrase(report)}. The two scores measure different things, so they are set side by side, never subtracted.`;
+  return `Perception ${per}, visibility ${vis}: ${voiceWords(report).discussBrand} ${people}, and Gemini ${geminiPhrase(report)}. The two scores measure different things, so they are set side by side, never subtracted.`;
 }
 
 export interface GapRow {
@@ -961,4 +978,34 @@ export function voiceGapLine(report: Report): string | null {
   const g = voiceGap(report.perception.detail);
   if (!g) return null;
   return `Publications and customers disagree strongly: publications score ${report.brand} ${g.publication} and customers ${g.customer}, ${Math.abs(g.gap)} points apart.`;
+}
+
+/**
+ * The shops Gemini sends a shopper to, shown apart from the brands (Brightland audit, 28 Dec 2026): "Where Gemini says
+ * to buy, not counted as brands: Trader Joe's (2 answers), Harrods (1)." Null when it names none.
+ */
+export function whereToBuyLine(report: Report): string | null {
+  // Counted answers only, like the share of voice beside it.
+  const counted = new Set(report.visibility.detail.rows.filter((r) => r.state === 'counted').map((r) => r.answerId));
+  const shops = whereToBuy(report.answers.filter((x) => counted.has(x.id)), report.brand);
+  if (shops.length === 0) return null;
+  return `Where Gemini says to buy, not counted as brands: ${shops.map((s, i) => `${s.name} (${s.answerIds.length}${i === 0 ? ` answer${s.answerIds.length === 1 ? '' : 's'}` : ''})`).join(', ')}.`;
+}
+
+/**
+ * Reports saved before the source check (Brightland audit, 28 Dec 2026) may count a marketplace page or a page under the
+ * brand's name on a review-farm site. Their stored score cannot be worked out again (the labels are not kept), so the
+ * report says which counted sources a new audit sets aside. Null when there are none.
+ */
+export function setAsideSinceLine(report: Report): string | null {
+  const counted = report.perception.detail.voiceIds ? new Set(Object.values(report.perception.detail.voiceIds).flat()) : null;
+  const weak = report.evidence.filter(
+    (e) => (counted ? counted.has(e.id) : e.kind === 'review' || e.kind === 'discussion') && (isMarketplaceDomain(e.domain) || isBrandNamedSubdomain(e.domain, report.brand)),
+  );
+  if (weak.length === 0) return null;
+  const market = weak.some((e) => isMarketplaceDomain(e.domain));
+  const farm = weak.some((e) => !isMarketplaceDomain(e.domain));
+  const kinds = market && farm ? "a marketplace page, and pages under the brand's name on review-farm sites" : market ? 'marketplace pages' : "pages under the brand's name on review-farm sites";
+  const one = weak.length === 1;
+  return `${one ? 'One source' : `${weak.length} sources`} counted in the perception score ${one ? 'is not an independent review' : 'are not independent reviews'}, and a new audit sets ${one ? 'it' : 'them'} aside: ${weak.map((e) => e.domain).join(', ')} (${kinds}). This saved report's score still includes ${one ? 'it' : 'them'}.`;
 }

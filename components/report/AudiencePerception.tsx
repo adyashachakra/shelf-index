@@ -1,3 +1,4 @@
+import { setAsideSinceLine, voiceWords } from '@/lib/report/pages';
 import { opinionSources, restateCounts, shownThemes, tallyFor, themeTally } from '@/lib/report/pages';
 import { tallyText } from '@/lib/report/sources';
 import type { Report, SampleCounts, Theme } from '@/lib/types';
@@ -88,19 +89,20 @@ export function AudiencePerception({ report }: { report: Report }) {
   return (
     <Section
       id="audience-perception"
-      title="What people say"
+      title={`What ${voiceWords(report).who} say`}
       intro="Drawn from Reddit threads surfaced by web search, independent reviews and publications, and a sample of public YouTube comments. Customers count fully; creators and publications count half. These are the views of people who chose to post, not a survey of all customers."
     >
+      {setAsideSinceLine(report) ? <p className="ui mb-6 text-[0.95rem] text-ink-soft">{setAsideSinceLine(report)}</p> : null}
       <div className="grid gap-10 md:grid-cols-2">
         <ThemeList
-          title="What people praise"
+          title={`What ${voiceWords(report).who} praise`}
           themes={shownThemes(report).praise}
           report={report}
           kind="praise"
           empty="No point of praise appeared in at least two separate items of evidence."
         />
         <ThemeList
-          title="What people complain about"
+          title={`What ${voiceWords(report).who} complain about`}
           themes={shownThemes(report).complaints}
           report={report}
           kind="complaint"

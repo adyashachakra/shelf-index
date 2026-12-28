@@ -12,6 +12,7 @@
 
 import { mentionsBrand } from '../evidence/brand-match';
 import { placementOf, verifiedRecommendations } from '../scoring/visibility';
+import { isListedRetailer, isRetailer, tooShortToIdentify } from '../report/retailers';
 import type { BrandProfile, CategoryId, CategoryQuestion, GeminiAnswer, PriceTierName, QuestionMoment } from '../types';
 
 export const GENERIC_QUESTIONS = 3;
@@ -230,13 +231,36 @@ const ALWAYS_CAPITALISED = [
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
 ];
+/**
+ * Place names, capitalised wherever they stand (Brightland audit, 28 Dec 2026: "How do California cold-pressed olive
+ * oils compare to European ones?" was refused for "California"). US states, Canadian provinces, continents and
+ * regions and cities shoppers name for food, drink, fashion or design. Single words: "New York" is "New" and "York".
+ */
+const PLACE_WORDS = [
+  'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware', 'florida', 'georgia', 'hawaii',
+  'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan',
+  'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'hampshire', 'jersey', 'york', 'carolina', 'dakota',
+  'ohio', 'oklahoma', 'oregon', 'pennsylvania', 'rhode', 'island', 'tennessee', 'texas', 'utah', 'vermont', 'virginia',
+  'washington', 'wisconsin', 'wyoming', 'ontario', 'quebec', 'alberta', 'columbia', 'british', 'nova', 'scotia', 'manitoba',
+  'europe', 'asia', 'africa', 'america', 'americas', 'oceania', 'antarctica', 'arctic', 'pacific', 'atlantic', 'southern',
+  'northern', 'western', 'eastern', 'south', 'north', 'west', 'east', 'middle', 'napa', 'sonoma', 'tuscany', 'tuscan',
+  'provence', 'sicily', 'sicilian', 'puglia', 'andalusia', 'catalonia', 'champagne', 'bordeaux', 'burgundy', 'normandy',
+  'bavaria', 'kyoto', 'tokyo', 'osaka', 'okinawa', 'paris', 'london', 'milan', 'rome', 'florence', 'venice', 'naples',
+  'barcelona', 'madrid', 'lisbon', 'berlin', 'copenhagen', 'stockholm', 'amsterdam', 'brooklyn', 'manhattan', 'chicago',
+  'seattle', 'portland', 'austin', 'boston', 'miami', 'nashville', 'vegas', 'los', 'angeles', 'san', 'francisco', 'diego',
+  'sydney', 'melbourne', 'seoul', 'jeju', 'kerala', 'darjeeling', 'assam', 'ceylon', 'kona', 'jamaica', 'jamaican', 'cuban',
+  'colombian', 'ethiopian', 'kenyan', 'peruvian', 'chilean', 'argentinian', 'argentine', 'californian', 'texan', 'himalayan',
+  'alpine', 'patagonian', 'kalamata', 'manuka', 'parmesan', 'dijon',
+];
+/** Place words that are also everyday words: never capitalised by shopperCase. */
+const EVERYDAY_PLACE_WORDS = new Set(['jersey', 'island', 'south', 'north', 'west', 'east', 'middle', 'southern', 'northern', 'western', 'eastern', 'columbia', 'georgia', 'washington', 'los', 'san', 'nova', 'rhode', 'alpine', 'champagne', 'british', 'america', 'americas', 'pacific', 'atlantic', 'arctic', 'york', 'diego', 'francisco', 'angeles', 'vegas', 'dakota', 'carolina', 'hampshire', 'scotia', 'parmesan', 'dijon', 'kalamata', 'manuka']);
 /** Small words that may stay lower case inside a product name in title case ("Bread and Butter Plates"). */
 const NAME_JOINERS = new Set(['and', 'of', 'the', 'for', 'with', 'de', 'du', 'la', 'le', '&', '+']);
 
 let properWords: Set<string> | null = null;
 /** ALWAYS_CAPITALISED and the country words (built on first use: COUNTRY_WORDS is defined further down). */
 function isProperWord(word: string): boolean {
-  properWords ??= new Set([...ALWAYS_CAPITALISED, ...Object.values(COUNTRY_WORDS).flat()]);
+  properWords ??= new Set([...ALWAYS_CAPITALISED, ...PLACE_WORDS, ...Object.values(COUNTRY_WORDS).flat()]);
   return properWords.has(word.toLowerCase());
 }
 
@@ -327,9 +351,76 @@ export function shopperCase(text: string): string {
       const lower = w.toLowerCase();
       // Only nationality words keep their capital ("Dutch ovens", "Japanese knives"); "may" or "day" stay lower case.
       const national = ['dutch', 'european', 'asian'].includes(lower) || Object.values(COUNTRY_WORDS).some((ws) => ws.includes(lower));
-      return national && lower !== 'uk' ? w.charAt(0).toUpperCase() + lower.slice(1) : lower;
+      if (national && lower !== 'uk') return w.charAt(0).toUpperCase() + lower.slice(1);
+      // A place keeps its capital when the profile wrote it so ("California-grown"), unless the word is also an everyday
+      // one ("jersey", "south", "champagne").
+      return lower
+        .split('-')
+        .map((part, i) => {
+          const original = w.split('-')[i] ?? '';
+          return /^[A-Z]/.test(original) && PLACE_WORDS.includes(part) && !EVERYDAY_PLACE_WORDS.has(part) ? part.charAt(0).toUpperCase() + part.slice(1) : part;
+        })
+        .join('-');
     })
     .join(' ');
+}
+
+/** Quality words left off a product to name its kind ("Extra virgin olive oil" is "olive oil"). */
+const QUALITY_WORDS = new Set([
+  'extra', 'virgin', 'artisan', 'artisanal', 'premium', 'luxury', 'raw', 'organic', 'natural', 'handmade', 'handcrafted', 'craft',
+  'gourmet', 'high-end', 'cold-pressed', 'small-batch', 'fine', 'pure', 'signature', 'classic', 'original', 'best-selling', 'award-winning',
+]);
+
+/**
+ * The kind of product the brand sells, in shopper words ("olive oil"), from its first hero product, else its products:
+ * product names become their kind and quality words are left off. Null when the profile names no product.
+ */
+export function productTypeOf(profile: BrandProfile | null, category: CategoryId): string | null {
+  if (!profile) return null;
+  const names = productNamesOf(profile, category);
+  const kindOf = (entry: string): string | null => {
+    const shopper = shopperProduct(entry, names);
+    if (!shopper) return null;
+    const words = shopper.split(' ');
+    while (words.length > 1 && QUALITY_WORDS.has(words[0].toLowerCase())) words.shift();
+    const kind = words.join(' ').replace(/\b(sets?|gift sets?|kits?|collections?|bundles?|boxes)$/i, '').trim();
+    return kind && !QUALITY_WORDS.has(kind.toLowerCase()) ? kind : null;
+  };
+  const kinds = [...(profile.heroProducts ?? []), ...(profile.products ?? [])].map(kindOf).filter((k): k is string => !!k);
+  const first = kinds[0];
+  if (!first) return null;
+  // A wider kind the brand also lists, that the first ends with, is its category: "honey" for "wildflower honey".
+  const wider = kinds.filter((k) => k !== first && first.endsWith(` ${k}`)).sort((x, y) => x.length - y.length)[0];
+  return wider ?? first;
+}
+
+/**
+ * The brand's own product categories: the last word of each product entry ("oil" in "Extra virgin olive oil", "honey"
+ * in "Raw honey"). What a brand sells is never a signature trait, so a question may always use it (Brightland audit,
+ * 28 Dec 2026: every olive oil question was refused as using "the brand's signature ingredient").
+ */
+export function productCategoryWords(profile: BrandProfile): Set<string> {
+  return new Set(
+    [...(profile.heroProducts ?? []), ...(profile.products ?? [])]
+      .map((e) => e.trim().toLowerCase().split(/[^a-z-]+/).filter(Boolean))
+      .filter((ws) => ws.length > 0)
+      .map((ws) => ws[ws.length - 1].replace(/(es|s)$/, '')),
+  );
+}
+
+/**
+ * A broad category ("Food & Beverage", "Consumer Electronics", "Health & Wellness", a typed-in one) is too wide to ask
+ * about whole, so questions use the brand's product type. Services (restaurants, hospitality, travel) are left as they
+ * are: their "products" are dishes, rooms or trips, not a kind of product shoppers compare brands on.
+ */
+export function isBroadCategory(category: CategoryId, label = ''): boolean {
+  return category === 'other' && !/restaurant|hospitality|hotel|travel|leisure/i.test(label);
+}
+
+/** The words searches and questions use for what the brand sells: its product type in a broad category, else the category's. */
+export function shopperNoun(category: CategoryId, categoryNoun: string, profile: BrandProfile | null): string {
+  if (!isBroadCategory(category, categoryNoun)) return categoryNoun;
+  return productTypeOf(profile, category) ?? categoryNoun;
 }
 
 /** A product from the profile in shopper words: a product name becomes its kind ("pans"), or null when it says none. */
@@ -448,7 +539,9 @@ export function leadingProblem(text: string, profile: BrandProfile | null): stri
   if (country) return "uses the brand's home country";
   const profileText = [profile.description, ...profile.knownFor, ...profile.strengths].join(' ').toLowerCase();
   if (PACKAGING.test(t) && PACKAGING.test(profileText)) return "uses the brand's packaging";
-  const ingredients = new Set(profileText.match(INGREDIENT_HINTS) ?? []);
+  // An ingredient that is what the brand sells ("olive oil" for an olive oil brand) is its category, not a signature.
+  const sells = productCategoryWords(profile);
+  const ingredients = new Set((profileText.match(INGREDIENT_HINTS) ?? []).filter((w) => !sells.has(w.replace(/(es|s)$/, ''))));
   const usedIngredient = [...(t.match(INGREDIENT_HINTS) ?? [])].find((w) => ingredients.has(w));
   if (usedIngredient) return "uses the brand's signature ingredient";
   // A product is what the question is about, not a trait: product words ("cleanser" in "Oat cleanser") are left out.
@@ -497,7 +590,9 @@ export function templateCandidates(ctx: QuestionContext, tier: PriceTierName): {
   }
   const known = (p?.knownFor ?? []).map((k) => shopperCase(k)).filter((k) => k && !productNameIn(k, names));
   const word = tierWord(tier);
-  const giftable = !['agencies', 'other'].includes(ctx.categoryId);
+  // A broad category asks about the brand's product type (the context's noun is that type), so gifting fits too.
+  const giftable = !['agencies', 'other'].includes(ctx.categoryId) || (isBroadCategory(ctx.categoryId, ctx.categoryNoun) && /\bbrands$/.test(ctx.categoryPlural) && !/food and beverage/.test(ctx.categoryNoun));
+  const isAre = (x: string) => (/s$/i.test(x) ? 'are' : 'is');
   const out: { text: string; moment: QuestionMoment; reason: string }[] = [];
   // A product name that is not plural ("knitwear") takes "is": "What is the best high-end knitwear?"
   if (hero[0]) out.push({ text: `What ${/s$/i.test(hero[0]) ? 'are' : 'is'} the best ${word} ${hero[0]}?`, moment: 'discovery', reason: `Hero product: ${hero[0]}` });
@@ -510,9 +605,17 @@ export function templateCandidates(ctx: QuestionContext, tier: PriceTierName): {
     );
   }
   if (giftable) out.push({ text: `What's a good ${word} ${ctx.categoryNoun} gift?`, moment: 'ready_to_buy', reason: 'Gifting' });
-  if (hero[2]) out.push({ text: `Which ${hero[2]} are worth the money?`, moment: 'ready_to_buy', reason: `Hero product: ${hero[2]}` });
+  if (hero[2]) out.push({ text: `Which ${hero[2]} ${isAre(hero[2])} worth the money?`, moment: 'ready_to_buy', reason: `Hero product: ${hero[2]}` });
   out.push({ text: `Which ${ctx.categoryPlural} are worth the money?`, moment: 'ready_to_buy', reason: 'Ready to buy' });
   out.push({ text: `Where can I find good ${word} ${ctx.categoryNoun}?`, moment: 'discovery', reason: 'Discovery' });
+  // More to fall back on, so a failed check leaves no slot empty (Brightland audit, 28 Dec 2026: 3 brand-specific
+  // questions were asked instead of 5, because every template but three failed a check).
+  for (const h of hero.slice(3)) out.push({ text: `What ${isAre(h)} the best ${word} ${h}?`, moment: 'discovery', reason: `Hero product: ${h}` });
+  const noun = hero[0] ?? ctx.categoryNoun;
+  out.push({ text: `What should I look for when buying ${noun}?`, moment: 'comparison', reason: `Choosing: ${noun}` });
+  out.push({ text: `Which ${ctx.categoryPlural} do experts recommend?`, moment: 'comparison', reason: 'Expert trust' });
+  out.push({ text: `Which ${ctx.categoryPlural} have the best reviews?`, moment: 'ready_to_buy', reason: 'Reviews before buying' });
+  out.push({ text: `How do I choose the right ${noun}?`, moment: 'discovery', reason: `Choosing: ${noun}` });
   return out;
 }
 
@@ -558,6 +661,36 @@ export function pickGeneric(bank: CategoryQuestion[], ctx: QuestionContext, tier
   return { chosen, notAsked };
 }
 
+/** Words in a curated question that stay when it is reworded for a product type ("organic food brands" -> "organic olive oil brands"). */
+const KEEP_BEFORE_BRANDS = new Set(['organic', 'affordable', 'premium', 'luxury', 'gourmet', 'sustainable', 'ethical', 'local', 'artisan', 'independent', 'small', 'healthy', 'cheap', 'budget', 'high-end', 'best', 'top', 'most', 'which', 'what', 'the', 'are', 'some', 'good', 'great', 'new', 'popular', 'trusted', 'reliable']);
+
+/** A curated question reworded for the brand's product type, or null when it names no "brands" to replace. */
+export function adaptToType(text: string, type: string): string | null {
+  const words = text.split(' ');
+  const at = words.findIndex((w) => /^brands\b/i.test(w));
+  if (at < 0) return null;
+  let start = at;
+  while (start > 0 && !KEEP_BEFORE_BRANDS.has(words[start - 1].toLowerCase())) start--;
+  return [...words.slice(0, start), type, ...words.slice(at)].join(' ');
+}
+
+/**
+ * A broad category's question bank, worded for the brand's product type (Brightland audit, 28 Dec 2026: "Which food
+ * and beverage brands ..." asked an olive oil brand about all of food). The broad question and the tier question are
+ * built on the type; the curated questions are reworded where they say "... brands".
+ */
+export function typedBank(bank: CategoryQuestion[], type: string, tier: PriceTierName): CategoryQuestion[] {
+  const out: CategoryQuestion[] = [{ id: 'type-best', intent: 'best overall', text: `What are the best ${type} brands?`, origin: 'template' }];
+  if (tier === 'premium' || tier === 'luxury') out.push({ id: 'type-tier', intent: 'premium', text: `Which ${type} brands are worth paying more for?`, origin: 'template' });
+  else if (tier === 'mass' || tier === 'masstige') out.push({ id: 'type-tier', intent: 'value', text: `Which affordable ${type} brands are actually good?`, origin: 'template' });
+  for (const q of bank) {
+    if (q.intent === 'best overall') continue;
+    const text = adaptToType(q.text, type);
+    if (text && !out.some((o) => sameQuestion(o.text, text, type))) out.push({ ...q, text });
+  }
+  return out;
+}
+
 /** The 8 questions for this audit: 3 generic and 5 brand-specific, with what was not asked and why. */
 export function planQuestions(bank: CategoryQuestion[], ctx: QuestionContext): QuestionPlan {
   const profile = ctx.profile;
@@ -569,7 +702,12 @@ export function planQuestions(bank: CategoryQuestion[], ctx: QuestionContext): Q
       rejected: [],
     };
   }
-  const { chosen, notAsked } = pickGeneric(bank, ctx, tier);
+  // A broad category asks about what the brand sells: its product type stands in for the category's noun.
+  const type = isBroadCategory(ctx.categoryId, ctx.categoryNoun) ? productTypeOf(profile, ctx.categoryId) : null;
+  if (type) ctx = { ...ctx, categoryNoun: type, categoryPlural: `${type} brands` };
+  const picked = pickGeneric(type ? typedBank(bank, type, tier) : bank, ctx, tier);
+  const chosen = type ? picked.chosen.map((q) => ({ ...q, reason: `${q.reason}; worded for the brand's product type (${type}), because the category is broad` })) : picked.chosen;
+  const notAsked = picked.notAsked;
   const accepted = chosen.map((q) => q.text);
   const specific: CategoryQuestion[] = [];
   const rejected: { text: string; reason: string }[] = [];
@@ -709,12 +847,46 @@ export function rivalsToSearch(names: string[], answers: GeminiAnswer[], limit =
 }
 
 /**
+ * In a broad category, a rival must sell the brand's product type (Brightland audit, 28 Dec 2026: Giusti, named for
+ * vinegar, was compared with an olive oil brand). True when an answer names the rival for a question about the type,
+ * or in a sentence that names the type. In a narrow category the category itself is the product type.
+ */
+export function sellsProductType(name: string, answers: GeminiAnswer[], type: string): boolean {
+  // The whole type, singular or plural ("olive oil", "olive oils"): "coconut oil" or "motor oil" is not olive oil.
+  const words = type.toLowerCase().split(' ');
+  const last = stem(words.pop() ?? '');
+  const pattern = new RegExp(`\\b${[...words, last].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}(e?s)?\\b`);
+  const about = (text: string) => pattern.test(text.toLowerCase());
+  return answers.some((a) => {
+    if (a.status !== 'answered' || !namedInAnswer(a, name)) return false;
+    if (about(a.question)) return true;
+    const sentences = (a.answer ?? '').split(/(?<=[.!?])\s+/).filter((x) => x.toLowerCase().includes(name.toLowerCase()));
+    return sentences.some(about);
+  });
+}
+
+/**
+ * Why a brand Gemini named is not a rival, or null when it may be one: a shop, a name too short to identify, or (in a
+ * broad category) a brand not shown to sell the brand's product type. Used when rivals are chosen, and again when a
+ * saved report is shown.
+ */
+export function notARival(name: string, answers: GeminiAnswer[], profile: BrandProfile | null, category: CategoryId, label = '', checkType = true): string | null {
+  if (tooShortToIdentify(name)) return `Gemini gave only "${name}", too short to tell which brand it means`;
+  if (isRetailer(name, answers)) return 'a shop Gemini says to buy from, not a brand that competes; listed under where Gemini says to buy';
+  const type = checkType && isBroadCategory(category, label) ? productTypeOf(profile, category) : null;
+  if (type && !sellsProductType(name, answers, type)) return `not named for ${type} in this audit's answers, so not shown to sell the same kind of product`;
+  return null;
+}
+
+/**
  * The brand's competitive set: the profile's direct rivals (same tier and hero products) first, then brands Gemini
  * names in the brand-specific answers, never a sister brand, never a brand more than one tier away. At most 5, at
  * least 2 direct when the profile names them. Returns null with no usable profile, so the caller keeps the older rule.
  */
-export function planCompetitors(input: { brand: string; profile: BrandProfile | null; questions: CategoryQuestion[]; answers: GeminiAnswer[] }): CompetitorPlan | null {
+export function planCompetitors(input: { brand: string; profile: BrandProfile | null; questions: CategoryQuestion[]; answers: GeminiAnswer[]; category?: CategoryId; categoryNoun?: string }): CompetitorPlan | null {
   const { brand, profile, questions, answers } = input;
+  const category = input.category ?? 'other';
+  const label = input.categoryNoun ?? '';
   if (!profile || !profile.recognized || !(profile.directRivals?.length || questions.some((q) => q.kind === 'brand_specific'))) return null;
   const tier = tierOf(profile.tier ?? profile.pricePositioning);
   const sisters = sisterBrandsOf(brand, profile.parentCompany, profile.sisterBrands ?? []);
@@ -750,6 +922,11 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
     .sort((a, b) => b.n - a.n || a.i - b.i);
   for (const { r } of direct) {
     if (isSister(r.name)) continue;
+    // The profile says what its rivals sell, but a shop or a one-letter name is still no rival.
+    if (tooShortToIdentify(r.name) || isListedRetailer(r.name)) {
+      notChosen.push({ name: r.name, reason: notARival(r.name, answered, profile, category, label) ?? 'not a brand that competes' });
+      continue;
+    }
     const d = tierDistance(tier, tierOf(r.tier));
     if (d !== null && d > 1) {
       notChosen.push({ name: r.name, reason: `${r.tier} tier, more than one step from ${brand}'s ${tier} tier` });
@@ -781,6 +958,11 @@ export function planCompetitors(input: { brand: string; profile: BrandProfile | 
   for (const e of indirect) {
     if (chosen.length >= MAX_RIVALS) break;
     if (isSister(e.display)) continue;
+    const not = notARival(e.display, answered, profile, category, label);
+    if (not) {
+      notChosen.push({ name: e.display, reason: not });
+      continue;
+    }
     const d = tierDistance(tier, rivalTier.get(norm(e.display)) ?? 'unknown');
     if (d !== null && d > 1) continue;
     // Gemini gave no tier for this brand, so the tier rule cannot check it: it needs more than one brand-specific

@@ -52,6 +52,7 @@ import {
   wholeOrNothing,
   wholeSentences,
   listCheckLine,
+  voiceWords,
   sentimentComparable,
   voiceGap,
   voiceGapLine,
@@ -226,7 +227,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
         </i>
         <i>
           <span className="cvlab">
-            People {metricText(report.perception.metric)} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
+            {voiceWords(report).Who} {metricText(report.perception.metric)} (higher is better) · Site gap {metricText(report.contentGap.metric)} (higher is worse)
           </span>
         </i>
         <i>
@@ -323,7 +324,7 @@ export function buildReportPages(stored: Report, reportUrl?: string): { pages: R
     const firstPart = v.appearances === 0 ? '' : `; named first in ${ownFirst.length}${firstFor ? `, for "${firstFor}"` : ''}${namedOnlyInBrandSpecific(report) ? '; all in brand-specific questions, none in the generic ones' : ''}`;
     const rows: [string, string, string][] = [
       ['AI visibility', vis === null ? 'Not scored in this audit' : `Named in ${v.appearances} of ${v.counted} counted questions${firstPart}`, 'Live, Gemini only'],
-      ['People', per === null ? 'Too few opinions for a score' : `${per} perception${perceptionSmallSample(report) ? ' (small sample)' : ''}; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
+      [voiceWords(report).Who, per === null ? 'Too few opinions for a score' : `${per} perception${perceptionSmallSample(report) ? ' (small sample)' : ''}; ${shownThemes(report).praise.length ? `praise for ${shownThemes(report).praise.slice(0, 3).map((p) => lc(p.label)).join(', ')}` : 'no praise theme met the two-source rule'}`, 'Live'],
       ['Proof', `${proofLine(report)}${t.discussions === 0 ? ' No Reddit threads found.' : ''}`, 'Live'],
       ['Product pages', d.rows.length ? `${d.missing} of ${d.rows.length} buyer questions unanswered; content gap ${gap === null ? 'n/a' : gap}, ${HIGHER_WORSE}` : 'Site not checked', 'Live'],
       ['Rivals', competitiveHeadline(report), 'Live'],

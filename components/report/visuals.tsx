@@ -3,6 +3,7 @@ import type { Report } from '@/lib/types';
 import { listWords, opinionSources, SENTIMENT_MID, SENTIMENT_MIN, SMALL_SAMPLE } from '@/lib/report/pages';
 import { tallyText } from '@/lib/report/sources';
 import { opinionSplit, perceptualMap, shareOfVoice } from '@/lib/report/visuals';
+import { whereToBuyLine } from '@/lib/report/pages';
 import { Status } from '../site/Status';
 import { EvidenceRefs } from './parts';
 
@@ -59,6 +60,7 @@ export function ShareOfVoice({ report, compact = false }: { report: Report; comp
           <span>{own.brand}</span>
         </div>
       </div>
+      {whereToBuyLine(report) ? <p className="si-key">{whereToBuyLine(report)}</p> : null}
       {compact ? null : (
         <figcaption className="si-key">
           {total} brand recommendations across {counted} counted answers. {own.brand}: {own.mentions === 0 ? 'none' : `${own.mentions} (${own.pct}%)`}. The outlined segment is the audited brand.

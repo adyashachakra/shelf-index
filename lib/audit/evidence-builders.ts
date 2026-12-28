@@ -17,7 +17,9 @@ import {
   clip,
   domainOf,
   isHttpUrl,
+  isBrandNamedSubdomain,
   isLowQualityDomain,
+  isMarketplaceDomain,
   isSocialDomain,
   siteSection,
   stripBoilerplate,
@@ -98,6 +100,19 @@ export function resultsToEvidence(options: {
     // Excluded at the request too; this catches a page Tavily returns anyway, such as a subdomain (V1.2 M2, E4).
     if (isLowQualityDomain(domain)) continue;
     const title = clean(result.title);
+    // Not independent reviews (Brightland audit, 28 Dec 2026): a marketplace listing, or a page under the brand's name
+    // on a review-farm site. Set aside with the reason, so the report can say what was left out.
+    if (isMarketplaceDomain(domain) || (isBrandNamedSubdomain(domain, options.brand) && !domainBelongsToBrand(domain, options.brand))) {
+      options.onSetAside?.({
+        title: clip(title, 120),
+        url: result.url,
+        domain,
+        reason: isMarketplaceDomain(domain)
+          ? 'A marketplace page (listings and seller copy), not an independent review.'
+          : `A page under ${options.brand}'s name on another site (${domain}). Sites like this make a page per brand from copied text, so it is not an independent review.`,
+      });
+      continue;
+    }
     const text = clip(clean(result.content), 1100);
     const fields: BrandField[] = [
       { name: 'title', text: title },

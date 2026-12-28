@@ -45,11 +45,11 @@ export const COVERAGE_TEXT: Record<CategoryCoverage, { label: string; detail: st
   written: {
     label: WRITTEN_NOTE,
     detail:
-      "This category has no curated question set yet. Gemini writes a set of category questions once and reuses it for 30 days. Each audit asks three of them, picked to fit the brand, and five built from Gemini's profile of the brand, or eight of them if Gemini does not recognise the brand. The wording is not hand-checked.",
+      "This category has no curated question set yet. Gemini writes a set of category questions once and reuses it for 30 days. Because the category is broad, each audit asks about what the brand actually sells: three questions from the set, reworded for the brand's product type (for an olive oil brand, \"What are the best olive oil brands?\"), and five built from Gemini's profile of the brand, or eight from the set if Gemini does not recognise the brand. The wording is not hand-checked.",
   },
   custom: {
     label: 'Your own category',
-    detail: "Describe the category and Gemini writes a set of questions for it, reused for 30 days for the same category. Each audit asks three of them and five built from Gemini's profile of the brand, or eight of them if Gemini does not recognise the brand.",
+    detail: "Describe the category and Gemini writes a set of questions for it, reused for 30 days for the same category. Each audit asks three of them, reworded for the brand's product type, and five built from Gemini's profile of the brand, or eight of them if Gemini does not recognise the brand.",
   },
 };
 

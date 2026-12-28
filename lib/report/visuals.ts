@@ -5,6 +5,7 @@
 import type { ChecklistItem, Report } from '../types';
 import { evidenceClass } from '../evidence/relevance';
 import { verifiedRecommendations } from '../scoring/visibility';
+import { isRetailer, tooShortToIdentify } from './retailers';
 
 export interface ShareRow {
   brand: string;
@@ -24,6 +25,9 @@ export function shareOfVoice(report: Report): { rows: ShareRow[]; total: number;
     // Only recommendations the answer text really names, as visibility and the rival counts use (rivalCounts), so the
     // share of voice agrees with them (Our Place audit, 26 Dec 2026).
     for (const rec of verifiedRecommendations(answer)) {
+      // A shop is not a brand, and a name too short to identify is no brand either (Brightland audit, 28 Dec 2026):
+      // shops are shown as where Gemini says to buy (whereToBuy).
+      if (rec.brand.toLowerCase() !== report.brand.toLowerCase() && (tooShortToIdentify(rec.brand) || isRetailer(rec.brand, report.answers))) continue;
       const entry = byBrand.get(rec.brand) ?? { n: 0, qs: [] };
       entry.n += 1;
       entry.qs.push(answer.question);

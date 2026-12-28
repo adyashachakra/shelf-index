@@ -5,7 +5,7 @@ import type { SetAsideEvidence } from '../../types';
 import { StopSignal, type StageContext } from '../context';
 import { resultsToEvidence } from '../evidence-builders';
 import type { AudienceData } from '../job';
-import { reviewSearchTerms, subredditsFor, tierOf } from '../brand-plan';
+import { reviewSearchTerms, shopperNoun, subredditsFor, tierOf } from '../brand-plan';
 
 /**
  * Stage 3: identify the brand, then find what people say. Two Tavily searches (1 credit each):
@@ -41,7 +41,7 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
     if (audience.discussionsDone) return;
     const outcome = await ctx.search('Customer discussions', 'reddit.com, as indexed by Tavily', {
       // Format 12: the subreddits that fit the brand's category and tier are named, so the search reaches them.
-      query: `"${meta.brand}" ${meta.categoryNoun} reviews experiences ${subredditsFor(meta.categoryId, tierOf(profile?.tier ?? profile?.pricePositioning), profile ?? null).map((s) => `r/${s}`).join(' ')}`.trim(),
+      query: `"${meta.brand}" ${shopperNoun(meta.categoryId, meta.categoryNoun, profile ?? null)} reviews experiences ${subredditsFor(meta.categoryId, tierOf(profile?.tier ?? profile?.pricePositioning), profile ?? null).map((s) => `r/${s}`).join(' ')}`.trim(),
       maxResults: 10,
       includeDomains: ['reddit.com'],
     });
@@ -69,7 +69,7 @@ export async function runAudienceSearch(ctx: StageContext): Promise<'done' | 'co
     if (ctx.timeLeft() < 12_000) return 'continue';
     const knownDomain = profile?.officialDomain;
     const outcome = await ctx.search('Independent reviews, forums and publications', 'open web, excluding social platforms, document-sharing sites and the brand site', {
-      query: `${meta.brand} ${meta.categoryNoun} ${reviewSearchTerms(meta.categoryId, tierOf(profile?.tier ?? profile?.pricePositioning))}`,
+      query: `${meta.brand} ${shopperNoun(meta.categoryId, meta.categoryNoun, profile ?? null)} ${reviewSearchTerms(meta.categoryId, tierOf(profile?.tier ?? profile?.pricePositioning))}`,
       maxResults: 10,
       excludeDomains: [...OPEN_WEB_EXCLUDED_DOMAINS, 'reddit.com', 'youtube.com', ...(knownDomain ? [knownDomain] : [])],
     });

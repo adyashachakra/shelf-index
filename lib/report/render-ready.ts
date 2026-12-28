@@ -11,7 +11,8 @@ import { overallConfidence } from '../scoring/confidence';
 import type { FixItem, Metric, Report } from '../types';
 import { discoverability } from './visuals';
 import { listIsReason } from './diagnosis';
-import { hostOf, namedOnlyInBrandSpecific, visibilitySplitOf } from './pages';
+import { notARival } from '../audit/brand-plan';
+import { hostOf, namedOnlyInBrandSpecific, publicationsOnly, visibilitySplitOf } from './pages';
 import { sourceTally, tallyText } from './sources';
 
 /** Under this many counted opinions, perception is a small sample and its confidence is low. */
@@ -66,6 +67,36 @@ export function forRender(report: Report): Report {
   const diag = out.visibilityDiagnosis;
   if (diag?.listCheck && !listIsReason(diag.listCheck) && diag.reasons.some((r) => r.id === 'best_of_lists')) {
     out = { ...out, visibilityDiagnosis: { ...diag, reasons: diag.reasons.filter((r) => r.id !== 'best_of_lists') } };
+  }
+  // A shop, a name too short to identify, or (in a broad category) a brand not shown to sell the brand's product type is
+  // not a rival (Brightland audit, 28 Dec 2026). Reports saved before the rule are shown with those rows moved to the
+  // brands not compared, with the reason. The profile's own rivals are kept: the profile says what they sell.
+  if (out.competitors.kind === 'competitors') {
+    const profileRivals = new Set((out.brandProfile?.directRivals ?? []).map((r) => r.name.toLowerCase()));
+    const dropped: { name: string; reason: string }[] = [];
+    const rows = out.competitors.rows.filter((row) => {
+      if (row.isAuditedBrand) return true;
+      // The profile's own rivals skip only the product-type check: the profile says what they sell.
+      const reason = notARival(row.name, out.answers, out.brandProfile ?? null, out.category.id, out.category.label, !profileRivals.has(row.name.toLowerCase()));
+      if (reason) dropped.push({ name: row.name, reason });
+      return !reason;
+    });
+    if (dropped.length > 0) {
+      const kept = (out.competitors.notChosen ?? []).filter((n) => !dropped.some((d) => d.name.toLowerCase() === n.name.toLowerCase()));
+      // A rival left unsearched because its search went to a brand now set aside says so, not "the 3 named most often".
+      const searchedAway = out.competitors.rows.filter((r) => !r.isAuditedBrand && dropped.some((d) => d.name === r.name) && r.sentiment.status !== 'not_measured').map((r) => r.name);
+      const why = searchedAway.length
+        ? `Not searched in this audit: its ${searchedAway.length === 1 ? 'sentiment search' : `${searchedAway.length} sentiment searches`} went to ${searchedAway.join(', ')}, which ${searchedAway.length === 1 ? 'is' : 'are'} no longer counted as ${searchedAway.length === 1 ? 'a rival' : 'rivals'}. A new audit searches this rival. Visibility is measured for every rival.`
+        : null;
+      const fixed = why ? rows.map((r) => (!r.isAuditedBrand && r.sentiment.status === 'not_measured' && /^Not searched: sentiment is searched for/.test(r.sentiment.reason) ? { ...r, sentiment: { ...r.sentiment, reason: why } } : r)) : rows;
+      out = { ...out, competitors: { ...out.competitors, rows: fixed, notChosen: [...dropped, ...kept] } };
+    }
+  }
+  // Every counted opinion from a publication: the stored disconnect headline says "publications", not "people"
+  // (Brightland audit, 28 Dec 2026).
+  if (publicationsOnly(out) && /\bpeople\b/i.test(out.disconnect.headline ?? '')) {
+    const h = (out.disconnect.headline ?? '').replace(/^People rate/, 'Publications rate').replace(/the people who discuss it/g, 'the publications that cover it');
+    out = { ...out, disconnect: { ...out.disconnect, headline: h } };
   }
   const extra = measuredFixes(out);
   if (extra.length > 0) {

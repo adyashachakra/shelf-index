@@ -56,7 +56,7 @@ export const STAGE_ORDER: { id: StageId; label: (brand: string) => string }[] = 
   { id: 'profile', label: (brand) => `Asking Gemini what it knows about ${brand}` },
   { id: 'questions', label: () => 'Choosing the shopper questions for this brand' },
   { id: 'audience', label: () => 'Checking the brand, then finding customer discussions and independent reviews' },
-  { id: 'ask', label: () => 'Asking Gemini 8 shopper questions, one at a time' },
+  { id: 'ask', label: () => 'Asking Gemini the shopper questions, one at a time' },
   { id: 'youtube', label: () => 'Sampling YouTube videos and comments' },
   { id: 'perception', label: () => 'Reading the evidence for sentiment and themes' },
   { id: 'website', label: () => "Reading the brand's own website" },

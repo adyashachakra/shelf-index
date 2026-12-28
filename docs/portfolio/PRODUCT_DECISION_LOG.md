@@ -551,6 +551,56 @@ project records made at the time. Options are listed only where they were docume
   opened with status 200, no script errors and no sideways scroll in Chromium, Firefox and WebKit at 1440 and
   390 px, and showed the PD-30 changes (180 of 192 checks; the 12 misses were the em dash above).
 
+### PD-31. Fixes from the Brightland audit (28 Dec 2026)
+- **Her request (28 Dec 2026), after a live Production audit of Brightland (Food & Beverage, report
+  `eef92de465d2a089b1a8eaa2`), general fixes for every brand, each with a check:**
+  1. the leading-question rule overcorrected: the brand's own product category (olive oil for Brightland) is always
+     allowed; only signature traits (packaging, home country, trademarked product names, a unique ingredient that is
+     not the category) are banned; normal place names such as "California" are not refused for capitals;
+  2. in a broad category, generic questions use the brand's product type ("best olive oil brands"), not the category;
+  3. retailers (Trader Joe's, Whole Foods, Harrods, Dean & DeLuca) are not competitors or share of voice, and are shown
+     as "where Gemini says to buy"; rivals sell the same product type (not Giusti vinegar for olive oil); profile rivals
+     such as Graza and Kosterina are placed; names such as "O" are fixed;
+  4. when every counted opinion is from a publication, the verdict and headlines say "publications", not "people";
+  5. brand-name subdomains on review-farm sites and marketplace pages are not independent reviews;
+  6. every count in the text comes from the data ("Eight shopper questions" was shown when 6 were asked), and the
+     fallback fills all 5 brand-specific questions.
+  Test with simulated profiles (a small food brand, a broad-category brand, a brand with only publication reviews),
+  re-render the report where possible, PR into v1.2-development, then the Preview link; no release PR until she says
+  the Preview audit looks right. No live audits.
+- **Done (Claude), in a PR into `v1.2-development`:**
+  1. What the brand sells is read from the last word of each product in its profile ("oil", "honey"), and an
+     ingredient that is what it sells is never called a signature. Packaging, home country, product names and an
+     ingredient that is not the category stay banned. Place names (US states, regions and cities shoppers name)
+     pass the capital check. On Brightland's real profile, 4 of its 5 proposed questions now pass; the fifth is refused
+     for packaging ("bottled").
+  2. Food & Beverage, Consumer Electronics, Health & Wellness, Automotive and typed-in categories ask about the brand's
+     product type, read from its profile ("olive oil"; "honey" for a brand that lists "Raw honey"): "What are the best
+     olive oil brands?", "Which olive oil brands are worth paying more for?", and curated questions reworded where they
+     say "... brands". Restaurants, hospitality and travel keep their own words. The review searches use the same type.
+  3. Shops are read from the answers: a list of shops that mainly sell other brands (PROPOSED), or an answer sentence
+     that makes the name its subject and calls it a shop. They are left out of rivals and share of voice and listed
+     as "Where Gemini says to buy, not counted as brands: ...". In a broad category, a rival named by Gemini must be
+     named for the product type. A name under 2 letters is not compared. Gemini really wrote only "O" (VERIFIED in the
+     stored answer), so the audit did not cut it short. On Brightland's answers the rivals are now Kosterina and Graza,
+     both given a sentiment search. Saved reports are shown with shops, other products and "O" moved to the brands not
+     compared, with reasons, and an unsearched rival says its search went to a brand now set aside.
+  4. When every counted opinion is from a publication, the cover and page 2 labels, the verdict, the summary, the
+     contrast line, the Gemini-against-opinions headline and the audience section say "publications".
+  5. A page whose first label is the brand's name on another site (brightland.myprosandcons.com), and wholesale
+     marketplaces (alibaba.com and similar, PROPOSED list; Amazon, Etsy and eBay are not on it), are set aside with
+     the reason when results come in, and marketplaces are left out of the searches. A saved report's score cannot be
+     worked out again (labels are not kept), so its audience section names the counted sources a new audit sets aside.
+  6. The web report says "Six shopper questions were put to ..." from the data, and the progress step names no number.
+     More fallback templates (what to look for when buying, expert picks, reviews, choosing) fill every slot; on the
+     test profiles all 5 brand-specific questions are filled even when every proposal fails.
+- **Locked report file:** `components/report/ReportPages.tsx` changed only for the cover and page 2 score label
+  ("People" or "Publications"). The where-to-buy line on page 4 comes from the shared share-of-voice figure.
+- **Report format:** unchanged (13). Everything new is read from data the report already stores.
+- **Open for her:** the new wording users see (the where-to-buy line, the not-a-rival reasons, the set-aside reasons
+  and note, the "publications" wording, the reworded written-category note), the shop and marketplace lists, and the
+  rule that a rival in a broad category must be named for the product type.
+
 ---
 ## Deferred or rejected, on record
 - **Deferred beyond V1.2:**
